@@ -29,6 +29,7 @@ from pydantic_ai_lightspeed.capabilities.utils import (
     extract_conversation_id,
     extract_message_str_from_user_content,
 )
+from utils.blocked_turns import SHIELD_BLOCKED_METADATA_KEY
 
 _MODULE = "pydantic_ai_lightspeed.capabilities.question_validity._capability"
 
@@ -355,6 +356,7 @@ class TestWrapModelRequest:
 
         mock_handler.assert_not_awaited()
         assert exc_info.value.response.text == DEFAULT_INVALID_QUESTION_RESPONSE
+        assert exc_info.value.response.metadata == {SHIELD_BLOCKED_METADATA_KEY: True}
 
     @pytest.mark.asyncio
     async def test_rejected_question_persists_turn_to_conversation(
