@@ -16,3 +16,7 @@ Typed JSON bodies for SSE streaming events.
 
 Mutable per-turn state for agent response processing.
 
+## [turn_artifacts.py](turn_artifacts.py)
+
+Per-run PAI artifacts for agentic display persistence.
+

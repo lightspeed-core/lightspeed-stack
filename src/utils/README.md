@@ -96,6 +96,10 @@ Utility functions for working with queries.
 
 Quota handling helper functions.
 
+## [referenced_documents.py](referenced_documents.py)
+
+Utilities for referenced document lists.
+
 ## [responses.py](responses.py)
 
 Utility functions for processing Responses API output.

@@ -16,3 +16,7 @@ Decide whether to continue or fork from saved conversation data.
 
 Errors raised when display history cannot be saved or loaded.
 
+## [ids.py](ids.py)
+
+Validate client conversation identifiers for display-history APIs.
+
