@@ -35,6 +35,8 @@ UML_GENERATOR = uv run pyreverse
 	clean-ogx \
 	doc \
 	docs/models \
+	openapi-doc \
+	config-doc \
 	generate-documentation
 
 run-ogx: ## Run lightspeed-stack directly, without building dependent service/s
@@ -207,18 +209,45 @@ format: ## Format the code into unified format
 schema:	## Generate OpenAPI schema file stored in docs/devel_doc subdirectory
 	uv run scripts/generate_openapi_schema.py docs/devel_doc/openapi.json
 
-openapi-doc:	docs/devel_doc/openapi.json scripts/fix_openapi_doc.py	## Generate OpenAPI documentation
-	openapi-to-markdown --input_file docs/devel_doc/openapi.json --output_file output.md
-	# LCORE-1494: don't overwrite the original docs/output.md for now
-	python3 scripts/fix_openapi_doc.py < output.md > openapi2.md
-	rm output.md
+# Stage the output beside its destination so publishing it is an atomic rename.
+define publish-doc
+	@set -eu; \
+	tmp_dir=$$(mktemp -d "$(dir $(1)).$(notdir $(1)).XXXXXX"); \
+	trap 'rm -rf -- "$$tmp_dir"' EXIT; \
+	output="$$tmp_dir/$(notdir $(1))"; \
+	$(2); \
+	mv -f -- "$$output" "$(1)"
+endef
 
-generate-documentation:	devel-doc schema docs/models	## Generate or regenerated content of the whole /docs subdirectory
+openapi-doc:	docs/devel_doc/openapi.json scripts/fix_openapi_doc.py	## Generate OpenAPI documentation
+	$(call publish-doc,openapi2.md, \
+		uv run openapi-to-markdown --input_file "$<" --output_file "$$tmp_dir/raw.md"; \
+		uv run python scripts/fix_openapi_doc.py < "$$tmp_dir/raw.md" > "$$output")
+
+generate-documentation:	devel-doc schema docs/models config-doc	## Generate or regenerated content of the whole /docs subdirectory
 
 doc:	generate-documentation	## Generate or regenerated content of the whole /docs subdirectory
 
 devel-doc:	## Generate documentation for developers
 	scripts/gen_doc.py
+
+config-doc:	docs/user_doc/config.html	## Generate the configuration reference (requires jq, pandoc, and xmllint)
+
+docs/user_doc/config.json: src/models/config.py src/constants.py src/utils/dumpers/config_dumper.py \
+	src/utils/dumpers/openapi_schema_dumper.py src/utils/json_schema_updater.py uv.lock Makefile
+	$(call publish-doc,$@, \
+		PYTHONPATH=src uv run python -c 'import sys; from utils.dumpers.config_dumper import dump_schema; dump_schema(sys.argv[1])' "$$tmp_dir/schema.json"; \
+		jq . "$$tmp_dir/schema.json" > "$$output")
+
+docs/user_doc/config.md: docs/user_doc/config.json scripts/fix_config_doc.py
+	$(call publish-doc,$@, \
+		uv run openapi-to-markdown --input_file "$<" --output_file "$$tmp_dir/raw.md"; \
+		uv run python scripts/fix_config_doc.py < "$$tmp_dir/raw.md" > "$$output")
+
+docs/user_doc/config.html: docs/user_doc/config.md
+	$(call publish-doc,$@, \
+		pandoc -s --metadata title=" " --from markdown --to html "$<" -o "$$tmp_dir/raw.html"; \
+		xmllint --format "$$tmp_dir/raw.html" > "$$output")
 
 docs/models:	docs/models/requests.puml docs/models/responses.puml docs/models/database.puml docs/models/common.puml docs/models/requests.svg docs/models/responses.svg docs/models/database.svg docs/models/common.svg docs/models/requests.md docs/models/successful_responses.md docs/models/error_responses.md docs/models/common.md docs/models/agents.md docs/models/conversation_summary.md docs/models/common.md	## Generate documentation about models
 	rm -f docs/models/packages.puml
