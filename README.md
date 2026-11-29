@@ -97,6 +97,7 @@ The service includes comprehensive user data collection capabilities for various
         * [Path](#path)
         * [Usage](#usage-1)
     * [Makefile target to generate OpenAPI specification](#makefile-target-to-generate-openapi-specification)
+    * [Generate the configuration reference](#generate-the-configuration-reference)
     * [Utility to generate documentation from source code](#utility-to-generate-documentation-from-source-code)
         * [Path](#path-1)
         * [Usage](#usage-2)
@@ -938,6 +939,7 @@ security-check                    Check the project for security issues
 format                            Format the code into unified format
 schema                            Generate OpenAPI schema file stored in docs/devel_doc subdirectory
 openapi-doc                       Generate OpenAPI documentation
+config-doc                        Generate the configuration reference (requires jq, pandoc, and xmllint)
 generate-documentation            Generate or regenerated content of the whole /docs subdirectory
 doc                               Generate or regenerated content of the whole /docs subdirectory
 devel-doc                         Generate documentation for developers
@@ -1425,6 +1427,12 @@ make schema
 Use `make openapi-doc` to generate OpenAPI specification in Markdown format.
 Resulting documentation is available at [here](docs/devel_doc/openapi.md).
 
+## Generate the configuration reference
+
+Run `uv run make config-doc` to update `docs/user_doc/config.json`, `config.md`,
+and `config.html`. The `make doc` target includes this step. Install `jq`,
+`pandoc`, and `xmllint` locally. The project's development dependencies provide
+`openapi-to-markdown`.
 
 
 ## Utility to generate documentation from source code
