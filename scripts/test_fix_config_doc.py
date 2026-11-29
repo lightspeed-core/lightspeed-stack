@@ -23,6 +23,31 @@ def run_filter(source: str) -> str:
     return result.stdout
 
 
+@pytest.mark.parametrize(
+    ("separator", "expected"),
+    [
+        ("|--   | ---  |", "|-------|--------------|"),
+        ("| :--- | :---: |", "|:------|:------------:|"),
+        ("| ---: | --- |", "|------:|--------------|"),
+    ],
+)
+def test_delimiter_fills_columns_with_dashes(separator: str, expected: str) -> None:
+    """Fill the delimiter to each column's width and preserve alignment markers."""
+    # Include a body row of dashes to check that only the separator is filled.
+    output = run_filter(
+        f"| Field | Description |\n{separator}\n| path | Longer value |\n| --- | --- |\n"
+    )
+
+    assert output.splitlines() == [
+        "| Field | Description  |",
+        expected,
+        "| path  | Longer value |",
+        "| ---   | ---          |",
+    ]
+    # A second pass should produce the same column widths.
+    assert run_filter(output) == output
+
+
 def test_multiline_row_keeps_the_following_rows_in_the_table() -> None:
     """Join continuation lines, including one that ends with an escaped pipe."""
     output = run_filter(
