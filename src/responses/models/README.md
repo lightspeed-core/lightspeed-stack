@@ -1,29 +1,30 @@
-# Responses contract models
+# List of source files stored in `src/responses/models` directory
 
-LCORE-owned OpenResponses types used by `ResponsesRequest` and
-`ResponsesResponse`. These replace the previous `ogx_api.openai_responses`
-imports.
+## [__init__.py](__init__.py)
 
-## [content.py](content.py)
-
-Input/output content parts, annotations, and token logprobs.
-
-## [tools.py](tools.py)
-
-Request tools, echoed output tools, and tool-choice.
-
-## [items.py](items.py)
-
-Message, tool-call, approval, and reasoning items; input/output unions.
+Responses API item, tool, envelope, and streaming event models.
 
 ## [config.py](config.py)
 
 Prompt, text format, reasoning, usage, and error objects.
 
-## [response.py](response.py)
+## [content.py](content.py)
 
-OpenResponses response envelope nested in SSE lifecycle events.
+Input and output content parts, citations, and token log probabilities.
 
 ## [events.py](events.py)
 
-OpenResponses SSE event types.
+Streaming events emitted while a response is generated.
+
+## [items.py](items.py)
+
+Messages, tool calls, approvals, and reasoning items.
+
+## [response.py](response.py)
+
+Completed or in-progress response returned by the API.
+
+## [tools.py](tools.py)
+
+Tools the model may call, and how it should choose among them.
+

@@ -60,9 +60,9 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| attachment_type | string | The attachment type, like 'log', 'configuration', 'image' etc. |
-| content_type | string | The content type as defined in MIME standard |
-| content | string | The actual attachment content (text or base64-encoded image data) |
+| attachment_type | string | Category of the attachment, such as log, configuration, or image. |
+| content_type | string | MIME type of the attachment content, such as text/plain or image/png. |
+| content | string | Plain text for text attachments or base64-encoded bytes for images. |
 
 
 ## ConversationUpdateRequest
@@ -107,12 +107,12 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| conversation_id | string | The required conversation ID (UUID) |
-| user_question | string | User question (the query string) |
-| llm_response | string | Response from LLM |
-| sentiment | integer | User sentiment, if provided must be -1 or 1 |
-| user_feedback | string | Feedback on the LLM response. |
-| categories | array | List of positive or negative feedback categories. |
+| conversation_id | string | UUID of the conversation containing the response being rated. |
+| user_question | string | Original question that prompted the response being rated. |
+| llm_response | string | Assistant response being rated. |
+| sentiment | integer | Overall rating of the response. Use -1 for negative feedback or 1 for positive feedback. |
+| user_feedback | string | Free-text comments about the assistant response. |
+| categories | array | Predefined categories describing what worked or what went wrong. |
 
 
 ## FeedbackStatusUpdateRequest
@@ -126,7 +126,7 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| status | boolean | Desired state of feedback enablement, must be False or True |
+| status | boolean | Set to true to enable feedback or false to disable it. |
 
 
 ## IncludeParameter
@@ -907,15 +907,15 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| query | string | The query string |
-| conversation_id | string | The optional conversation ID (UUID) |
-| provider | string | The optional provider |
-| model | string | The optional model |
-| system_prompt | string | The optional system prompt. |
-| attachments | array | The optional list of attachments. |
+| query | string | Question or instruction for the assistant to answer. |
+| conversation_id | string | UUID of the conversation associated with this query. |
+| provider | string | Identifier of the inference provider to use for this query. |
+| model | string | Identifier of the language model to use for this query. |
+| system_prompt | string | Per-request instructions for the model. The server can disable this override. |
+| attachments | array | Files or text supplied as context, such as logs, configuration, or images. |
 | no_tools | boolean | Whether to bypass all tools and MCP servers |
-| generate_topic_summary | boolean | Whether to generate topic summary for new conversations |
-| media_type | string | Media type for the response format |
+| generate_topic_summary | boolean | Whether to generate a topic summary when starting a conversation. |
+| media_type | string | Requested response media type, such as application/json or text/plain. |
 | vector_store_ids | array | Optional list of specific vector store IDs to query for RAG. If not provided, all available vector stores will be queried. |
 | shield_ids | array | Optional list of configured shield names to apply. If None, all configured shields are used. |
 | solr |  | Solr inline RAG config: mode (semantic, hybrid, lexical) and filters; a legacy filter-only object (e.g. fq) is still accepted. |
@@ -1229,7 +1229,7 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| request_id | string | The active streaming request ID to interrupt |
+| request_id | string | Identifier of the in-progress streaming request to interrupt. |
 
 
 ## VectorStoreCreateRequest

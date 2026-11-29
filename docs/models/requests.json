@@ -74,7 +74,7 @@
                 ],
                 "properties": {
                     "attachment_type": {
-                        "description": "The attachment type, like 'log', 'configuration', 'image' etc.",
+                        "description": "Category of the attachment, such as log, configuration, or image.",
                         "examples": [
                             "log",
                             "image"
@@ -83,7 +83,7 @@
                         "type": "string"
                     },
                     "content_type": {
-                        "description": "The content type as defined in MIME standard",
+                        "description": "MIME type of the attachment content, such as text/plain or image/png.",
                         "examples": [
                             "text/plain",
                             "image/jpeg",
@@ -94,7 +94,7 @@
                         "type": "string"
                     },
                     "content": {
-                        "description": "The actual attachment content (text or base64-encoded image data)",
+                        "description": "Plain text for text attachments or base64-encoded bytes for images.",
                         "examples": [
                             "warning: quota exceeded"
                         ],
@@ -187,7 +187,7 @@
                 ],
                 "properties": {
                     "conversation_id": {
-                        "description": "The required conversation ID (UUID)",
+                        "description": "UUID of the conversation containing the response being rated.",
                         "examples": [
                             "c5260aec-4d82-4370-9fdf-05cf908b3f16"
                         ],
@@ -195,7 +195,7 @@
                         "type": "string"
                     },
                     "user_question": {
-                        "description": "User question (the query string)",
+                        "description": "Original question that prompted the response being rated.",
                         "examples": [
                             "What is Kubernetes?"
                         ],
@@ -203,7 +203,7 @@
                         "type": "string"
                     },
                     "llm_response": {
-                        "description": "Response from LLM",
+                        "description": "Assistant response being rated.",
                         "examples": [
                             "Kubernetes is an open-source container orchestration system for automating ..."
                         ],
@@ -214,7 +214,7 @@
                         "type": "integer",
                         "nullable": true,
                         "default": null,
-                        "description": "User sentiment, if provided must be -1 or 1",
+                        "description": "Overall rating of the response. Use -1 for negative feedback or 1 for positive feedback.",
                         "examples": [
                             -1,
                             1
@@ -226,7 +226,7 @@
                         "maxLength": 4096,
                         "nullable": true,
                         "default": null,
-                        "description": "Feedback on the LLM response.",
+                        "description": "Free-text comments about the assistant response.",
                         "examples": [
                             "I'm not satisfied with the response because it is too vague."
                         ],
@@ -246,7 +246,7 @@
                         },
                         "nullable": true,
                         "default": null,
-                        "description": "List of positive or negative feedback categories.",
+                        "description": "Predefined categories describing what worked or what went wrong.",
                         "examples": [
                             [
                                 "incorrect",
@@ -275,7 +275,7 @@
                 "properties": {
                     "status": {
                         "default": false,
-                        "description": "Desired state of feedback enablement, must be False or True",
+                        "description": "Set to true to enable feedback or false to disable it.",
                         "examples": [
                             true,
                             false
@@ -2130,7 +2130,7 @@
                 ],
                 "properties": {
                     "query": {
-                        "description": "The query string",
+                        "description": "Question or instruction for the assistant to answer.",
                         "examples": [
                             "What is Kubernetes?"
                         ],
@@ -2141,7 +2141,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional conversation ID (UUID)",
+                        "description": "UUID of the conversation associated with this query.",
                         "examples": [
                             "c5260aec-4d82-4370-9fdf-05cf908b3f16"
                         ],
@@ -2151,7 +2151,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional provider",
+                        "description": "Identifier of the inference provider to use for this query.",
                         "examples": [
                             "openai",
                             "watsonx"
@@ -2162,7 +2162,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional model",
+                        "description": "Identifier of the language model to use for this query.",
                         "examples": [
                             "gpt4mini"
                         ],
@@ -2172,7 +2172,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional system prompt.",
+                        "description": "Per-request instructions for the model. The server can disable this override.",
                         "examples": [
                             "You are OpenShift assistant.",
                             "You are Ansible assistant."
@@ -2186,7 +2186,7 @@
                         },
                         "nullable": true,
                         "default": null,
-                        "description": "The optional list of attachments.",
+                        "description": "Files or text supplied as context, such as logs, configuration, or images.",
                         "examples": [
                             {
                                 "attachment_type": "log",
@@ -2221,7 +2221,7 @@
                         "type": "boolean",
                         "nullable": true,
                         "default": true,
-                        "description": "Whether to generate topic summary for new conversations",
+                        "description": "Whether to generate a topic summary when starting a conversation.",
                         "examples": [
                             true,
                             false
@@ -2232,7 +2232,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "Media type for the response format",
+                        "description": "Requested response media type, such as application/json or text/plain.",
                         "examples": [
                             "application/json",
                             "text/plain"
@@ -2985,7 +2985,7 @@
                 ],
                 "properties": {
                     "request_id": {
-                        "description": "The active streaming request ID to interrupt",
+                        "description": "Identifier of the in-progress streaming request to interrupt.",
                         "examples": [
                             "123e4567-e89b-12d3-a456-426614174000"
                         ],

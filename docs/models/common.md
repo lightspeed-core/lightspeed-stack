@@ -32,9 +32,9 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| attachment_type | string | The attachment type, like 'log', 'configuration', 'image' etc. |
-| content_type | string | The content type as defined in MIME standard |
-| content | string | The actual attachment content (text or base64-encoded image data) |
+| attachment_type | string | Category of the attachment, such as log, configuration, or image. |
+| content_type | string | MIME type of the attachment content, such as text/plain or image/png. |
+| content | string | Plain text for text attachments or base64-encoded bytes for images. |
 
 
 ## CatalogModel
@@ -164,6 +164,24 @@ Example:
 | last_used_model | string | Identification of the last model used for the conversation |
 | last_used_provider | string | Identification of the last provider used for the conversation |
 | topic_summary | string | Topic summary for the conversation |
+
+
+## ConversationListItemV2
+
+
+v2 conversations list item: envelope metadata plus cache activity timestamp.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| conversation_id | string | Conversation ID (UUID) |
+| created_at | string | When the conversation was created |
+| last_message_at | string | When the last message was sent |
+| message_count | integer | Number of user messages in the conversation |
+| last_used_model | string | Identification of the last model used for the conversation |
+| last_used_provider | string | Identification of the last provider used for the conversation |
+| topic_summary | string | Topic summary for the conversation |
+| last_message_timestamp | number | Unix epoch of the last cached message when cache is configured |
 
 
 ## ConversationTurn

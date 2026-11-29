@@ -1344,24 +1344,33 @@ prompt template is built for the 4.1 format.</td>
         <tr>
           <td>verify_ssl</td>
           <td/>
-          <td>SSL certificate verification. Can be:</td>
+          <td>SSL certificate verification. Can be:<br/>- True: Verify using
+system CA bundle (default, recommended)<br/>- False: Disable
+verification (insecure, for dev only)<br/>- str: Path to custom CA
+bundle file (for internal PKI)</td>
+        </tr>
+        <tr>
+          <td>parallel</td>
+          <td/>
+          <td>True to run all risk checks in parallel, False to run sequentially,
+or an integer 1-10 for explicit batch size.</td>
+        </tr>
+        <tr>
+          <td>risks</td>
+          <td>array</td>
+          <td>Risks to be considered while applying this guardrail</td>
+        </tr>
+        <tr>
+          <td>streaming_output_check_interval_tokens</td>
+          <td>integer</td>
+          <td>For risks with <code>output</code> in <code>points</code>, re-check
+the response against those risks approximately every N generated output
+tokens while streaming, plus once more over any remaining text once
+generation completes. Ignored when no configured risk targets the
+<code>output</code> point.</td>
         </tr>
       </tbody>
     </table>
-    <ul>
-      <li>True: Verify using system CA bundle (default, recommended)</li>
-      <li>False: Disable verification (insecure, for dev only)</li>
-      <li>str: Path to custom CA bundle file (for internal PKI) | | parallel |
-| True to run all risk checks in parallel, False to run sequentially, or
-an integer 1-10 for explicit batch size. | | risks | array | Risks to be
-considered while applying this guardrail | |
-streaming_output_check_interval_tokens | integer | For risks with
-<code>output</code> in <code>points</code>, re-check the response
-against those risks approximately every N generated output tokens while
-streaming, plus once more over any remaining text once generation
-completes. Ignored when no configured risk targets the
-<code>output</code> point. |</li>
-    </ul>
     <h2 id="graniteguardianshieldconfiguration">GraniteGuardianShieldConfiguration</h2>
     <p>Configuration for a named Granite Guardian guardrail shield.</p>
     <p>Attributes: name: Unique, user-facing name identifying this shield
