@@ -8,6 +8,9 @@ from typing import Final
 
 HEADING: Final = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]|$)")
 
+# Separator cells contain dashes and may have an alignment colon at either edge.
+TABLE_DELIMITER: Final = re.compile(r":?-+:?")
+
 # Match each backslash and its escaped character together. A pipe after an
 # even number of backslashes is a delimiter. Slicing preserves the escapes.
 PIPE_OR_ESCAPE: Final = re.compile(r"\\.|\|")
@@ -63,11 +66,37 @@ def align_markdown_table(lines: list[str], start: int) -> tuple[str, int]:
     if not columns or any(len(row) != columns for row in rows):
         return "\n".join(lines[start:end]), end
 
-    widths = [max(len(row[column]) for row in rows) for column in range(columns)]
+    # Markdown puts the separator directly below the header. Every cell in
+    # that row must match the separator syntax.
+    has_delimiter = len(rows) > 1 and all(
+        TABLE_DELIMITER.fullmatch(cell) for cell in rows[1]
+    )
+    # Measure the header and body so a second pass keeps the same widths.
+    content_rows = [rows[0], *rows[2:]] if has_delimiter else rows
+    # Reserve a dash for empty columns even when both edges contain colons.
+    minimum_width = 1 if has_delimiter else 0
+    # Size each column to fit its longest cell, with the minimum as a floor.
+    widths = [
+        max(minimum_width, max(len(row[column]) for row in content_rows))
+        for column in range(columns)
+    ]
     formatted_rows = []
-    for row in rows:
-        padded = [cell.ljust(width) for cell, width in zip(row, widths, strict=True)]
-        formatted_rows.append("| " + " | ".join(padded) + " |")
+    for index, row in enumerate(rows):
+        if index == 1 and has_delimiter:
+            # Keep the dash or colon at each edge and fill the column between
+            # them. The two edge characters also fill the usual cell margins.
+            filled = [
+                cell[0] + "-" * width + cell[-1]
+                for cell, width in zip(row, widths, strict=True)
+            ]
+            # Place the pipes directly against the filled cells.
+            formatted_rows.append("|" + "|".join(filled) + "|")
+        else:
+            # Left-align the text and add a space on both sides of each cell.
+            padded = [
+                cell.ljust(width) for cell, width in zip(row, widths, strict=True)
+            ]
+            formatted_rows.append("| " + " | ".join(padded) + " |")
     return "\n".join(formatted_rows), end
 
 
