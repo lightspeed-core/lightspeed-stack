@@ -15,6 +15,13 @@ class "AbstractErrorResponse" as src.models.api.responses.error.bases.AbstractEr
 class "AbstractSuccessfulResponse" as src.models.api.responses.successful.bases.AbstractSuccessfulResponse {
   openapi_response() -> dict[str, Any]
 }
+class "AgenticConversationGetResponse" as src.models.api.responses.successful.conversations.AgenticConversationGetResponse {
+  model_config : dict
+}
+class "AgenticConversationListResponse" as src.models.api.responses.successful.conversations.AgenticConversationListResponse {
+  conversations : list[ConversationMetadata]
+  model_config : dict
+}
 class "AuthorizedResponse" as src.models.api.responses.successful.probes.AuthorizedResponse {
   model_config : dict
   skip_userid_check : bool
@@ -48,16 +55,16 @@ class "ConversationResponse" as src.models.api.responses.successful.conversation
 }
 class "ConversationUpdateResponse" as src.models.api.responses.successful.conversations.ConversationUpdateResponse {
   conversation_id : str
-  message : str
   model_config : dict
   success : bool
+  message() -> str
 }
 class "ConversationsListResponse" as src.models.api.responses.successful.conversations.ConversationsListResponse {
   conversations : list[ConversationDetails]
   model_config : dict
 }
 class "ConversationsListResponseV2" as src.models.api.responses.successful.conversations.ConversationsListResponseV2 {
-  conversations : list[ConversationData]
+  conversations : list[ConversationListItemV2]
   model_config : dict
 }
 class "DetailModel" as src.models.api.responses.error.bases.DetailModel {
@@ -108,6 +115,7 @@ class "InternalServerErrorResponse" as src.models.api.responses.error.internal.I
   cache_unavailable() -> Self
   configuration_not_loaded() -> Self
   database_error() -> Self
+  database_error_for_operation(operation: str) -> Self
   feedback_path_invalid(path: str) -> Self
   generic() -> Self
   mcp_server_registration_failed() -> Self

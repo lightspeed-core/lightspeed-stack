@@ -49,7 +49,7 @@ API Key Token configuration.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| api_key | string |  |
+| api_key | string | API key that clients must present to authenticate. |
 
 
 ## AbstractDeleteResponse
@@ -101,7 +101,7 @@ Agent step persistence disabled (no harness store).
 
 | Field | Type | Description |
 |-------|------|-------------|
-| type | string |  |
+| type | string | Disable persistence of agent steps. |
 
 
 ## AgentStepPersistenceSqliteConfiguration
@@ -112,8 +112,76 @@ SQLite-backed harness step store.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| type | string |  |
+| type | string | Persist agent steps in a SQLite database. |
 | sqlite |  | SQLite file for harness step persistence. |
+
+
+## AgentTurn
+
+
+One agent run in the public conversation timeline.
+
+A turn is one PAI Agent.run (same identity as Responses response.id when
+that path created the run). The timeline order within a turn is input
+followed by output.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Run identity (run_id / response id) |
+| status | string | Run lifecycle status |
+| agent | string | Optional agent identifier; reserved for future use |
+| provider | string | Inference provider used for the run |
+| model | string | Inference model used for the run |
+| started_at | string | UTC timestamp when the run started |
+| completed_at | string | UTC timestamp when the run completed or paused |
+| context_status | string | Whether agent history for this run was full or compacted |
+| usage |  | Aggregated token usage for the run |
+| referenced_documents | array | Deduplicated citations for the turn |
+| input | array | Ordered items that started the run |
+| output | array | Ordered items the run produced |
+
+
+## AgenticConversationGetResponse
+
+
+Response for one agentic conversation.
+
+Attributes:
+    conversation_id: Conversation identifier.
+    created_at: When the conversation was created.
+    last_turn_at: When the most recent agent run completed or paused.
+    turn_count: Number of agent runs in the conversation.
+    last_used_model: Model used on the last agent run.
+    last_used_provider: Provider used on the last agent run.
+    topic_summary: Topic summary when available.
+    chat_history: Ordered agent turns shown to the client.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| conversation_id | string | Conversation ID (UUID) |
+| created_at | string | When the conversation was created (UTC) |
+| last_turn_at | string | When the most recent agent run completed or paused (UTC) |
+| turn_count | integer | Number of agent runs in the conversation |
+| last_used_model | string | Identification of the last model used |
+| last_used_provider | string | Identification of the last provider used |
+| topic_summary | string | Topic summary for the conversation |
+| chat_history | array | Ordered agent runs for the conversation |
+
+
+## AgenticConversationListResponse
+
+
+Response listing agentic conversations for the user.
+
+Attributes:
+    conversations: Conversation metadata only; turn history is omitted.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| conversations | array |  |
 
 
 ## AllowedModel
@@ -127,8 +195,8 @@ Accepts string IDs or dictionaries. String IDs populate both `name` and
 
 | Field | Type | Description |
 |-------|------|-------------|
-| name | string |  |
-| provider_model_id | string |  |
+| name | string | Model name exposed by Lightspeed. |
+| provider_model_id | string | Model identifier expected by the inference provider. |
 | model_type | string | Optional capability override (llm, embedding, or rerank). |
 | metadata | object | Optional catalog metadata. context_window: the model's context window in tokens, used by conversation compaction. |
 
@@ -162,6 +230,37 @@ Attributes:
 | never | array | List of tool names that never require approval |
 
 
+## ApprovalRequestTurnItem
+
+
+Human-in-the-loop approval request (typically in output).
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| call_id | string | Related tool call identifier |
+| name | string | Tool name for the invocation pending approval |
+| arguments | object | Arguments for the invocation pending approval |
+| toolset |  | Tool family classification for the pending invocation |
+
+
+## ApprovalResultTurnItem
+
+
+Approval decision when resuming a deferred run (typically in input).
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| call_id | string | Related tool call identifier |
+| approved | boolean | Whether the action was approved |
+| reason | string | Optional explanation for the decision |
+
+
 ## ApprovalsConfiguration
 
 
@@ -188,16 +287,16 @@ Authentication configuration.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| module | string |  |
-| skip_tls_verification | boolean |  |
+| module | string | Authentication module used to verify incoming requests. |
+| skip_tls_verification | boolean | Skip TLS certificate verification for Kubernetes authentication requests. |
 | skip_for_health_probes | boolean | Skip authorization for readiness and liveness probes |
 | skip_for_metrics | boolean | Skip authorization for the /metrics endpoint |
-| k8s_cluster_api | string |  |
-| k8s_ca_cert_path | string |  |
-| jwk_config |  |  |
-| api_key_config |  |  |
-| rh_identity_config |  |  |
-| trusted_proxy_config |  |  |
+| k8s_cluster_api | string | URL of the Kubernetes API server used for authentication. |
+| k8s_ca_cert_path | string | Path to the CA certificate used to verify the Kubernetes API server. |
+| jwk_config |  | Settings for JWT authentication using JSON Web Keys. |
+| api_key_config |  | Settings for API key token authentication. |
+| rh_identity_config |  | Settings for Red Hat Identity header authentication. |
+| trusted_proxy_config |  | Settings for authentication through a trusted proxy. |
 
 
 ## AuthorizationConfiguration
@@ -237,9 +336,9 @@ Microsoft Entra ID authentication attributes for Azure.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| tenant_id | string |  |
-| client_id | string |  |
-| client_secret | string |  |
+| tenant_id | string | Microsoft Entra tenant ID used to request access tokens. |
+| client_id | string | Application client ID used to authenticate with Microsoft Entra ID. |
+| client_secret | string | Application client secret used to authenticate with Microsoft Entra ID. |
 | scope | string | Azure Cognitive Services scope for token requests. Override only if using a different Azure service. |
 
 
@@ -251,9 +350,9 @@ Connection settings for an Azure OpenAI inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| base_url | string |  |
-| api_key | string |  |
-| api_version | string |  |
+| base_url | string | Azure OpenAI endpoint URL for inference requests. |
+| api_key | string | API key used to authenticate requests to Azure OpenAI. |
+| api_version | string | Azure OpenAI API version used for requests. |
 | entra_id |  | Preferred Entra ID auth for this provider. Takes precedence over the legacy top-level Azure Entra ID settings. |
 
 
@@ -265,10 +364,10 @@ Azure OpenAI inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | Azure OpenAI remote inference provider. |
@@ -283,8 +382,8 @@ Connection settings for an AWS Bedrock inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| region | string |  |
-| profile_name | string |  |
+| region | string | AWS region used for Bedrock requests. |
+| profile_name | string | AWS credentials profile used to authenticate Bedrock requests. |
 | api_key | string | Optional Bedrock bearer token (alternative to SigV4). |
 
 
@@ -296,10 +395,10 @@ AWS Bedrock inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | AWS Bedrock remote inference provider. |
@@ -483,7 +582,7 @@ Global service configuration.
 | vector_store |  | Dynamic vector-store provider capacity for runtime POST /v1/vector-stores creates. Not the same as rag.byok.stores (static registered corpora). When providers is non-empty, default_provider is required and must match one of providers[].id. Applied in unified synthesis only. |
 | a2a_state |  | Configuration for A2A protocol persistent state storage. |
 | quota_handlers |  | Quota handlers configuration |
-| azure_entra_id |  |  |
+| azure_entra_id |  | Legacy Microsoft Entra ID settings for Azure OpenAI authentication. |
 | rlsapi_v1 |  | Configuration for the rlsapi v1 /infer endpoint used by the RHEL Lightspeed Command Line Assistant (CLA). |
 | splunk |  | Splunk HEC configuration for sending telemetry events. |
 | observability |  | OpenTelemetry and observability configuration collected from OTEL_* environment variables. |
@@ -512,24 +611,6 @@ Attributes:
 
 
 
-
-
-## ConversationData
-
-
-Model representing conversation data returned by cache list operations.
-
-Attributes:
-    conversation_id: The conversation ID
-    topic_summary: The topic summary for the conversation (can be None)
-    last_message_timestamp: The timestamp of the last message in the conversation
-
-
-| Field | Type | Description |
-|-------|------|-------------|
-| conversation_id | string |  |
-| topic_summary | string |  |
-| last_message_timestamp | number |  |
 
 
 ## ConversationDeleteResponse
@@ -597,6 +678,41 @@ Conversation history configuration.
 | postgres |  | PostgreSQL database configuration |
 
 
+## ConversationListItemV2
+
+
+v2 conversations list item: envelope metadata plus cache activity timestamp.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| conversation_id | string | Conversation ID (UUID) |
+| created_at | string | When the conversation was created |
+| last_message_at | string | When the last message was sent |
+| message_count | integer | Number of user messages in the conversation |
+| last_used_model | string | Identification of the last model used for the conversation |
+| last_used_provider | string | Identification of the last provider used for the conversation |
+| topic_summary | string | Topic summary for the conversation |
+| last_message_timestamp | number | Unix epoch of the last cached message when cache is configured |
+
+
+## ConversationMetadata
+
+
+Shared metadata for get and list conversation responses.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| conversation_id | string | Conversation ID (UUID) |
+| created_at | string | When the conversation was created (UTC) |
+| last_turn_at | string | When the most recent agent run completed or paused (UTC) |
+| turn_count | integer | Number of agent runs in the conversation |
+| last_used_model | string | Identification of the last model used |
+| last_used_provider | string | Identification of the last provider used |
+| topic_summary | string | Topic summary for the conversation |
+
+
 ## ConversationResponse
 
 
@@ -647,14 +763,13 @@ Model representing a response for updating a conversation topic summary.
 Attributes:
     conversation_id: The conversation ID (UUID) that was updated.
     success: Whether the update was successful.
-    message: A message about the update result.
+    message: Human-readable outcome derived from ``success``.
 
 
 | Field | Type | Description |
 |-------|------|-------------|
 | conversation_id | string | The conversation ID (UUID) that was updated |
 | success | boolean | Whether the update was successful |
-| message | string | A message about the update result |
 
 
 ## ConversationsListResponse
@@ -705,14 +820,14 @@ Service customization.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| profile_path | string |  |
-| disable_query_system_prompt | boolean |  |
-| disable_shield_ids_override | boolean |  |
-| system_prompt_path | string |  |
-| system_prompt | string |  |
-| agent_card_path | string |  |
-| agent_card_config | object |  |
-| custom_profile |  |  |
+| profile_path | string | Path to the service customization profile. |
+| disable_query_system_prompt | boolean | Reject custom system prompts in query requests. |
+| disable_shield_ids_override | boolean | Reject shield ID overrides in query requests. |
+| system_prompt_path | string | Path to the file containing the service system prompt. |
+| system_prompt | string | System prompt text configured for the service. |
+| agent_card_path | string | Path to the file containing the A2A agent card. |
+| agent_card_config | object | A2A agent card configuration loaded from the agent card file. |
+| custom_profile |  | Service customization profile loaded from the configured path. |
 | responses_request_max_size | integer | Maximum character length for the serialized /v1/response responses request body |
 
 
@@ -780,6 +895,19 @@ Attributes:
 | Field | Type | Description |
 |-------|------|-------------|
 | status | object |  |
+
+
+## FileContentPart
+
+
+File reference within a multimodal message.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| type | string |  |
+| file_id | string | Uploaded file identifier |
+| filename | string | Original filename when available |
 
 
 ## FileResponse
@@ -864,6 +992,23 @@ This enum serves two purposes:
    - UNHEALTHY: Service connected but one or more providers are unhealthy
 
 
+
+
+## ImageContentPart
+
+
+Image reference for display (not raw bytes).
+
+Clients render a URL (http or data URI) and/or an uploaded file id.
+Inference-only fields such as vision detail are not stored in display history.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| type | string |  |
+| image_url | string | URL of the image, including data URIs for inline bytes |
+| file_id | string | Uploaded file identifier when the image is stored by LCORE |
+| media_type | string | MIME type of the image when known, for example image/png |
 
 
 ## InMemoryCacheConfig
@@ -1127,6 +1272,26 @@ Attributes:
 | referenced_documents | array | List of documents referenced in the response (assistant messages only) |
 
 
+## MessageContent
+
+
+
+
+
+## MessageTurnItem
+
+
+User or assistant multimodal message.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| role | string | Message author |
+| content |  | Ordered multimodal message parts |
+
+
 ## ModelContextProtocolServer
 
 
@@ -1240,8 +1405,8 @@ Connection settings for an OpenAI inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| api_key | string |  |
-| base_url | string |  |
+| api_key | string | API key used to authenticate requests to OpenAI. |
+| base_url | string | Base URL for OpenAI API requests. |
 
 
 ## OpenAIInferenceProviderEntry
@@ -1252,10 +1417,10 @@ OpenAI inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | OpenAI remote inference provider. |
@@ -2095,17 +2260,17 @@ Attributes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| conversation_id | string | The optional conversation ID (UUID) |
-| response | string | Response from LLM |
+| conversation_id | string | UUID of the conversation associated with this response, when available. |
+| response | string | Answer generated by the assistant. |
 | rag_chunks | array | Deprecated: List of RAG chunks used to generate the response. |
-| referenced_documents | array | List of documents referenced in generating the response |
+| referenced_documents | array | Source documents referenced while generating the answer. |
 | truncated | boolean | Deprecated: whether conversation history was truncated |
 | context_status |  | Context status: "full" (no compaction) or "summarized" (older turns replaced by a summary) |
-| input_tokens | integer | Number of tokens sent to LLM |
-| output_tokens | integer | Number of tokens received from LLM |
+| input_tokens | integer | Number of input tokens sent to the model. |
+| output_tokens | integer | Number of output tokens returned by the model. |
 | available_quotas | object | Quota available as measured by all configured quota limiters |
 | tool_calls | array | List of tool calls made during response generation |
-| tool_results | array | List of tool results |
+| tool_results | array | Results returned by tools called while generating the answer. |
 
 
 ## QuestionValidityConfig
@@ -2321,6 +2486,19 @@ Attributes:
 | overall_status |  | Overall service health status |
 | impacts | array | List of functional impacts when service is unhealthy |
 | providers | array | List of unhealthy providers (empty when all healthy) |
+
+
+## ReasoningTurnItem
+
+
+Optional reasoning content exposed for the run.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| content | string | Reasoning text |
 
 
 ## RedactionConfig
@@ -2780,8 +2958,8 @@ Settings for the local sentence-transformers inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| device | string |  |
-| cache_dir | string |  |
+| device | string | Device on which to run sentence-transformers models. |
+| cache_dir | string | Directory where Hugging Face model files are cached. |
 
 
 ## SentenceTransformersInferenceProviderEntry
@@ -2792,10 +2970,10 @@ Local sentence-transformers inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | Local sentence-transformers embedding and rerank provider. |
@@ -2891,6 +3069,34 @@ Attributes:
 | skills | array | List of loaded skills with metadata |
 
 
+## SourceChunk
+
+
+Retrieval chunk attached to a sources turn item.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| content | string | Chunk text |
+| source | string | Knowledge source or index name |
+| score | number | Relevance score |
+| attributes | object | Document metadata from the provider |
+
+
+## SourcesTurnItem
+
+
+Retrieval evidence for the turn (automatic RAG or tool-backed).
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| origin | string | Whether evidence came from automatic RAG or a tool |
+| chunks | array | Retrieved chunks for this item |
+
+
 ## SplunkConfiguration
 
 
@@ -2984,6 +3190,18 @@ Useful resources:
 | tls_key_password | string | Path to file containing the password to decrypt the SSL/TLS private key. |
 
 
+## TextContentPart
+
+
+Text segment within a multimodal message.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| type | string |  |
+| text | string | Message text |
+
+
 ## ToolCallSummary
 
 
@@ -2996,6 +3214,28 @@ Model representing a tool call made during response generation (for tool_calls l
 | name | string | Name of the tool called |
 | args | object | Arguments passed to the tool |
 | type | string | Type indicator for tool call |
+
+
+## ToolCallTurnItem
+
+
+Tool invocation produced during a run.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| call_id | string | Tool call identifier |
+| name | string | Tool name |
+| arguments | object | Arguments passed to the tool |
+| toolset |  | Tool family classification for this call |
+
+
+## ToolResultBody
+
+
+
 
 
 ## ToolResultSummary
@@ -3013,6 +3253,23 @@ Model representing a result from a tool call (for tool_results list).
 | round | integer | Round number or step of tool execution |
 
 
+## ToolResultTurnItem
+
+
+Outcome of a tool call.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string | Stable identifier for this turn item |
+| kind | string |  |
+| call_id | string | Matches the corresponding tool_call call_id |
+| name | string | Tool name when useful without the paired tool_call item |
+| status | string | success: normal completion; failed: execution error; denied: blocked or not recorded (guardrail, etc.); interrupted: run stopped before tool finished |
+| content |  | Tool outcome: UTF-8 text or structured JSON (object or array) |
+| toolset |  | Tool family classification for this result |
+
+
 ## ToolsResponse
 
 
@@ -3022,6 +3279,18 @@ Model representing a response to tools request.
 | Field | Type | Description |
 |-------|------|-------------|
 | tools | array | List of tools available from all configured MCP servers and built-in toolgroups |
+
+
+## ToolsetInfo
+
+
+Classifies which tool family a call or result belongs to for display.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| type | string | Tool family: function, mcp, file_search, or skills |
+| label | string | Human-readable toolset label when applicable |
 
 
 ## TrustedProxyConfiguration
@@ -3046,6 +3315,18 @@ A Kubernetes ServiceAccount identity for trusted-proxy allowlist.
 |-------|------|-------------|
 | namespace | string | Kubernetes namespace of the ServiceAccount. |
 | name | string | Name of the Kubernetes ServiceAccount. |
+
+
+## TurnUsage
+
+
+Aggregated token usage for one agent run.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| input_tokens | integer | Tokens sent to the model during the run |
+| output_tokens | integer | Tokens received from the model during the run |
 
 
 ## UnifiedOgxConfig
@@ -3241,8 +3522,8 @@ is required; there is no credentials path field in config.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| project | string |  |
-| location | string |  |
+| project | string | Google Cloud project ID used for Vertex AI requests. |
+| location | string | Google Cloud location used for Vertex AI requests. |
 
 
 ## VertexAIInferenceProviderEntry
@@ -3253,10 +3534,10 @@ Vertex AI inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | Google Vertex AI remote inference provider. |
@@ -3271,8 +3552,8 @@ Connection settings for a vLLM inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| base_url | string |  |
-| api_key | string |  |
+| base_url | string | Base URL for the vLLM API. |
+| api_key | string | API key used to authenticate requests to vLLM. |
 
 
 ## VllmInferenceProviderEntry
@@ -3283,10 +3564,10 @@ vLLM inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | vLLM OpenAI-compatible remote inference provider. |
@@ -3301,9 +3582,9 @@ Connection settings for a WatsonX inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| api_key | string |  |
-| project_id | string |  |
-| base_url | string |  |
+| api_key | string | API key used to authenticate requests to watsonx.ai. |
+| project_id | string | IBM Cloud project ID used for watsonx.ai requests. |
+| base_url | string | Base URL for the watsonx.ai API. |
 
 
 ## WatsonxInferenceProviderEntry
@@ -3314,10 +3595,10 @@ WatsonX inference provider.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| id | string |  |
-| skip_model_discovery | boolean |  |
-| allowed_models | array |  |
-| model_profiles_path | string |  |
+| id | string | Identifier for this inference provider instance. |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider. |
+| allowed_models | array | Models explicitly made available through this provider. |
+| model_profiles_path | string | Path to the file containing model profiles for this provider. |
 | api_key_env | string | Deprecated: prefer config.api_key with ${env.VAR}. |
 | extra | object | Deprecated escape hatch for unmodeled provider knobs. |
 | type | string | IBM WatsonX remote inference provider. |

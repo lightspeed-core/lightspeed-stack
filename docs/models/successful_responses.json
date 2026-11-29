@@ -45,6 +45,7 @@
                 "description": "API Key Token configuration.",
                 "properties": {
                     "api_key": {
+                        "description": "API key that clients must present to authenticate.",
                         "examples": [
                             "some-api-key"
                         ],
@@ -162,6 +163,7 @@
                     "type": {
                         "const": "noop",
                         "default": "noop",
+                        "description": "Disable persistence of agent steps.",
                         "title": "Type",
                         "type": "string"
                     }
@@ -176,6 +178,7 @@
                     "type": {
                         "const": "sqlite",
                         "default": "sqlite",
+                        "description": "Persist agent steps in a SQLite database.",
                         "title": "Type",
                         "type": "string"
                     },
@@ -541,11 +544,13 @@
                 "description": "Configuration for an allowed inference model.\n\nAccepts string IDs or dictionaries. String IDs populate both `name` and\n`provider_model_id`; dictionary inputs default `name` to `provider_model_id`.",
                 "properties": {
                     "name": {
+                        "description": "Model name exposed by Lightspeed.",
                         "minLength": 1,
                         "title": "Local model name",
                         "type": "string"
                     },
                     "provider_model_id": {
+                        "description": "Model identifier expected by the inference provider.",
                         "minLength": 1,
                         "title": "Backend model id",
                         "type": "string"
@@ -732,11 +737,13 @@
                 "properties": {
                     "module": {
                         "default": "noop",
+                        "description": "Authentication module used to verify incoming requests.",
                         "title": "Module",
                         "type": "string"
                     },
                     "skip_tls_verification": {
                         "default": false,
+                        "description": "Skip TLS certificate verification for Kubernetes authentication requests.",
                         "title": "Skip Tls Verification",
                         "type": "boolean"
                     },
@@ -758,6 +765,7 @@
                         "minLength": 1,
                         "nullable": true,
                         "default": null,
+                        "description": "URL of the Kubernetes API server used for authentication.",
                         "title": "K8S Cluster Api"
                     },
                     "k8s_ca_cert_path": {
@@ -765,6 +773,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the CA certificate used to verify the Kubernetes API server.",
                         "title": "K8S Ca Cert Path"
                     },
                     "jwk_config": {
@@ -776,7 +785,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for JWT authentication using JSON Web Keys."
                     },
                     "api_key_config": {
                         "anyOf": [
@@ -787,7 +797,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for API key token authentication."
                     },
                     "rh_identity_config": {
                         "anyOf": [
@@ -798,7 +809,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for Red Hat Identity header authentication."
                     },
                     "trusted_proxy_config": {
                         "anyOf": [
@@ -809,7 +821,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for authentication through a trusted proxy."
                     }
                 },
                 "title": "AuthenticationConfiguration",
@@ -881,18 +894,21 @@
                 "description": "Microsoft Entra ID authentication attributes for Azure.",
                 "properties": {
                     "tenant_id": {
+                        "description": "Microsoft Entra tenant ID used to request access tokens.",
                         "format": "password",
                         "title": "Tenant ID",
                         "type": "string",
                         "writeOnly": true
                     },
                     "client_id": {
+                        "description": "Application client ID used to authenticate with Microsoft Entra ID.",
                         "format": "password",
                         "title": "Client ID",
                         "type": "string",
                         "writeOnly": true
                     },
                     "client_secret": {
+                        "description": "Application client secret used to authenticate with Microsoft Entra ID.",
                         "format": "password",
                         "title": "Client secret",
                         "type": "string",
@@ -921,6 +937,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Azure OpenAI endpoint URL for inference requests.",
                         "title": "Azure OpenAI endpoint"
                     },
                     "api_key": {
@@ -929,12 +946,14 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to Azure OpenAI.",
                         "title": "API key"
                     },
                     "api_version": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Azure OpenAI API version used for requests.",
                         "title": "API version"
                     },
                     "entra_id": {
@@ -959,15 +978,18 @@
                 "description": "Azure OpenAI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -979,6 +1001,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -1023,12 +1046,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "AWS region used for Bedrock requests.",
                         "title": "AWS region"
                     },
                     "profile_name": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "AWS credentials profile used to authenticate Bedrock requests.",
                         "title": "AWS profile"
                     },
                     "api_key": {
@@ -1049,15 +1074,18 @@
                 "description": "AWS Bedrock inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -1069,6 +1097,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -1541,7 +1570,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Legacy Microsoft Entra ID settings for Azure OpenAI authentication."
                     },
                     "rlsapi_v1": {
                         "$ref": "`#/components/schemas/`RlsapiV1Configuration",
@@ -1772,31 +1802,6 @@
                 ],
                 "type": "string"
             },
-            "ConversationData": {
-                "description": "Model representing conversation data returned by cache list operations.\n\nAttributes:\n    conversation_id: The conversation ID\n    topic_summary: The topic summary for the conversation (can be None)\n    last_message_timestamp: The timestamp of the last message in the conversation",
-                "properties": {
-                    "conversation_id": {
-                        "title": "Conversation Id",
-                        "type": "string"
-                    },
-                    "topic_summary": {
-                        "type": "string",
-                        "nullable": true,
-                        "title": "Topic Summary"
-                    },
-                    "last_message_timestamp": {
-                        "title": "Last Message Timestamp",
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "conversation_id",
-                    "topic_summary",
-                    "last_message_timestamp"
-                ],
-                "title": "ConversationData",
-                "type": "object"
-            },
             "ConversationDeleteResponse": {
                 "description": "Response for deleting a conversation.",
                 "examples": [
@@ -1981,6 +1986,96 @@
                     }
                 },
                 "title": "ConversationHistoryConfiguration",
+                "type": "object"
+            },
+            "ConversationListItemV2": {
+                "description": "v2 conversations list item: envelope metadata plus cache activity timestamp.",
+                "properties": {
+                    "conversation_id": {
+                        "description": "Conversation ID (UUID)",
+                        "examples": [
+                            "c5260aec-4d82-4370-9fdf-05cf908b3f16"
+                        ],
+                        "title": "Conversation Id",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the conversation was created",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Created At"
+                    },
+                    "last_message_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the last message was sent",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Last Message At"
+                    },
+                    "message_count": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Number of user messages in the conversation",
+                        "examples": [
+                            42
+                        ],
+                        "title": "Message Count"
+                    },
+                    "last_used_model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last model used for the conversation",
+                        "examples": [
+                            "gpt-4-turbo",
+                            "gpt-3.5-turbo-0125"
+                        ],
+                        "title": "Last Used Model"
+                    },
+                    "last_used_provider": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last provider used for the conversation",
+                        "examples": [
+                            "openai",
+                            "gemini"
+                        ],
+                        "title": "Last Used Provider"
+                    },
+                    "topic_summary": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Topic summary for the conversation",
+                        "examples": [
+                            "Openshift Microservices Deployment Strategies"
+                        ],
+                        "title": "Topic Summary"
+                    },
+                    "last_message_timestamp": {
+                        "type": "number",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Unix epoch of the last cached message when cache is configured",
+                        "examples": [
+                            1704067200.0
+                        ],
+                        "title": "Last Message Timestamp"
+                    }
+                },
+                "required": [
+                    "conversation_id"
+                ],
+                "title": "ConversationListItemV2",
                 "type": "object"
             },
             "ConversationMetadata": {
@@ -2204,7 +2299,7 @@
                 "type": "object"
             },
             "ConversationUpdateResponse": {
-                "description": "Model representing a response for updating a conversation topic summary.\n\nAttributes:\n    conversation_id: The conversation ID (UUID) that was updated.\n    success: Whether the update was successful.\n    message: A message about the update result.",
+                "description": "Model representing a response for updating a conversation topic summary.\n\nAttributes:\n    conversation_id: The conversation ID (UUID) that was updated.\n    success: Whether the update was successful.\n    message: Human-readable outcome derived from ``success``.",
                 "examples": [
                     {
                         "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
@@ -2228,20 +2323,11 @@
                         ],
                         "title": "Success",
                         "type": "boolean"
-                    },
-                    "message": {
-                        "description": "A message about the update result",
-                        "examples": [
-                            "Topic summary updated successfully"
-                        ],
-                        "title": "Message",
-                        "type": "string"
                     }
                 },
                 "required": [
                     "conversation_id",
-                    "success",
-                    "message"
+                    "success"
                 ],
                 "title": "ConversationUpdateResponse",
                 "type": "object"
@@ -2293,7 +2379,12 @@
                         "conversations": [
                             {
                                 "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
+                                "created_at": "2024-01-01T00:00:00Z",
+                                "last_message_at": "2024-01-01T00:05:00Z",
                                 "last_message_timestamp": 1704067200.0,
+                                "last_used_model": "gemini/gemini-2.0-flash",
+                                "last_used_provider": "gemini",
+                                "message_count": 5,
                                 "topic_summary": "Openshift Microservices Deployment Strategies"
                             }
                         ]
@@ -2302,7 +2393,7 @@
                 "properties": {
                     "conversations": {
                         "items": {
-                            "$ref": "`#/components/schemas/`ConversationData"
+                            "$ref": "`#/components/schemas/`ConversationListItemV2"
                         },
                         "title": "Conversations",
                         "type": "array"
@@ -2346,15 +2437,18 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the service customization profile.",
                         "title": "Profile Path"
                     },
                     "disable_query_system_prompt": {
                         "default": false,
+                        "description": "Reject custom system prompts in query requests.",
                         "title": "Disable Query System Prompt",
                         "type": "boolean"
                     },
                     "disable_shield_ids_override": {
                         "default": false,
+                        "description": "Reject shield ID overrides in query requests.",
                         "title": "Disable Shield Ids Override",
                         "type": "boolean"
                     },
@@ -2363,12 +2457,14 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing the service system prompt.",
                         "title": "System Prompt Path"
                     },
                     "system_prompt": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "System prompt text configured for the service.",
                         "title": "System Prompt"
                     },
                     "agent_card_path": {
@@ -2376,6 +2472,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing the A2A agent card.",
                         "title": "Agent Card Path"
                     },
                     "agent_card_config": {
@@ -2383,6 +2480,7 @@
                         "additionalProperties": true,
                         "nullable": true,
                         "default": null,
+                        "description": "A2A agent card configuration loaded from the agent card file.",
                         "title": "Agent Card Config"
                     },
                     "custom_profile": {
@@ -2394,7 +2492,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Service customization profile loaded from the configured path."
                     },
                     "responses_request_max_size": {
                         "default": 1048576,
@@ -3681,12 +3780,14 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to OpenAI.",
                         "title": "API key"
                     },
                     "base_url": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for OpenAI API requests.",
                         "title": "Base URL"
                     }
                 },
@@ -3698,15 +3799,18 @@
                 "description": "OpenAI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -3718,6 +3822,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -5596,14 +5701,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional conversation ID (UUID)",
+                        "description": "UUID of the conversation associated with this response, when available.",
                         "examples": [
                             "c5260aec-4d82-4370-9fdf-05cf908b3f16"
                         ],
                         "title": "Conversation Id"
                     },
                     "response": {
-                        "description": "Response from LLM",
+                        "description": "Answer generated by the assistant.",
                         "examples": [
                             "Kubernetes is an open-source container orchestration system for automating ..."
                         ],
@@ -5619,7 +5724,7 @@
                         "type": "array"
                     },
                     "referenced_documents": {
-                        "description": "List of documents referenced in generating the response",
+                        "description": "Source documents referenced while generating the answer.",
                         "examples": [
                             [
                                 {
@@ -5655,7 +5760,7 @@
                     },
                     "input_tokens": {
                         "default": 0,
-                        "description": "Number of tokens sent to LLM",
+                        "description": "Number of input tokens sent to the model.",
                         "examples": [
                             150,
                             250,
@@ -5666,7 +5771,7 @@
                     },
                     "output_tokens": {
                         "default": 0,
-                        "description": "Number of tokens received from LLM",
+                        "description": "Number of output tokens returned by the model.",
                         "examples": [
                             50,
                             100,
@@ -5698,7 +5803,7 @@
                         "type": "array"
                     },
                     "tool_results": {
-                        "description": "List of tool results",
+                        "description": "Results returned by tools called while generating the answer.",
                         "items": {
                             "$ref": "`#/components/schemas/`ToolResultSummary"
                         },
@@ -7391,12 +7496,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Device on which to run sentence-transformers models.",
                         "title": "Device"
                     },
                     "cache_dir": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Directory where Hugging Face model files are cached.",
                         "title": "Hugging Face cache directory"
                     }
                 },
@@ -7408,15 +7515,18 @@
                 "description": "Local sentence-transformers inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -7428,6 +7538,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -8729,12 +8840,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Google Cloud project ID used for Vertex AI requests.",
                         "title": "GCP project"
                     },
                     "location": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Google Cloud location used for Vertex AI requests.",
                         "title": "GCP location"
                     }
                 },
@@ -8746,15 +8859,18 @@
                 "description": "Vertex AI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -8766,6 +8882,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -8810,6 +8927,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for the vLLM API.",
                         "title": "Base URL"
                     },
                     "api_key": {
@@ -8818,6 +8936,7 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to vLLM.",
                         "title": "API key"
                     }
                 },
@@ -8829,15 +8948,18 @@
                 "description": "vLLM inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -8849,6 +8971,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -8895,18 +9018,21 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to watsonx.ai.",
                         "title": "API key"
                     },
                     "project_id": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "IBM Cloud project ID used for watsonx.ai requests.",
                         "title": "Project ID"
                     },
                     "base_url": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for the watsonx.ai API.",
                         "title": "Base URL"
                     }
                 },
@@ -8918,15 +9044,18 @@
                 "description": "WatsonX inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -8938,6 +9067,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {

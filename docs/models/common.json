@@ -33,7 +33,7 @@
                 ],
                 "properties": {
                     "attachment_type": {
-                        "description": "The attachment type, like 'log', 'configuration', 'image' etc.",
+                        "description": "Category of the attachment, such as log, configuration, or image.",
                         "examples": [
                             "log",
                             "image"
@@ -42,7 +42,7 @@
                         "type": "string"
                     },
                     "content_type": {
-                        "description": "The content type as defined in MIME standard",
+                        "description": "MIME type of the attachment content, such as text/plain or image/png.",
                         "examples": [
                             "text/plain",
                             "image/jpeg",
@@ -53,7 +53,7 @@
                         "type": "string"
                     },
                     "content": {
-                        "description": "The actual attachment content (text or base64-encoded image data)",
+                        "description": "Plain text for text attachments or base64-encoded bytes for images.",
                         "examples": [
                             "warning: quota exceeded"
                         ],
@@ -349,6 +349,96 @@
                     "conversation_id"
                 ],
                 "title": "ConversationDetails",
+                "type": "object"
+            },
+            "ConversationListItemV2": {
+                "description": "v2 conversations list item: envelope metadata plus cache activity timestamp.",
+                "properties": {
+                    "conversation_id": {
+                        "description": "Conversation ID (UUID)",
+                        "examples": [
+                            "c5260aec-4d82-4370-9fdf-05cf908b3f16"
+                        ],
+                        "title": "Conversation Id",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the conversation was created",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Created At"
+                    },
+                    "last_message_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the last message was sent",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Last Message At"
+                    },
+                    "message_count": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Number of user messages in the conversation",
+                        "examples": [
+                            42
+                        ],
+                        "title": "Message Count"
+                    },
+                    "last_used_model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last model used for the conversation",
+                        "examples": [
+                            "gpt-4-turbo",
+                            "gpt-3.5-turbo-0125"
+                        ],
+                        "title": "Last Used Model"
+                    },
+                    "last_used_provider": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last provider used for the conversation",
+                        "examples": [
+                            "openai",
+                            "gemini"
+                        ],
+                        "title": "Last Used Provider"
+                    },
+                    "topic_summary": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Topic summary for the conversation",
+                        "examples": [
+                            "Openshift Microservices Deployment Strategies"
+                        ],
+                        "title": "Topic Summary"
+                    },
+                    "last_message_timestamp": {
+                        "type": "number",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Unix epoch of the last cached message when cache is configured",
+                        "examples": [
+                            1704067200.0
+                        ],
+                        "title": "Last Message Timestamp"
+                    }
+                },
+                "required": [
+                    "conversation_id"
+                ],
+                "title": "ConversationListItemV2",
                 "type": "object"
             },
             "ConversationTurn": {
