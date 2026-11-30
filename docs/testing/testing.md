@@ -33,7 +33,7 @@ Three groups of software tests are used in this repository, each group from the 
 Unit tests followed by integration and end to end tests can be started by using the following command:
 
 ```bash
-make test
+uv run make test
 ```
 
 ### Select one group of tests
@@ -41,9 +41,9 @@ make test
 It is also possible to run just one selected group of tests:
 
 ```bash
-make test-unit                 Run the unit tests
-make test-integration          Run integration tests tests
-make test-e2e                  Run end to end tests
+uv run make test-unit          Run the unit tests
+uv run make test-integration   Run integration tests
+uv run make test-e2e           Run end-to-end tests
 ```
 
 
@@ -63,13 +63,13 @@ uv run python -m pytest -vv tests/unit/utils/ --cov=src/utils/ --cov-report term
 
 ## Unit tests
 
-Unit tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, the [unittest framework](https://docs.python.org/3/library/unittest.html) is used.
+Unit tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, use pytest fixtures and `pytest-mock`.
 
-Currently code coverage threshold for integration tests is set to 60%. This value is specified directly in Makefile, because the coverage threshold is different from threshold required for unit tests.
+Currently the code coverage threshold for unit tests is set to 60%. This value is specified directly in the Makefile, because the threshold is different from the threshold required for integration tests.
 
 As specified in Definition of Done, new changes need to be covered by tests.
 
-[NOTE] Please do not mix pytest and unittest modules in new tests. It is preferred to use pytest in every tests, which will help the team to maintain consistency.
+[NOTE] Please do not mix pytest and unittest modules in new tests. Use pytest for new tests to keep the suite consistent.
 
 
 
@@ -129,7 +129,7 @@ As specified in Definition of Done, new changes need to be covered by tests.
 
 ## Integration tests
 
-Integration tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, the [unittest framework](https://docs.python.org/3/library/unittest.html) is used.
+Integration tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, use pytest fixtures and `pytest-mock`.
 
 * Defined in [tests/integration](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/integration)
 * **Integration or e2e?** Integration tests may touch `src/` (in-process pipelines, repo CLIs as subprocesses); e2e tests never do. See [Choosing the Test Layer](e2e_testing.md#choosing-the-test-layer-e2e-or-integration).
