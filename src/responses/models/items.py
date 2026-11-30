@@ -130,7 +130,7 @@ class ReasoningItem(BaseModel):
 
     type: Literal["reasoning"] = "reasoning"
     id: str
-    summary: list[ReasoningSummary]
+    summary: list[ReasoningSummary] = Field(default_factory=list)
     content: Optional[list[ReasoningContent]] = None
     status: Optional[Literal["in_progress", "completed", "incomplete"]] = None
 

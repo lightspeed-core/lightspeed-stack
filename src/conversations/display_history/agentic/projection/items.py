@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
-from typing import Final, Optional
+from typing import Any, Final, Optional
 from urllib.parse import urlparse
 
 from pydantic import AnyUrl, ValidationError
@@ -373,21 +373,26 @@ def _parse_url(value: Optional[str]) -> Optional[AnyUrl]:
 
 
 def _tool_result_body(content: ToolReturnContent, fallback: str = "") -> ToolResultBody:
-    """Serialize a tool return for display.
+    """Build the display payload for a tool return.
 
     Args:
-        content: Tool return: a string, a dict, or a list of knowledge matches.
-        fallback: Text used when content is none of those shapes.
+        content: Tool output as text, a JSON object, or knowledge search matches.
+        fallback: Text used when the output does not fit those shapes.
 
     Returns:
-        Display body for the tool result item.
+        Body stored on the tool result item.
 
     """
-    if isinstance(content, str | dict):
+    if isinstance(content, str):
         return content
-    if isinstance(content, list):
-        return [asdict(match) for match in content if isinstance(match, KnowledgeMatch)]
-    return fallback
+    if isinstance(content, Mapping):
+        return dict(content)
+    matches: list[dict[str, Any]] = []
+    if isinstance(content, Sequence):
+        matches.extend(
+            asdict(item) for item in content if isinstance(item, KnowledgeMatch)
+        )
+    return matches or fallback
 
 
 def _user_prompt_content(
