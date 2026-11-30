@@ -19,7 +19,6 @@ from tests.e2e.utils.prow_utils import (
     wait_for_pod_health,
 )
 
-_DEFAULT_CLUSTER_LIGHTSPEED_CONFIG_DIR = "tests/e2e/configuration/server-mode"
 _DEFAULT_KONFLUX_LIGHTSPEED_CONFIG_DIR = "tests/e2e/configuration/library-mode"
 
 
