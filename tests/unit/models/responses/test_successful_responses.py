@@ -926,7 +926,7 @@ class TestAgenticConversationGetResponse:
         )
         assert isinstance(response, AbstractSuccessfulResponse)
         assert response.turn_count == 0
-        assert response.chat_history == []
+        assert not response.chat_history
 
     def test_openapi_response(self) -> None:
         """Test AgenticConversationGetResponse.openapi_response() method."""
