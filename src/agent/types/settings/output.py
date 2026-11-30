@@ -128,7 +128,10 @@ class OutputSettings:
         """Build the structured output type for ``json_object`` or ``json_schema``."""
         if self.format_type == FORMAT_JSON_OBJECT:
             return StructuredDict(JSON_OBJECT_SCHEMA, name=FORMAT_JSON_OBJECT)
-        assert self.schema is not None  # validated by from_responses_request
+        if self.schema is None:
+            # from_responses_request never builds this; settings assembled by
+            # hand can, and get the same answer the request would have.
+            raise _reject("json_schema requires a schema object")
         return StructuredDict(self.schema, name=self.name, description=self.description)
 
     def output_type_for(self, profile: ModelProfile) -> OutputSpec[Any]:

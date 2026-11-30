@@ -222,3 +222,10 @@ def test_agent_settings_default_to_plain_text() -> None:
     """A query answers in plain text with no deferred client tools."""
     assert AgentSettings().output == OutputSettings()
     assert AgentSettings().output.output_type_for(NATIVE) is str
+
+
+def test_hand_built_json_schema_settings_without_a_schema_are_rejected() -> None:
+    """Settings assembled by hand get the same 422 the request path gives."""
+    with pytest.raises(HTTPException) as exc_info:
+        OutputSettings(format_type="json_schema", name="p").output_type_for(NATIVE)
+    assert exc_info.value.status_code == 422
