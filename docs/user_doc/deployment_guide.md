@@ -322,7 +322,7 @@ The easiest option is to run OGX in a separate process. This means that there wi
 
 #### Prerequisites
 
-1. Python 3.12 or 3.13
+1. Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
 1. `pip` tool installed
 1. `jq` and `curl` tools installed
 
@@ -660,7 +660,7 @@ It is possible to run Lightspeed Core Stack service with OGX "embedded" as a Pyt
 
 #### Prerequisites
 
-1. Python 3.12 or 3.13
+1. Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
 1. `pip` tool installed
 1. `jq` and `curl` tools installed
 
@@ -821,14 +821,14 @@ Writing manifest to image destination
 4468f475931a54ad1e5c26270ff4c3e55ec31444c1b0bf8fb77a576db7ab33f1
 ```
 
-To retrieve stable version `0.2.0`, use the following command:
+To retrieve the current development image, use the following command:
 
 ```bash
-podman pull quay.io/lightspeed-core/lightspeed-stack:0.2.0
+podman pull quay.io/lightspeed-core/lightspeed-stack:dev-latest
 ```
 
 ```text
-Trying to pull quay.io/lightspeed-core/lightspeed-stack:0.2.0...
+Trying to pull quay.io/lightspeed-core/lightspeed-stack:dev-latest...
 Getting image source signatures
 Copying blob 7c9e86f872c9 done   | 
 Copying blob 455d71b0a12b skipped: already exists  
@@ -858,7 +858,7 @@ a4982f43195537b9eb1cec510fe6655f245d6d4b7236a4759808115d5d719972
 
 #### Prerequisites
 
-1. Python 3.12 or 3.13
+1. Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
 1. `pip` tool installed
 1. `jq` and `curl` tools installed
 
@@ -1322,7 +1322,7 @@ The response should look like:
 ```json
 {
   "name": "Lightspeed Core Service (LCS)",
-  "version": "0.2.0"
+  "version": "0.8.0rc1"
 }
 ```
 
