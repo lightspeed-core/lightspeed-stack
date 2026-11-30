@@ -307,7 +307,7 @@ The Makefile passes these environment variables to the OGX container:
 - `SOLR_EMBEDDING_MODEL`: Embedding model for RAG
 - `SOLR_EMBEDDING_DIM`: Embedding dimension
 
-See [OKP Guide](okp_guide.md) for detailed setup instructions.
+See [OKP Guide](../user_doc/okp_guide.md) for detailed setup instructions.
 
 #### Other Configuration
 

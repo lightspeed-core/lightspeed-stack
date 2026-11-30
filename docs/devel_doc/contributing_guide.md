@@ -46,7 +46,7 @@
 ## Prerequisites
 
 - git
-- Python 3.12 or 3.13
+- Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
 - pip
 
 The development requires at least [Python 3.12](https://docs.python.org/3/whatsnew/3.12.html) due to significant improvement on performance, optimizations which benefit modern ML, AI, LLM, NL stacks, and improved asynchronous processing capabilities. It is also possible to use Python 3.13.
@@ -70,27 +70,27 @@ git clone https://github.com/YOUR-GIT-PROFILE/lightspeed-stack.git
 cd lightspeed-stack
 
 # setup your devel environment with uv
-uv sync --group dev
+uv sync --group dev --group ogxlibdev
 
-# Now you can run test commands trough make targets, or prefix the rest of commands with `uv run`, eg. `uv run make test` or do `uv venv`, which creates virtual environment and prints activation command, and run commands inside venv.
+# Run project commands through uv so they use the managed environment.
 
 # run unit tests
-make test-unit
+uv run make test-unit
 
 # run integration tests
-make test-integration
+uv run make test-integration
 
 # code formatting
 # (this is also run automatically as part of pre-commit hook if configured)
-make format
+uv run make format
 
 # code style and docstring style
 # (this is also run automatically as part of pre-commit hook if configured)
-make verify
+uv run make verify
 
 # check type hints
 # (this is also run automatically as part of pre-commit hook)
-make check-types
+uv run make check-types
 ```
 
 Happy hacking!
@@ -137,12 +137,12 @@ automate parts of the process.  The underlying skill definitions are in
 1. **Run a spike** (`/spike` or `/spike LCORE-1234` or `/spike 1234`) — research
    the problem, evaluate design alternatives, build a PoC if needed, document
    decisions and recommendations.  The spike produces two documents and a set of
-   proposed JIRAs. → [How to run a spike](contributing/howto-run-a-spike.md)
+   proposed JIRAs. -> [How to run a spike](../contributing/howto-run-a-spike.md)
 
 2. **Write a spec doc** (`/spec-doc`) — the permanent in-repo feature spec.
    Records the approved design: requirements, architecture, implementation
    suggestions.  All implementation JIRAs reference it.
-   → [How to write a spec doc](contributing/howto-write-a-spec-doc.md)
+   -> [How to write a spec doc](../contributing/howto-write-a-spec-doc.md)
 
 3. **Get decisions confirmed** — open a PR with the spike doc and spec doc.
    Reviewers confirm or override the design decisions.
@@ -166,12 +166,12 @@ If the feature is well-understood and doesn't need research, skip step 1 and
 start at step 2.
 
 Templates for all of the above are in
-[docs/contributing/templates/](contributing/templates/).  If a PoC is part of
+[docs/contributing/templates/](../contributing/templates/).  If a PoC is part of
 the spike, see
-[how to organize PoC output](contributing/howto-organize-poc-output.md).
+[how to organize PoC output](../contributing/howto-organize-poc-output.md).
 
 **Configuration**: team-policy conventions for the feature design process
-live in [`docs/contributing/feature-design.config`](contributing/feature-design.config).
+live in [`docs/contributing/feature-design.config`](../contributing/feature-design.config).
 Personal overrides go in `.feature-design.config.local` at the repo root
 (gitignored). Skills (`/spike`, `/spec-doc`, `/spike-finalize`) read both
 at the start of each session and announce which files were loaded.
