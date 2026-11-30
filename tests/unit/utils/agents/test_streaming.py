@@ -47,7 +47,10 @@ from constants import (
 from models.api.requests import QueryRequest
 from models.api.responses.error import PromptTooLongResponse
 from models.common.agents import (
+    AgentRunDeps,
     AgentTurnAccumulator,
+    AgentTurnArtifacts,
+    CompactionStreamPayload,
     TokenStreamPayload,
     ToolCallStreamPayload,
     ToolResultStreamPayload,
@@ -68,6 +71,8 @@ from utils.agents.streaming import (
 )
 from utils.otel_tracing import SpanAttributes, SpanEvents
 from utils.pending_turn import PendingTurn
+from utils.streaming_sse import stream_compaction_event
+from utils.tiered_compaction import CompactionStartedEvent
 from utils.token_counter import TokenCounter
 
 INTERRUPTED_INDICATOR = f"\n\n*{INTERRUPTED_RESPONSE_MESSAGE}*"
@@ -257,6 +262,23 @@ class TestDispatchStreamEvent:
         unknown = type("UnknownEvent", (), {"event_kind": "unknown"})()
 
         assert dispatch_stream_event(unknown, turn_state) is None  # type: ignore[arg-type]
+
+    def test_compaction_started_emits_the_public_compaction_event(self) -> None:
+        """The run-stream start event maps to today's SSE compaction payload (LCORE-4693)."""
+        state = AgentTurnAccumulator(
+            vector_store_ids=[],
+            rag_id_mapping={},
+            turn_summary=TurnSummary(),
+            conversation_id=TEST_CONVERSATION_ID,
+        )
+        event = CompactionStartedEvent(message_count=7, target_tokens=500)
+
+        payload = dispatch_stream_event(event, state)
+
+        assert isinstance(payload, CompactionStreamPayload)
+        assert payload.serialize_json() == stream_compaction_event(TEST_CONVERSATION_ID)
+        assert payload.serialize_text() == ""
+        assert state.chunk_id == 0
 
     def test_part_start_text_emits_token(
         self, turn_state: AgentTurnAccumulator
@@ -526,7 +548,7 @@ class TestRetrieveAgentResponseGenerator:
             return_value=_async_iter(["agent-event"]),
         )
 
-        generator, turn_summary = await retrieve_agent_response_generator(
+        generator, turn_summary, _artifacts = await retrieve_agent_response_generator(
             responses_params,
             context,
             ENDPOINT_PATH_STREAMING_QUERY,
@@ -537,10 +559,12 @@ class TestRetrieveAgentResponseGenerator:
         assert isinstance(turn_summary, TurnSummary)
         mock_agent_gen.assert_called_once_with(
             mock_agent,
+            mocker.ANY,
             responses_params,
             context,
             turn_summary,
             ENDPOINT_PATH_STREAMING_QUERY,
+            mocker.ANY,
             image_attachments=None,
         )
 
@@ -620,6 +644,7 @@ class TestGenerateAgentResponse:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 root_span=_dummy_root_span(),
             )
@@ -693,6 +718,7 @@ class TestGenerateAgentResponse:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 **generate_kwargs,
                 root_span=_dummy_root_span(),
@@ -752,6 +778,7 @@ class TestGenerateAgentResponse:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 root_span=_dummy_root_span(),
             )
@@ -800,6 +827,7 @@ class TestGenerateAgentResponse:
                 context,
                 responses_params,
                 TurnSummary(),
+                AgentTurnArtifacts(),
                 [],
                 emit_start=False,
                 root_span=_dummy_root_span(),
@@ -843,6 +871,7 @@ class TestGenerateAgentResponse:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 root_span=_dummy_root_span(),
             )
@@ -904,6 +933,7 @@ class TestGenerateAgentResponseOtel:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 root_span=root_span,
             )
@@ -985,10 +1015,12 @@ class TestGenerateAgentResponseOtel:
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 responses_params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
             )
         ]
 
@@ -1050,6 +1082,7 @@ class TestGenerateAgentResponseOtel:
                 context,
                 responses_params,
                 TurnSummary(),
+                AgentTurnArtifacts(),
                 [],
                 root_span=root_span,
             )
@@ -1104,6 +1137,7 @@ class TestGenerateAgentResponseOtel:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 root_span=root_span,
             )
@@ -1148,6 +1182,7 @@ class TestGenerateAgentResponseOtel:
                 context,
                 responses_params,
                 TurnSummary(),
+                AgentTurnArtifacts(),
                 [],
                 root_span=root_span,
             )
@@ -1214,10 +1249,12 @@ class TestAgentResponseGenerator:
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 responses_params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
             )
         ]
 
@@ -1231,6 +1268,51 @@ class TestAgentResponseGenerator:
         assert turn_summary.id == "resp-stream-1"
         assert turn_summary.token_usage.input_tokens == 4
         assert turn_summary.token_usage.output_tokens == 2
+
+    @pytest.mark.asyncio
+    async def test_compaction_start_event_precedes_the_tokens(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+        make_agent_run_result: Callable[..., Any],
+        patch_recording_metrics: None,
+    ) -> None:
+        """A compaction start event on the run stream becomes the compaction SSE (LCORE-4693)."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+        run_result = make_agent_run_result(content="Answer", response_id="resp-c2")
+        events = [
+            CompactionStartedEvent(message_count=7, target_tokens=500),
+            PartStartEvent(index=0, part=TextPart(content="Answer")),
+            AgentRunResultEvent(result=run_result),
+        ]
+        mock_agent = mocker.Mock()
+        mock_agent.run_stream_events.return_value = _mock_run_stream(events)
+        mocker.patch(
+            "utils.agents.streaming.get_agent_finish_reason",
+            return_value=AgentFinishReason.SUCCESS,
+        )
+        mocker.patch(
+            "utils.agents.streaming.deduplicate_referenced_documents",
+            side_effect=lambda docs: docs,
+        )
+
+        result = [
+            event
+            async for event in agent_response_generator(
+                mock_agent,
+                AgentRunDeps(),
+                responses_params,
+                context,
+                turn_summary,
+                ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
+            )
+        ]
+
+        assert _sse_event_types(result) == ["compaction", "token", "turn_complete"]
+        assert result[0] == stream_compaction_event(context.conversation_id)
 
     @pytest.mark.asyncio
     async def test_compacted_input_streams_with_prompt_text(
@@ -1274,25 +1356,33 @@ class TestAgentResponseGenerator:
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
             )
         ]
 
         assert mock_agent.run_stream_events.call_args[0][0] == "new question"
 
     @pytest.mark.asyncio
-    async def test_streams_with_image_attachments_passes_multimodal_prompt(
+    @pytest.mark.parametrize("compacted", [False, True])
+    async def test_streams_with_image_attachments_passes_multimodal_prompt(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
         self,
         mocker: MockerFixture,
         make_generator_context: Callable[..., ResponseGeneratorContext],
         make_responses_params: Callable[..., ResponsesApiParams],
         make_agent_run_result: Callable[..., Any],
         patch_recording_metrics: None,
+        compacted: bool,
     ) -> None:
-        """Test that image attachments produce a multimodal prompt for streaming."""
+        """Test that image attachments produce a multimodal prompt for streaming.
+
+        A compacted turn is no exception: it streams with the new query and
+        the image, rather than being rejected (LCORE-3789).
+        """
         context = make_generator_context()
         turn_summary = TurnSummary()
         run_result = make_agent_run_result(
@@ -1326,15 +1416,27 @@ class TestAgentResponseGenerator:
             content_type="image/jpeg",
         )
         params = make_responses_params(input_text="describe this")
+        if compacted:
+            explicit = [
+                OpenAIResponseMessage(
+                    role="user", content="Summary of earlier conversation:\nS1"
+                ),
+                OpenAIResponseMessage(role="user", content="describe this"),
+            ]
+            params = params.model_copy(
+                update={"input": explicit, "omit_conversation": True}
+            )
 
         _ = [
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
                 image_attachments=[image_attachment],
             )
         ]
@@ -1380,10 +1482,12 @@ class TestAgentResponseGenerator:
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 responses_params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
             )
         ]
 
@@ -1408,10 +1512,12 @@ class TestAgentResponseGenerator:
             event
             async for event in agent_response_generator(
                 mock_agent,
+                AgentRunDeps(),
                 responses_params,
                 context,
                 turn_summary,
                 ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
             )
         ]
 
@@ -1474,10 +1580,12 @@ class TestInterruptPartialTokenAccumulation:
 
         inner = agent_response_generator(
             mock_agent,
+            AgentRunDeps(),
             responses_params,
             context,
             turn_summary,
             ENDPOINT_PATH_STREAMING_QUERY,
+            AgentTurnArtifacts(),
         )
 
         result = [
@@ -1487,6 +1595,7 @@ class TestInterruptPartialTokenAccumulation:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 root_span=_dummy_root_span(),
             )
@@ -1549,6 +1658,7 @@ class TestInterruptPartialTokenAccumulation:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 background_tasks,
                 root_span=_dummy_root_span(),
             )
@@ -1661,6 +1771,7 @@ class TestCompactedTurnPersistence:
                 context,
                 compacted_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 turn=PendingTurn.for_request(
                     context.client, compacted_params, "the original question"
@@ -1702,6 +1813,7 @@ class TestCompactedTurnPersistence:
                 context,
                 responses_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 root_span=_dummy_root_span(),
             )
@@ -1752,6 +1864,7 @@ class TestCompactedTurnPersistence:
                 context,
                 compacted_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 turn=turn,
                 root_span=_dummy_root_span(),
@@ -1807,6 +1920,7 @@ class TestCompactedTurnPersistence:
                 context,
                 compacted_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 turn=turn,
                 root_span=_dummy_root_span(),
@@ -1853,6 +1967,7 @@ class TestCompactedTurnPersistence:
                 context,
                 compacted_params,
                 turn_summary,
+                AgentTurnArtifacts(),
                 [],
                 turn=PendingTurn.for_request(context.client, compacted_params, "q"),
                 root_span=_dummy_root_span(),

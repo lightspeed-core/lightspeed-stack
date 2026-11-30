@@ -4,6 +4,10 @@
 
 Utility classes and functions for the Lightspeed Stack core service.
 
+## [blocked_turns.py](blocked_turns.py)
+
+The mark of a turn a shield blocked (LCORE-3788).
+
 ## [builtin_tools.py](builtin_tools.py)
 
 Discover builtin file-search tools when that provider is configured.
@@ -39,10 +43,6 @@ Runtime integration of conversation compaction into the request flow.
 ## [conversations.py](conversations.py)
 
 Utilities for conversations.
-
-## [degraded_mode.py](degraded_mode.py)
-
-Degraded mode state tracking.
 
 ## [endpoints.py](endpoints.py)
 
@@ -96,9 +96,9 @@ Utility functions for working with queries.
 
 Quota handling helper functions.
 
-## [reranker.py](reranker.py)
+## [referenced_documents.py](referenced_documents.py)
 
-Reranker utilities for RAG chunk reranking.
+Utilities for referenced document lists.
 
 ## [responses.py](responses.py)
 
@@ -147,8 +147,4 @@ Utility functions for formatting and parsing MCP tool descriptions.
 ## [types.py](types.py)
 
 Common types for the project.
-
-## [vector_search.py](vector_search.py)
-
-Vector search utilities for query endpoints.
 

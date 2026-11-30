@@ -389,13 +389,20 @@ class TestRetrieveAgentResponse:
             return_value=mock_agent,
         )
 
-        summary = await retrieve_agent_response(
+        summary, artifacts = await retrieve_agent_response(
             client=mocker.AsyncMock(),
             responses_params=make_responses_params(input_text="Say hello"),
             endpoint_path=ENDPOINT_PATH_QUERY,
         )
 
-        mock_agent.run.assert_awaited_once_with("Say hello", conversation_id="conv_123")
+        assert artifacts.is_recorded()
+        assert artifacts.run is run_result
+
+        mock_agent.run.assert_awaited_once_with(
+            "Say hello",
+            conversation_id="conv_123",
+            deps=mocker.ANY,
+        )
         assert summary.llm_response == "Hello!"
         assert summary.id == "resp-success"
 
@@ -420,10 +427,13 @@ class TestRetrieveAgentResponse:
         run_result = make_agent_run_result(content="Answer")
         mock_agent = mocker.AsyncMock()
         mock_agent.run = mocker.AsyncMock(return_value=run_result)
-        mocker.patch("utils.agents.query.build_agent", return_value=mock_agent)
+        mocker.patch(
+            "utils.agents.query.build_agent",
+            return_value=mock_agent,
+        )
         client = mocker.AsyncMock()
 
-        summary = await retrieve_agent_response(
+        summary, _artifacts = await retrieve_agent_response(
             client=client,
             responses_params=params,
             endpoint_path=ENDPOINT_PATH_QUERY,
@@ -431,7 +441,9 @@ class TestRetrieveAgentResponse:
         )
 
         mock_agent.run.assert_awaited_once_with(
-            "new question", conversation_id="conv_123"
+            "new question",
+            conversation_id="conv_123",
+            deps=mocker.ANY,
         )
         assert summary.llm_response == "Answer"
 
@@ -481,7 +493,10 @@ class TestRetrieveAgentResponse:
         """
         mock_agent = mocker.AsyncMock()
         mock_agent.run = mocker.AsyncMock(side_effect=ApiException(status=None))
-        mocker.patch("utils.agents.query.build_agent", return_value=mock_agent)
+        mocker.patch(
+            "utils.agents.query.build_agent",
+            return_value=mock_agent,
+        )
 
         with caplog.at_level("WARNING"):
             with pytest.raises(HTTPException):
@@ -514,7 +529,10 @@ class TestRetrieveAgentResponse:
         """
         mock_agent = mocker.AsyncMock()
         mock_agent.run = mocker.AsyncMock(side_effect=RuntimeError("kaboom"))
-        mocker.patch("utils.agents.query.build_agent", return_value=mock_agent)
+        mocker.patch(
+            "utils.agents.query.build_agent",
+            return_value=mock_agent,
+        )
 
         with caplog.at_level("ERROR"):
             with pytest.raises(HTTPException):
@@ -534,14 +552,20 @@ class TestRetrieveAgentResponse:
         assert matching[0].exc_info is not None, "traceback was not attached"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("compacted", [False, True])
     async def test_success_with_image_attachments_sends_multimodal_prompt(
         self,
         mocker: MockerFixture,
         make_agent_run_result: Callable[..., Any],
         make_responses_params: Callable[..., ResponsesApiParams],
         patch_recording_metrics: None,
+        compacted: bool,
     ) -> None:
-        """Test that image attachments produce a multimodal prompt."""
+        """Test that image attachments produce a multimodal prompt.
+
+        A compacted turn is no exception: it runs with the new query and the
+        image, rather than being rejected (LCORE-3789).
+        """
         run_result = make_agent_run_result(
             content="I see a screenshot.",
             response_id="resp-image",
@@ -560,11 +584,28 @@ class TestRetrieveAgentResponse:
             content_type="image/jpeg",
         )
         params = make_responses_params(input_text="describe this")
+        if compacted:
+            explicit = [
+                OpenAIResponseMessage(
+                    role="user", content="Summary of earlier conversation:\nS1"
+                ),
+                OpenAIResponseMessage(role="user", content="describe this"),
+            ]
+            params = params.model_copy(
+                update={"input": explicit, "omit_conversation": True}
+            )
 
-        summary = await retrieve_agent_response(
-            client=mocker.AsyncMock(),
+        client = mocker.AsyncMock()
+        summary, _artifacts = await retrieve_agent_response(
+            client=client,
             responses_params=params,
             endpoint_path=ENDPOINT_PATH_QUERY,
+            # In compacted mode the pending turn carries the query as it arrived.
+            turn=(
+                PendingTurn.for_request(client, params, "describe this")
+                if compacted
+                else None
+            ),
             image_attachments=[image_attachment],
         )
 
@@ -666,7 +707,10 @@ class TestQueryCompactedTurnPersistence:
         mock_agent.model.last_output_items = [
             OpenAIResponseMessage(role="assistant", content="Answer")
         ]
-        mocker.patch("utils.agents.query.build_agent", return_value=mock_agent)
+        mocker.patch(
+            "utils.agents.query.build_agent",
+            return_value=mock_agent,
+        )
         client, stored = client_capturing_writes(mocker)
 
         await retrieve_agent_response(
@@ -697,7 +741,10 @@ class TestQueryCompactedTurnPersistence:
         mock_agent.model.last_output_items = [
             OpenAIResponseMessage(role="assistant", content="Answer")
         ]
-        mocker.patch("utils.agents.query.build_agent", return_value=mock_agent)
+        mocker.patch(
+            "utils.agents.query.build_agent",
+            return_value=mock_agent,
+        )
         client, stored = client_capturing_writes(mocker)
 
         await retrieve_agent_response(

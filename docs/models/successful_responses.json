@@ -45,6 +45,7 @@
                 "description": "API Key Token configuration.",
                 "properties": {
                     "api_key": {
+                        "description": "API key that clients must present to authenticate.",
                         "examples": [
                             "some-api-key"
                         ],
@@ -131,8 +132,6 @@
                     "get_tools",
                     "get_skills",
                     "get_shields",
-                    "list_providers",
-                    "get_provider",
                     "list_rags",
                     "get_rag",
                     "get_metrics",
@@ -164,6 +163,7 @@
                     "type": {
                         "const": "noop",
                         "default": "noop",
+                        "description": "Disable persistence of agent steps.",
                         "title": "Type",
                         "type": "string"
                     }
@@ -178,6 +178,7 @@
                     "type": {
                         "const": "sqlite",
                         "default": "sqlite",
+                        "description": "Persist agent steps in a SQLite database.",
                         "title": "Type",
                         "type": "string"
                     },
@@ -193,16 +194,363 @@
                 "title": "AgentStepPersistenceSqliteConfiguration",
                 "type": "object"
             },
+            "AgentTurn": {
+                "description": "One agent run in the public conversation timeline.\n\nA turn is one PAI Agent.run (same identity as Responses response.id when\nthat path created the run). The timeline order within a turn is input\nfollowed by output.",
+                "properties": {
+                    "id": {
+                        "description": "Run identity (run_id / response id)",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "status": {
+                        "description": "Run lifecycle status",
+                        "enum": [
+                            "completed",
+                            "interrupted",
+                            "failed",
+                            "awaiting_input"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                    },
+                    "agent": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Optional agent identifier; reserved for future use",
+                        "title": "Agent"
+                    },
+                    "provider": {
+                        "description": "Inference provider used for the run",
+                        "title": "Provider",
+                        "type": "string"
+                    },
+                    "model": {
+                        "description": "Inference model used for the run",
+                        "title": "Model",
+                        "type": "string"
+                    },
+                    "started_at": {
+                        "description": "UTC timestamp when the run started",
+                        "examples": [
+                            "2024-01-01T00:01:00Z"
+                        ],
+                        "format": "date-time",
+                        "title": "Started At",
+                        "type": "string"
+                    },
+                    "completed_at": {
+                        "description": "UTC timestamp when the run completed or paused",
+                        "examples": [
+                            "2024-01-01T00:01:05Z"
+                        ],
+                        "format": "date-time",
+                        "title": "Completed At",
+                        "type": "string"
+                    },
+                    "context_status": {
+                        "description": "Whether agent history for this run was full or compacted",
+                        "enum": [
+                            "full",
+                            "compacted"
+                        ],
+                        "title": "Context Status",
+                        "type": "string"
+                    },
+                    "usage": {
+                        "$ref": "`#/components/schemas/`TurnUsage",
+                        "description": "Aggregated token usage for the run"
+                    },
+                    "referenced_documents": {
+                        "description": "Deduplicated citations for the turn",
+                        "items": {
+                            "$ref": "`#/components/schemas/`ReferencedDocument"
+                        },
+                        "title": "Referenced Documents",
+                        "type": "array"
+                    },
+                    "input": {
+                        "description": "Ordered items that started the run",
+                        "items": {
+                            "discriminator": {
+                                "mapping": {
+                                    "approval_request": "`#/components/schemas/`ApprovalRequestTurnItem",
+                                    "approval_result": "`#/components/schemas/`ApprovalResultTurnItem",
+                                    "message": "`#/components/schemas/`MessageTurnItem",
+                                    "reasoning": "`#/components/schemas/`ReasoningTurnItem",
+                                    "sources": "`#/components/schemas/`SourcesTurnItem",
+                                    "tool_call": "`#/components/schemas/`ToolCallTurnItem",
+                                    "tool_result": "`#/components/schemas/`ToolResultTurnItem"
+                                },
+                                "propertyName": "kind"
+                            },
+                            "oneOf": [
+                                {
+                                    "$ref": "`#/components/schemas/`MessageTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ToolCallTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ToolResultTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`SourcesTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ReasoningTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ApprovalRequestTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ApprovalResultTurnItem"
+                                }
+                            ]
+                        },
+                        "title": "Input",
+                        "type": "array"
+                    },
+                    "output": {
+                        "description": "Ordered items the run produced",
+                        "items": {
+                            "discriminator": {
+                                "mapping": {
+                                    "approval_request": "`#/components/schemas/`ApprovalRequestTurnItem",
+                                    "approval_result": "`#/components/schemas/`ApprovalResultTurnItem",
+                                    "message": "`#/components/schemas/`MessageTurnItem",
+                                    "reasoning": "`#/components/schemas/`ReasoningTurnItem",
+                                    "sources": "`#/components/schemas/`SourcesTurnItem",
+                                    "tool_call": "`#/components/schemas/`ToolCallTurnItem",
+                                    "tool_result": "`#/components/schemas/`ToolResultTurnItem"
+                                },
+                                "propertyName": "kind"
+                            },
+                            "oneOf": [
+                                {
+                                    "$ref": "`#/components/schemas/`MessageTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ToolCallTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ToolResultTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`SourcesTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ReasoningTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ApprovalRequestTurnItem"
+                                },
+                                {
+                                    "$ref": "`#/components/schemas/`ApprovalResultTurnItem"
+                                }
+                            ]
+                        },
+                        "title": "Output",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "provider",
+                    "model",
+                    "started_at",
+                    "completed_at",
+                    "context_status"
+                ],
+                "title": "AgentTurn",
+                "type": "object"
+            },
+            "AgenticConversationGetResponse": {
+                "description": "Response for one agentic conversation.\n\nAttributes:\n    conversation_id: Conversation identifier.\n    created_at: When the conversation was created.\n    last_turn_at: When the most recent agent run completed or paused.\n    turn_count: Number of agent runs in the conversation.\n    last_used_model: Model used on the last agent run.\n    last_used_provider: Provider used on the last agent run.\n    topic_summary: Topic summary when available.\n    chat_history: Ordered agent turns shown to the client.",
+                "examples": [
+                    {
+                        "chat_history": [
+                            {
+                                "agent": null,
+                                "completed_at": "2024-01-01T00:01:05Z",
+                                "context_status": "full",
+                                "id": "resp_1",
+                                "input": [
+                                    {
+                                        "content": [
+                                            {
+                                                "text": "Hello",
+                                                "type": "text"
+                                            }
+                                        ],
+                                        "id": "msg_user_1",
+                                        "kind": "message",
+                                        "role": "user"
+                                    }
+                                ],
+                                "model": "gpt-5.6-luna",
+                                "output": [
+                                    {
+                                        "content": [
+                                            {
+                                                "text": "Hi there!",
+                                                "type": "text"
+                                            }
+                                        ],
+                                        "id": "msg_assistant_1",
+                                        "kind": "message",
+                                        "role": "assistant"
+                                    }
+                                ],
+                                "provider": "openai",
+                                "referenced_documents": [],
+                                "started_at": "2024-01-01T00:01:00Z",
+                                "status": "completed",
+                                "usage": {
+                                    "input_tokens": 4,
+                                    "output_tokens": 6
+                                }
+                            }
+                        ],
+                        "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
+                        "created_at": "2024-01-01T00:00:00Z",
+                        "last_turn_at": "2024-01-01T00:01:05Z",
+                        "last_used_model": "gpt-5.6-luna",
+                        "last_used_provider": "openai",
+                        "topic_summary": "OpenShift deployment strategies",
+                        "turn_count": 1
+                    }
+                ],
+                "properties": {
+                    "conversation_id": {
+                        "description": "Conversation ID (UUID)",
+                        "examples": [
+                            "c5260aec-4d82-4370-9fdf-05cf908b3f16"
+                        ],
+                        "title": "Conversation Id",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "description": "When the conversation was created (UTC)",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "format": "date-time",
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "last_turn_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the most recent agent run completed or paused (UTC)",
+                        "examples": [
+                            "2024-01-01T01:05:00Z"
+                        ],
+                        "title": "Last Turn At"
+                    },
+                    "turn_count": {
+                        "default": 0,
+                        "description": "Number of agent runs in the conversation",
+                        "examples": [
+                            3
+                        ],
+                        "minimum": 0,
+                        "title": "Turn Count",
+                        "type": "integer"
+                    },
+                    "last_used_model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last model used",
+                        "examples": [
+                            "gpt-5.6-luna"
+                        ],
+                        "title": "Last Used Model"
+                    },
+                    "last_used_provider": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last provider used",
+                        "examples": [
+                            "openai"
+                        ],
+                        "title": "Last Used Provider"
+                    },
+                    "topic_summary": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Topic summary for the conversation",
+                        "examples": [
+                            "OpenShift deployment strategies"
+                        ],
+                        "title": "Topic Summary"
+                    },
+                    "chat_history": {
+                        "description": "Ordered agent runs for the conversation",
+                        "items": {
+                            "$ref": "`#/components/schemas/`AgentTurn"
+                        },
+                        "title": "Chat History",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "conversation_id",
+                    "created_at"
+                ],
+                "title": "AgenticConversationGetResponse",
+                "type": "object"
+            },
+            "AgenticConversationListResponse": {
+                "description": "Response listing agentic conversations for the user.\n\nAttributes:\n    conversations: Conversation metadata only; turn history is omitted.",
+                "examples": [
+                    {
+                        "conversations": [
+                            {
+                                "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
+                                "created_at": "2024-01-01T00:00:00Z",
+                                "last_turn_at": "2024-01-01T00:01:05Z",
+                                "last_used_model": "gpt-5.6-luna",
+                                "last_used_provider": "openai",
+                                "topic_summary": "OpenShift deployment strategies",
+                                "turn_count": 1
+                            }
+                        ]
+                    }
+                ],
+                "properties": {
+                    "conversations": {
+                        "items": {
+                            "$ref": "`#/components/schemas/`ConversationMetadata"
+                        },
+                        "title": "Conversations",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "conversations"
+                ],
+                "title": "AgenticConversationListResponse",
+                "type": "object"
+            },
             "AllowedModel": {
                 "additionalProperties": false,
                 "description": "Configuration for an allowed inference model.\n\nAccepts string IDs or dictionaries. String IDs populate both `name` and\n`provider_model_id`; dictionary inputs default `name` to `provider_model_id`.",
                 "properties": {
                     "name": {
+                        "description": "Model name exposed by Lightspeed.",
                         "minLength": 1,
                         "title": "Local model name",
                         "type": "string"
                     },
                     "provider_model_id": {
+                        "description": "Model identifier expected by the inference provider.",
                         "minLength": 1,
                         "title": "Backend model id",
                         "type": "string"
@@ -273,6 +621,92 @@
                 "title": "ApprovalFilter",
                 "type": "object"
             },
+            "ApprovalRequestTurnItem": {
+                "description": "Human-in-the-loop approval request (typically in output).",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "approval_request",
+                        "default": "approval_request",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "call_id": {
+                        "description": "Related tool call identifier",
+                        "title": "Call Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "description": "Tool name for the invocation pending approval",
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "arguments": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "nullable": true,
+                        "default": null,
+                        "description": "Arguments for the invocation pending approval",
+                        "title": "Arguments"
+                    },
+                    "toolset": {
+                        "$ref": "`#/components/schemas/`ToolsetInfo",
+                        "description": "Tool family classification for the pending invocation"
+                    }
+                },
+                "required": [
+                    "id",
+                    "call_id",
+                    "name",
+                    "toolset"
+                ],
+                "title": "ApprovalRequestTurnItem",
+                "type": "object"
+            },
+            "ApprovalResultTurnItem": {
+                "description": "Approval decision when resuming a deferred run (typically in input).",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "approval_result",
+                        "default": "approval_result",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "call_id": {
+                        "description": "Related tool call identifier",
+                        "title": "Call Id",
+                        "type": "string"
+                    },
+                    "approved": {
+                        "description": "Whether the action was approved",
+                        "title": "Approved",
+                        "type": "boolean"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Optional explanation for the decision",
+                        "title": "Reason"
+                    }
+                },
+                "required": [
+                    "id",
+                    "call_id",
+                    "approved"
+                ],
+                "title": "ApprovalResultTurnItem",
+                "type": "object"
+            },
             "ApprovalsConfiguration": {
                 "additionalProperties": false,
                 "description": "Configuration for human-in-the-loop approvals.\n\nAttributes:\n    approval_timeout_seconds: How long approval requests remain pending\n        before expiring.\n    approval_retention_days: How long to retain decided approvals for audit\n        purposes before cleanup.",
@@ -303,11 +737,13 @@
                 "properties": {
                     "module": {
                         "default": "noop",
+                        "description": "Authentication module used to verify incoming requests.",
                         "title": "Module",
                         "type": "string"
                     },
                     "skip_tls_verification": {
                         "default": false,
+                        "description": "Skip TLS certificate verification for Kubernetes authentication requests.",
                         "title": "Skip Tls Verification",
                         "type": "boolean"
                     },
@@ -329,6 +765,7 @@
                         "minLength": 1,
                         "nullable": true,
                         "default": null,
+                        "description": "URL of the Kubernetes API server used for authentication.",
                         "title": "K8S Cluster Api"
                     },
                     "k8s_ca_cert_path": {
@@ -336,6 +773,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the CA certificate used to verify the Kubernetes API server.",
                         "title": "K8S Ca Cert Path"
                     },
                     "jwk_config": {
@@ -347,7 +785,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for JWT authentication using JSON Web Keys."
                     },
                     "api_key_config": {
                         "anyOf": [
@@ -358,7 +797,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for API key token authentication."
                     },
                     "rh_identity_config": {
                         "anyOf": [
@@ -369,7 +809,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for Red Hat Identity header authentication."
                     },
                     "trusted_proxy_config": {
                         "anyOf": [
@@ -380,7 +821,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Settings for authentication through a trusted proxy."
                     }
                 },
                 "title": "AuthenticationConfiguration",
@@ -452,18 +894,21 @@
                 "description": "Microsoft Entra ID authentication attributes for Azure.",
                 "properties": {
                     "tenant_id": {
+                        "description": "Microsoft Entra tenant ID used to request access tokens.",
                         "format": "password",
                         "title": "Tenant ID",
                         "type": "string",
                         "writeOnly": true
                     },
                     "client_id": {
+                        "description": "Application client ID used to authenticate with Microsoft Entra ID.",
                         "format": "password",
                         "title": "Client ID",
                         "type": "string",
                         "writeOnly": true
                     },
                     "client_secret": {
+                        "description": "Application client secret used to authenticate with Microsoft Entra ID.",
                         "format": "password",
                         "title": "Client secret",
                         "type": "string",
@@ -492,6 +937,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Azure OpenAI endpoint URL for inference requests.",
                         "title": "Azure OpenAI endpoint"
                     },
                     "api_key": {
@@ -500,12 +946,14 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to Azure OpenAI.",
                         "title": "API key"
                     },
                     "api_version": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Azure OpenAI API version used for requests.",
                         "title": "API version"
                     },
                     "entra_id": {
@@ -530,15 +978,18 @@
                 "description": "Azure OpenAI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -550,6 +1001,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -594,12 +1046,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "AWS region used for Bedrock requests.",
                         "title": "AWS region"
                     },
                     "profile_name": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "AWS credentials profile used to authenticate Bedrock requests.",
                         "title": "AWS profile"
                     },
                     "api_key": {
@@ -620,15 +1074,18 @@
                 "description": "AWS Bedrock inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -640,6 +1097,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -1112,7 +1570,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Legacy Microsoft Entra ID settings for Azure OpenAI authentication."
                     },
                     "rlsapi_v1": {
                         "$ref": "`#/components/schemas/`RlsapiV1Configuration",
@@ -1343,31 +1802,6 @@
                 ],
                 "type": "string"
             },
-            "ConversationData": {
-                "description": "Model representing conversation data returned by cache list operations.\n\nAttributes:\n    conversation_id: The conversation ID\n    topic_summary: The topic summary for the conversation (can be None)\n    last_message_timestamp: The timestamp of the last message in the conversation",
-                "properties": {
-                    "conversation_id": {
-                        "title": "Conversation Id",
-                        "type": "string"
-                    },
-                    "topic_summary": {
-                        "type": "string",
-                        "nullable": true,
-                        "title": "Topic Summary"
-                    },
-                    "last_message_timestamp": {
-                        "title": "Last Message Timestamp",
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "conversation_id",
-                    "topic_summary",
-                    "last_message_timestamp"
-                ],
-                "title": "ConversationData",
-                "type": "object"
-            },
             "ConversationDeleteResponse": {
                 "description": "Response for deleting a conversation.",
                 "examples": [
@@ -1554,6 +1988,175 @@
                 "title": "ConversationHistoryConfiguration",
                 "type": "object"
             },
+            "ConversationListItemV2": {
+                "description": "v2 conversations list item: envelope metadata plus cache activity timestamp.",
+                "properties": {
+                    "conversation_id": {
+                        "description": "Conversation ID (UUID)",
+                        "examples": [
+                            "c5260aec-4d82-4370-9fdf-05cf908b3f16"
+                        ],
+                        "title": "Conversation Id",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the conversation was created",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Created At"
+                    },
+                    "last_message_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the last message was sent",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "title": "Last Message At"
+                    },
+                    "message_count": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Number of user messages in the conversation",
+                        "examples": [
+                            42
+                        ],
+                        "title": "Message Count"
+                    },
+                    "last_used_model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last model used for the conversation",
+                        "examples": [
+                            "gpt-4-turbo",
+                            "gpt-3.5-turbo-0125"
+                        ],
+                        "title": "Last Used Model"
+                    },
+                    "last_used_provider": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last provider used for the conversation",
+                        "examples": [
+                            "openai",
+                            "gemini"
+                        ],
+                        "title": "Last Used Provider"
+                    },
+                    "topic_summary": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Topic summary for the conversation",
+                        "examples": [
+                            "Openshift Microservices Deployment Strategies"
+                        ],
+                        "title": "Topic Summary"
+                    },
+                    "last_message_timestamp": {
+                        "type": "number",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Unix epoch of the last cached message when cache is configured",
+                        "examples": [
+                            1704067200.0
+                        ],
+                        "title": "Last Message Timestamp"
+                    }
+                },
+                "required": [
+                    "conversation_id"
+                ],
+                "title": "ConversationListItemV2",
+                "type": "object"
+            },
+            "ConversationMetadata": {
+                "description": "Shared metadata for get and list conversation responses.",
+                "properties": {
+                    "conversation_id": {
+                        "description": "Conversation ID (UUID)",
+                        "examples": [
+                            "c5260aec-4d82-4370-9fdf-05cf908b3f16"
+                        ],
+                        "title": "Conversation Id",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "description": "When the conversation was created (UTC)",
+                        "examples": [
+                            "2024-01-01T01:00:00Z"
+                        ],
+                        "format": "date-time",
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "last_turn_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "default": null,
+                        "description": "When the most recent agent run completed or paused (UTC)",
+                        "examples": [
+                            "2024-01-01T01:05:00Z"
+                        ],
+                        "title": "Last Turn At"
+                    },
+                    "turn_count": {
+                        "default": 0,
+                        "description": "Number of agent runs in the conversation",
+                        "examples": [
+                            3
+                        ],
+                        "minimum": 0,
+                        "title": "Turn Count",
+                        "type": "integer"
+                    },
+                    "last_used_model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last model used",
+                        "examples": [
+                            "gpt-5.6-luna"
+                        ],
+                        "title": "Last Used Model"
+                    },
+                    "last_used_provider": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Identification of the last provider used",
+                        "examples": [
+                            "openai"
+                        ],
+                        "title": "Last Used Provider"
+                    },
+                    "topic_summary": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Topic summary for the conversation",
+                        "examples": [
+                            "OpenShift deployment strategies"
+                        ],
+                        "title": "Topic Summary"
+                    }
+                },
+                "required": [
+                    "conversation_id",
+                    "created_at"
+                ],
+                "title": "ConversationMetadata",
+                "type": "object"
+            },
             "ConversationResponse": {
                 "description": "Model representing a response for retrieving a conversation.\n\nAttributes:\n    conversation_id: The conversation ID (UUID).\n    chat_history: The chat history as a list of conversation turns.",
                 "examples": [
@@ -1696,7 +2299,7 @@
                 "type": "object"
             },
             "ConversationUpdateResponse": {
-                "description": "Model representing a response for updating a conversation topic summary.\n\nAttributes:\n    conversation_id: The conversation ID (UUID) that was updated.\n    success: Whether the update was successful.\n    message: A message about the update result.",
+                "description": "Model representing a response for updating a conversation topic summary.\n\nAttributes:\n    conversation_id: The conversation ID (UUID) that was updated.\n    success: Whether the update was successful.\n    message: Human-readable outcome derived from ``success``.",
                 "examples": [
                     {
                         "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
@@ -1720,20 +2323,11 @@
                         ],
                         "title": "Success",
                         "type": "boolean"
-                    },
-                    "message": {
-                        "description": "A message about the update result",
-                        "examples": [
-                            "Topic summary updated successfully"
-                        ],
-                        "title": "Message",
-                        "type": "string"
                     }
                 },
                 "required": [
                     "conversation_id",
-                    "success",
-                    "message"
+                    "success"
                 ],
                 "title": "ConversationUpdateResponse",
                 "type": "object"
@@ -1785,7 +2379,12 @@
                         "conversations": [
                             {
                                 "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
+                                "created_at": "2024-01-01T00:00:00Z",
+                                "last_message_at": "2024-01-01T00:05:00Z",
                                 "last_message_timestamp": 1704067200.0,
+                                "last_used_model": "gemini/gemini-2.0-flash",
+                                "last_used_provider": "gemini",
+                                "message_count": 5,
                                 "topic_summary": "Openshift Microservices Deployment Strategies"
                             }
                         ]
@@ -1794,7 +2393,7 @@
                 "properties": {
                     "conversations": {
                         "items": {
-                            "$ref": "`#/components/schemas/`ConversationData"
+                            "$ref": "`#/components/schemas/`ConversationListItemV2"
                         },
                         "title": "Conversations",
                         "type": "array"
@@ -1838,15 +2437,18 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the service customization profile.",
                         "title": "Profile Path"
                     },
                     "disable_query_system_prompt": {
                         "default": false,
+                        "description": "Reject custom system prompts in query requests.",
                         "title": "Disable Query System Prompt",
                         "type": "boolean"
                     },
                     "disable_shield_ids_override": {
                         "default": false,
+                        "description": "Reject shield ID overrides in query requests.",
                         "title": "Disable Shield Ids Override",
                         "type": "boolean"
                     },
@@ -1855,12 +2457,14 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing the service system prompt.",
                         "title": "System Prompt Path"
                     },
                     "system_prompt": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "System prompt text configured for the service.",
                         "title": "System Prompt"
                     },
                     "agent_card_path": {
@@ -1868,6 +2472,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing the A2A agent card.",
                         "title": "Agent Card Path"
                     },
                     "agent_card_config": {
@@ -1875,6 +2480,7 @@
                         "additionalProperties": true,
                         "nullable": true,
                         "default": null,
+                        "description": "A2A agent card configuration loaded from the agent card file.",
                         "title": "Agent Card Config"
                     },
                     "custom_profile": {
@@ -1886,7 +2492,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null
+                        "default": null,
+                        "description": "Service customization profile loaded from the configured path."
                     },
                     "responses_request_max_size": {
                         "default": 1048576,
@@ -2040,6 +2647,33 @@
                     "status"
                 ],
                 "title": "FeedbackStatusUpdateResponse",
+                "type": "object"
+            },
+            "FileContentPart": {
+                "description": "File reference within a multimodal message.",
+                "properties": {
+                    "type": {
+                        "const": "file",
+                        "default": "file",
+                        "title": "Type",
+                        "type": "string"
+                    },
+                    "file_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Uploaded file identifier",
+                        "title": "File Id"
+                    },
+                    "filename": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Original filename when available",
+                        "title": "Filename"
+                    }
+                },
+                "title": "FileContentPart",
                 "type": "object"
             },
             "FileResponse": {
@@ -2222,18 +2856,53 @@
                 "type": "object"
             },
             "HealthStatus": {
-                "description": "Health status enum for provider and service health checks.\n\nThis enum serves two purposes:\n\n1. Provider-level health (returned by OGX providers):\n   - OK: Provider is healthy and operational\n   - ERROR: Provider is unhealthy or failed health check\n   - NOT_IMPLEMENTED: Provider does not implement health checks\n   - UNKNOWN: Fallback when provider status cannot be determined\n\n2. Service-level health (overall LCORE status):\n   - HEALTHY: All systems operational, LLS connected, all providers healthy\n   - DEGRADED: Service running with reduced functionality (e.g., LLS unavailable)\n   - UNHEALTHY: Service connected but one or more providers are unhealthy",
+                "description": "Health status enum for provider and service health checks.\n\nThis enum serves two purposes:\n\n1. Provider-level health (returned by OGX providers):\n   - OK: Provider is healthy and operational\n   - ERROR: Provider is unhealthy or failed health check\n   - NOT_IMPLEMENTED: Provider does not implement health checks\n   - UNKNOWN: Fallback when provider status cannot be determined\n\n2. Service-level health (overall LCORE status):\n   - HEALTHY: All systems operational, LLS connected, all providers healthy\n   - UNHEALTHY: Service connected but one or more providers are unhealthy",
                 "enum": [
                     "ok",
                     "error",
                     "not_implemented",
                     "unknown",
                     "healthy",
-                    "degraded",
                     "unhealthy"
                 ],
                 "title": "HealthStatus",
                 "type": "string"
+            },
+            "ImageContentPart": {
+                "description": "Image reference for display (not raw bytes).\n\nClients render a URL (http or data URI) and/or an uploaded file id.\nInference-only fields such as vision detail are not stored in display history.",
+                "properties": {
+                    "type": {
+                        "const": "image",
+                        "default": "image",
+                        "title": "Type",
+                        "type": "string"
+                    },
+                    "image_url": {
+                        "type": "string",
+                        "format": "uri",
+                        "minLength": 1,
+                        "nullable": true,
+                        "default": null,
+                        "description": "URL of the image, including data URIs for inline bytes",
+                        "title": "Image Url"
+                    },
+                    "file_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Uploaded file identifier when the image is stored by LCORE",
+                        "title": "File Id"
+                    },
+                    "media_type": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "MIME type of the image when known, for example image/png",
+                        "title": "Media Type"
+                    }
+                },
+                "title": "ImageContentPart",
+                "type": "object"
             },
             "InMemoryCacheConfig": {
                 "additionalProperties": false,
@@ -2795,6 +3464,66 @@
                 "title": "Message",
                 "type": "object"
             },
+            "MessageContent": {
+                "items": {
+                    "discriminator": {
+                        "mapping": {
+                            "file": "`#/components/schemas/`FileContentPart",
+                            "image": "`#/components/schemas/`ImageContentPart",
+                            "text": "`#/components/schemas/`TextContentPart"
+                        },
+                        "propertyName": "type"
+                    },
+                    "oneOf": [
+                        {
+                            "$ref": "`#/components/schemas/`TextContentPart"
+                        },
+                        {
+                            "$ref": "`#/components/schemas/`ImageContentPart"
+                        },
+                        {
+                            "$ref": "`#/components/schemas/`FileContentPart"
+                        }
+                    ]
+                },
+                "type": "array"
+            },
+            "MessageTurnItem": {
+                "description": "User or assistant multimodal message.",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "message",
+                        "default": "message",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "role": {
+                        "description": "Message author",
+                        "enum": [
+                            "user",
+                            "assistant"
+                        ],
+                        "title": "Role",
+                        "type": "string"
+                    },
+                    "content": {
+                        "$ref": "`#/components/schemas/`MessageContent",
+                        "description": "Ordered multimodal message parts"
+                    }
+                },
+                "required": [
+                    "id",
+                    "role",
+                    "content"
+                ],
+                "title": "MessageTurnItem",
+                "type": "object"
+            },
             "ModelContextProtocolServer": {
                 "additionalProperties": false,
                 "description": "Model context protocol server configuration.\n\nMCP (Model Context Protocol) servers provide tools and capabilities to the\nAI agents. These are configured by this structure. Only MCP servers\ndefined in the lightspeed-stack.yaml configuration are available to the\nagents. Tools configured in the OGX run.yaml are not accessible to\nlightspeed-core agents.\n\nUseful resources:\n\n- [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro)\n- [MCP FAQs](https://modelcontextprotocol.io/faqs)\n- [Wikipedia article](https://en.wikipedia.org/wiki/Model_Context_Protocol)",
@@ -2974,13 +3703,6 @@
                         "title": "Delay in seconds between retry attempts",
                         "type": "integer"
                     },
-                    "allow_degraded_mode": {
-                        "type": "boolean",
-                        "nullable": true,
-                        "default": false,
-                        "description": "If enabled, Lightspeed Core can be started even when OGX is not accessible (valid for server mode only)",
-                        "title": "Allow degraded mode"
-                    },
                     "config": {
                         "anyOf": [
                             {
@@ -3058,12 +3780,14 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to OpenAI.",
                         "title": "API key"
                     },
                     "base_url": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for OpenAI API requests.",
                         "title": "Base URL"
                     }
                 },
@@ -3075,15 +3799,18 @@
                 "description": "OpenAI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -3095,6 +3822,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -4929,105 +5657,6 @@
                 "title": "ProviderHealthStatus",
                 "type": "object"
             },
-            "ProviderResponse": {
-                "description": "Model representing a response to get specific provider request.",
-                "examples": [
-                    {
-                        "api": "inference",
-                        "config": {
-                            "api_key": "********"
-                        },
-                        "health": {
-                            "message": "Healthy",
-                            "status": "OK"
-                        },
-                        "provider_id": "openai",
-                        "provider_type": "remote::openai"
-                    }
-                ],
-                "properties": {
-                    "api": {
-                        "description": "The API this provider implements",
-                        "title": "Api",
-                        "type": "string"
-                    },
-                    "config": {
-                        "additionalProperties": true,
-                        "description": "Provider configuration parameters",
-                        "title": "Config",
-                        "type": "object"
-                    },
-                    "health": {
-                        "additionalProperties": true,
-                        "description": "Current health status of the provider",
-                        "title": "Health",
-                        "type": "object"
-                    },
-                    "provider_id": {
-                        "description": "Unique provider identifier",
-                        "title": "Provider Id",
-                        "type": "string"
-                    },
-                    "provider_type": {
-                        "description": "Provider implementation type",
-                        "title": "Provider Type",
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "api",
-                    "config",
-                    "health",
-                    "provider_id",
-                    "provider_type"
-                ],
-                "title": "ProviderResponse",
-                "type": "object"
-            },
-            "ProvidersListResponse": {
-                "description": "Model representing a response to providers request.",
-                "examples": [
-                    {
-                        "providers": {
-                            "agents": [
-                                {
-                                    "provider_id": "meta-reference",
-                                    "provider_type": "inline::meta-reference"
-                                }
-                            ],
-                            "inference": [
-                                {
-                                    "provider_id": "sentence-transformers",
-                                    "provider_type": "inline::sentence-transformers"
-                                },
-                                {
-                                    "provider_id": "openai",
-                                    "provider_type": "remote::openai"
-                                }
-                            ]
-                        }
-                    }
-                ],
-                "properties": {
-                    "providers": {
-                        "additionalProperties": {
-                            "items": {
-                                "additionalProperties": true,
-                                "type": "object"
-                            },
-                            "type": "array"
-                        },
-                        "description": "List of available API types and their corresponding providers",
-                        "title": "Providers",
-                        "type": "object"
-                    }
-                },
-                "required": [
-                    "providers"
-                ],
-                "title": "ProvidersListResponse",
-                "type": "object"
-            },
             "QueryResponse": {
                 "description": "Model representing LLM response to a query.\n\nAttributes:\n    conversation_id: The optional conversation ID (UUID).\n    response: The response.\n    rag_chunks: Deprecated. List of RAG chunks used to generate the response.\n        This information is now available in tool_results under file_search_call type.\n    referenced_documents: The URLs and titles for the documents used to generate the response.\n    tool_calls: List of tool calls made during response generation.\n    tool_results: List of tool results.\n    truncated: Whether conversation history was truncated.\n    context_status: Whether the conversation context was sent in full\n        (\"full\") or older turns were replaced by a summary (\"summarized\").\n    input_tokens: Number of tokens sent to LLM.\n    output_tokens: Number of tokens received from LLM.\n    available_quotas: Quota available as measured by all configured quota limiters.",
                 "examples": [
@@ -5072,14 +5701,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "description": "The optional conversation ID (UUID)",
+                        "description": "UUID of the conversation associated with this response, when available.",
                         "examples": [
                             "c5260aec-4d82-4370-9fdf-05cf908b3f16"
                         ],
                         "title": "Conversation Id"
                     },
                     "response": {
-                        "description": "Response from LLM",
+                        "description": "Answer generated by the assistant.",
                         "examples": [
                             "Kubernetes is an open-source container orchestration system for automating ..."
                         ],
@@ -5095,7 +5724,7 @@
                         "type": "array"
                     },
                     "referenced_documents": {
-                        "description": "List of documents referenced in generating the response",
+                        "description": "Source documents referenced while generating the answer.",
                         "examples": [
                             [
                                 {
@@ -5131,7 +5760,7 @@
                     },
                     "input_tokens": {
                         "default": 0,
-                        "description": "Number of tokens sent to LLM",
+                        "description": "Number of input tokens sent to the model.",
                         "examples": [
                             150,
                             250,
@@ -5142,7 +5771,7 @@
                     },
                     "output_tokens": {
                         "default": 0,
-                        "description": "Number of tokens received from LLM",
+                        "description": "Number of output tokens returned by the model.",
                         "examples": [
                             50,
                             100,
@@ -5174,7 +5803,7 @@
                         "type": "array"
                     },
                     "tool_results": {
-                        "description": "List of tool results",
+                        "description": "Results returned by tools called while generating the answer.",
                         "items": {
                             "$ref": "`#/components/schemas/`ToolResultSummary"
                         },
@@ -5705,7 +6334,7 @@
                 "type": "object"
             },
             "ReadinessResponse": {
-                "description": "Model representing response to a readiness request.\n\nAttributes:\n    ready: If service is ready to handle requests.\n    reason: The reason for the readiness status.\n    overall_status: Overall service health status (healthy/degraded/unhealthy).\n    impacts: Optional list of functional impacts when degraded or unhealthy.\n    providers: List of unhealthy providers (empty when all healthy).",
+                "description": "Model representing response to a readiness request.\n\nAttributes:\n    ready: If service is ready to handle requests.\n    reason: The reason for the readiness status.\n    overall_status: Overall service health status (healthy/unhealthy).\n    impacts: Optional list of functional impacts when unhealthy.\n    providers: List of unhealthy providers (empty when all healthy).",
                 "examples": [
                     {
                         "impacts": null,
@@ -5713,17 +6342,6 @@
                         "providers": [],
                         "ready": true,
                         "reason": "All providers are healthy"
-                    },
-                    {
-                        "impacts": [
-                            "LLM inference unavailable",
-                            "RAG functionality unavailable",
-                            "Agent tools unavailable"
-                        ],
-                        "overall_status": "degraded",
-                        "providers": [],
-                        "ready": true,
-                        "reason": "Service running in degraded mode"
                     }
                 ],
                 "properties": {
@@ -5749,7 +6367,6 @@
                         "description": "Overall service health status",
                         "examples": [
                             "healthy",
-                            "degraded",
                             "unhealthy"
                         ]
                     },
@@ -5760,7 +6377,7 @@
                         },
                         "nullable": true,
                         "default": null,
-                        "description": "List of functional impacts when service is degraded or unhealthy",
+                        "description": "List of functional impacts when service is unhealthy",
                         "examples": [
                             [
                                 "LLM inference unavailable",
@@ -5787,6 +6404,33 @@
                     "providers"
                 ],
                 "title": "ReadinessResponse",
+                "type": "object"
+            },
+            "ReasoningTurnItem": {
+                "description": "Optional reasoning content exposed for the run.",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "reasoning",
+                        "default": "reasoning",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "content": {
+                        "description": "Reasoning text",
+                        "title": "Content",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "content"
+                ],
+                "title": "ReasoningTurnItem",
                 "type": "object"
             },
             "RedactionConfig": {
@@ -6863,12 +7507,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Device on which to run sentence-transformers models.",
                         "title": "Device"
                     },
                     "cache_dir": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Directory where Hugging Face model files are cached.",
                         "title": "Hugging Face cache directory"
                     }
                 },
@@ -6880,15 +7526,18 @@
                 "description": "Local sentence-transformers inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -6900,6 +7549,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -7148,6 +7798,82 @@
                 "title": "SkillsResponse",
                 "type": "object"
             },
+            "SourceChunk": {
+                "description": "Retrieval chunk attached to a sources turn item.",
+                "properties": {
+                    "content": {
+                        "description": "Chunk text",
+                        "title": "Content",
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Knowledge source or index name",
+                        "title": "Source"
+                    },
+                    "score": {
+                        "type": "number",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Relevance score",
+                        "title": "Score"
+                    },
+                    "attributes": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "nullable": true,
+                        "default": null,
+                        "description": "Document metadata from the provider",
+                        "title": "Attributes"
+                    }
+                },
+                "required": [
+                    "content"
+                ],
+                "title": "SourceChunk",
+                "type": "object"
+            },
+            "SourcesTurnItem": {
+                "description": "Retrieval evidence for the turn (automatic RAG or tool-backed).",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "sources",
+                        "default": "sources",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "origin": {
+                        "description": "Whether evidence came from automatic RAG or a tool",
+                        "enum": [
+                            "auto",
+                            "tool"
+                        ],
+                        "title": "Origin",
+                        "type": "string"
+                    },
+                    "chunks": {
+                        "description": "Retrieved chunks for this item",
+                        "items": {
+                            "$ref": "`#/components/schemas/`SourceChunk"
+                        },
+                        "title": "Chunks",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "id",
+                    "origin"
+                ],
+                "title": "SourcesTurnItem",
+                "type": "object"
+            },
             "SplunkConfiguration": {
                 "additionalProperties": false,
                 "description": "Splunk HEC (HTTP Event Collector) configuration.\n\nSplunk HEC allows sending events directly to Splunk over HTTP/HTTPS.\nThis configuration is used to send telemetry events for inference\nrequests to the corporate Splunk deployment.\n\nUseful resources:\n\n  - [Splunk HEC Docs](https://docs.splunk.com/Documentation/SplunkCloud)\n  - [About HEC](https://docs.splunk.com/Documentation/Splunk/latest/Data)",
@@ -7326,6 +8052,27 @@
                 "title": "TLSConfiguration",
                 "type": "object"
             },
+            "TextContentPart": {
+                "description": "Text segment within a multimodal message.",
+                "properties": {
+                    "type": {
+                        "const": "text",
+                        "default": "text",
+                        "title": "Type",
+                        "type": "string"
+                    },
+                    "text": {
+                        "description": "Message text",
+                        "title": "Text",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "text"
+                ],
+                "title": "TextContentPart",
+                "type": "object"
+            },
             "ToolCallSummary": {
                 "description": "Model representing a tool call made during response generation (for tool_calls list).",
                 "properties": {
@@ -7358,6 +8105,65 @@
                 ],
                 "title": "ToolCallSummary",
                 "type": "object"
+            },
+            "ToolCallTurnItem": {
+                "description": "Tool invocation produced during a run.",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "tool_call",
+                        "default": "tool_call",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "call_id": {
+                        "description": "Tool call identifier",
+                        "title": "Call Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "description": "Tool name",
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "arguments": {
+                        "additionalProperties": true,
+                        "description": "Arguments passed to the tool",
+                        "title": "Arguments",
+                        "type": "object"
+                    },
+                    "toolset": {
+                        "$ref": "`#/components/schemas/`ToolsetInfo",
+                        "description": "Tool family classification for this call"
+                    }
+                },
+                "required": [
+                    "id",
+                    "call_id",
+                    "name",
+                    "toolset"
+                ],
+                "title": "ToolCallTurnItem",
+                "type": "object"
+            },
+            "ToolResultBody": {
+                "anyOf": [
+                    {
+                        "type": "string"
+                    },
+                    {
+                        "additionalProperties": true,
+                        "type": "object"
+                    },
+                    {
+                        "items": {},
+                        "type": "array"
+                    }
+                ]
             },
             "ToolResultSummary": {
                 "description": "Model representing a result from a tool call (for tool_results list).",
@@ -7396,6 +8202,62 @@
                     "round"
                 ],
                 "title": "ToolResultSummary",
+                "type": "object"
+            },
+            "ToolResultTurnItem": {
+                "description": "Outcome of a tool call.",
+                "properties": {
+                    "id": {
+                        "description": "Stable identifier for this turn item",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "const": "tool_result",
+                        "default": "tool_result",
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "call_id": {
+                        "description": "Matches the corresponding tool_call call_id",
+                        "title": "Call Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Tool name when useful without the paired tool_call item",
+                        "title": "Name"
+                    },
+                    "status": {
+                        "description": "success: normal completion; failed: execution error; denied: blocked or not recorded (guardrail, etc.); interrupted: run stopped before tool finished",
+                        "enum": [
+                            "success",
+                            "failed",
+                            "denied",
+                            "interrupted"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                    },
+                    "content": {
+                        "$ref": "`#/components/schemas/`ToolResultBody",
+                        "description": "Tool outcome: UTF-8 text or structured JSON (object or array)"
+                    },
+                    "toolset": {
+                        "$ref": "`#/components/schemas/`ToolsetInfo",
+                        "description": "Tool family classification for this result"
+                    }
+                },
+                "required": [
+                    "id",
+                    "call_id",
+                    "status",
+                    "content",
+                    "toolset"
+                ],
+                "title": "ToolResultTurnItem",
                 "type": "object"
             },
             "ToolsResponse": {
@@ -7437,6 +8299,37 @@
                     "tools"
                 ],
                 "title": "ToolsResponse",
+                "type": "object"
+            },
+            "ToolsetInfo": {
+                "description": "Classifies which tool family a call or result belongs to for display.",
+                "properties": {
+                    "type": {
+                        "description": "Tool family: function, mcp, file_search, or skills",
+                        "enum": [
+                            "function",
+                            "mcp",
+                            "file_search",
+                            "skills"
+                        ],
+                        "title": "Type",
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "Human-readable toolset label when applicable",
+                        "examples": [
+                            "filesystem"
+                        ],
+                        "title": "Label"
+                    }
+                },
+                "required": [
+                    "type"
+                ],
+                "title": "ToolsetInfo",
                 "type": "object"
             },
             "TrustedProxyConfiguration": {
@@ -7483,6 +8376,27 @@
                     "name"
                 ],
                 "title": "TrustedProxyServiceAccount",
+                "type": "object"
+            },
+            "TurnUsage": {
+                "description": "Aggregated token usage for one agent run.",
+                "properties": {
+                    "input_tokens": {
+                        "default": 0,
+                        "description": "Tokens sent to the model during the run",
+                        "minimum": 0,
+                        "title": "Input Tokens",
+                        "type": "integer"
+                    },
+                    "output_tokens": {
+                        "default": 0,
+                        "description": "Tokens received from the model during the run",
+                        "minimum": 0,
+                        "title": "Output Tokens",
+                        "type": "integer"
+                    }
+                },
+                "title": "TurnUsage",
                 "type": "object"
             },
             "UnifiedOgxConfig": {
@@ -7937,12 +8851,14 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Google Cloud project ID used for Vertex AI requests.",
                         "title": "GCP project"
                     },
                     "location": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Google Cloud location used for Vertex AI requests.",
                         "title": "GCP location"
                     }
                 },
@@ -7954,15 +8870,18 @@
                 "description": "Vertex AI inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -7974,6 +8893,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -8018,6 +8938,7 @@
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for the vLLM API.",
                         "title": "Base URL"
                     },
                     "api_key": {
@@ -8026,6 +8947,7 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to vLLM.",
                         "title": "API key"
                     }
                 },
@@ -8037,15 +8959,18 @@
                 "description": "vLLM inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -8057,6 +8982,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {
@@ -8103,18 +9029,21 @@
                         "writeOnly": true,
                         "nullable": true,
                         "default": null,
+                        "description": "API key used to authenticate requests to watsonx.ai.",
                         "title": "API key"
                     },
                     "project_id": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "IBM Cloud project ID used for watsonx.ai requests.",
                         "title": "Project ID"
                     },
                     "base_url": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
+                        "description": "Base URL for the watsonx.ai API.",
                         "title": "Base URL"
                     }
                 },
@@ -8126,15 +9055,18 @@
                 "description": "WatsonX inference provider.",
                 "properties": {
                     "id": {
+                        "description": "Identifier for this inference provider instance.",
                         "title": "Provider ID",
                         "type": "string"
                     },
                     "skip_model_discovery": {
                         "default": false,
+                        "description": "Disable automatic model discovery for this provider.",
                         "title": "Skip model discovery",
                         "type": "boolean"
                     },
                     "allowed_models": {
+                        "description": "Models explicitly made available through this provider.",
                         "items": {
                             "$ref": "`#/components/schemas/`AllowedModel"
                         },
@@ -8146,6 +9078,7 @@
                         "format": "file-path",
                         "nullable": true,
                         "default": null,
+                        "description": "Path to the file containing model profiles for this provider.",
                         "title": "Model profiles path"
                     },
                     "api_key_env": {

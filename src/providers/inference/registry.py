@@ -11,6 +11,7 @@ from log import get_logger
 from providers.inference.azure.provider import AzureInferenceProvider
 from providers.inference.bedrock.provider import BedrockInferenceProvider
 from providers.inference.errors import (
+    DefaultModelNotAvailableError,
     NoModelConfiguredError,
     ProviderNotFoundError,
 )
@@ -51,6 +52,7 @@ class ProviderRegistry(metaclass=Singleton):
     def __init__(self) -> None:
         """Initialize an empty registry."""
         self._providers: dict[ProviderId, InferenceProvider[Any, Any]] = {}
+        self._initialized: bool = False
 
     async def initialize(self, inference: InferenceConfiguration) -> None:
         """Register and initialize providers from configuration.
@@ -66,11 +68,26 @@ class ProviderRegistry(metaclass=Singleton):
             self._providers[provider.provider_id] = provider
 
         provider_ids = [provider.provider_id for provider in self.list_providers()]
+
+        # Validate default model
+        if (default_provider := inference.default_provider) and (
+            default_model := inference.default_model
+        ):
+            if not self._is_llm_available(default_provider, default_model):
+                raise DefaultModelNotAvailableError(default_provider, default_model)
+
+        self._initialized = True
+
         logger.info(
             "Inference provider registry initialized with %d provider(s): %s",
             len(provider_ids),
             provider_ids,
         )
+
+    @property
+    def is_initialized(self) -> bool:
+        """Whether the registry has been initialized."""
+        return self._initialized
 
     def find_provider(
         self, provider_id: ProviderId

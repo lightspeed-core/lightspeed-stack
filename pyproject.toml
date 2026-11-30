@@ -77,7 +77,7 @@ dependencies = [
     # Used for RAG chunk reranking (cross-encoder)
     "datasets>=4.7.0",
     # Used for error tracking and monitoring
-    "sentry-sdk[fastapi]>=2.58.0",
+    "sentry-sdk[fastapi]>=2.58.0,<3.0.0",
     "python-dotenv>=1.2.2",
     # Used for token estimation before LLM calls (LCORE-1569 / conversation compaction)
     "tiktoken>=0.8.0",
@@ -268,7 +268,7 @@ line-length = 88
 extend-exclude = ["tests/profiles/syntax_error.py"]
 
 [tool.ruff.lint]
-extend-select = ["C", "FA", "FLY", "I", "ISC", "TID251", "UP", "RUF100", "B009", "B010", "B011", "BLE", "DTZ005", "D202", "PLR1733", "RUF022", "PLW1510", "TC004", "PIE790", "PERF402", "FURB129", "RET501", "LOG", "D413", "PT006"]
+extend-select = ["C", "FA", "FLY", "I", "ISC", "TID251", "UP", "RUF100", "B009", "B010", "B011", "BLE", "DTZ005", "D202", "PLR1733", "RUF022", "PLW1510", "TC004", "PIE790", "PERF402", "FURB129", "RET501", "LOG", "D413", "PT006", "PT018"]
 ignore = ["UP047", "UP045", "S", "C901", "RUF", "SIM", "B017", "TRY004", "TRY201", "TRY203", "TRY401", "B008", "EXE001", "G201", "PYI034", "PYI064"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

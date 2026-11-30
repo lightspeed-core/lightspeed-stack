@@ -1,0 +1,69 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- /tmp/ramdisk/lightspeed-stack-LCORE-1/.venv/bin/python3
+cachedir: .pytest_cache
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /tmp/ramdisk/lightspeed-stack-LCORE-1
+configfile: pyproject.toml
+plugins: logfire-sdk-6.0.0, platformdirs-4.14.8, anyio-4.16.0, mock-3.17.0, order-1.5.0, asyncio-1.5.0, cov-7.1.0, benchmark-5.3.1
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 78 items / 54 deselected / 24 selected
+
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_short_conversations_key_at_end PASSED [  4%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_medium_conversations_key_at_end PASSED [  8%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_long_conversations_key_at_end PASSED [ 12%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_extra_long_conversations_key_at_end PASSED [ 16%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_short_conversations_key_at_beginning PASSED [ 20%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_medium_conversations_key_at_beginning PASSED [ 25%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_long_conversations_key_at_beginning PASSED [ 29%]
+tests/benchmarks/test_noop_cache_get.py::test_noop_cache_1000_extra_long_conversations_key_at_beginning PASSED [ 33%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_short_conversations_key_at_end PASSED [ 37%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_medium_conversations_key_at_end PASSED [ 41%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_long_conversations_key_at_end PASSED [ 45%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_extra_long_conversations_key_at_end PASSED [ 50%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_short_conversations_key_at_beginning PASSED [ 54%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_medium_conversations_key_at_beginning PASSED [ 58%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_long_conversations_key_at_beginning PASSED [ 62%]
+tests/benchmarks/test_memory_cache_get.py::test_memory_cache_1000_extra_long_conversations_key_at_beginning PASSED [ 66%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_short_conversations_key_at_end PASSED [ 70%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_medium_conversations_key_at_end PASSED [ 75%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_long_conversations_key_at_end PASSED [ 79%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_extra_long_conversations_key_at_end PASSED [ 83%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_short_conversations_key_at_beginning PASSED [ 87%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_medium_conversations_key_at_beginning PASSED [ 91%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_long_conversations_key_at_beginning PASSED [ 95%]
+tests/benchmarks/test_sqlite_cache_get.py::test_sqlite_cache_1000_extra_long_conversations_key_at_beginning PASSED [100%]
+
+
+------------------------------------------------------------------------------------------------------------ benchmark: 24 tests ------------------------------------------------------------------------------------------------------------
+Name (time in us)                                                        Min                   Max               Mean             StdDev             Median               IQR            Outliers  OPS (Kops/s)            Rounds  Iterations
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+test_noop_cache_1000_medium_conversations_key_at_beginning            4.4980 (1.0)         67.8540 (2.46)      4.7399 (1.0)       0.4423 (1.30)      4.7020 (1.0)      0.1010 (1.04)     876;4010      210.9762 (1.0)      104167           1
+test_memory_cache_1000_short_conversations_key_at_beginning           4.4990 (1.00)        67.1400 (2.43)      4.7788 (1.01)      0.4496 (1.32)      4.7070 (1.00)     0.1250 (1.29)   4228;11088      209.2555 (0.99)     110351           1
+test_noop_cache_1000_medium_conversations_key_at_end                  4.5020 (1.00)       153.2230 (5.55)      4.7498 (1.00)      0.6187 (1.82)      4.7070 (1.00)     0.1020 (1.05)     600;4437      210.5332 (1.00)      97886           1
+test_noop_cache_1000_short_conversations_key_at_beginning             4.5070 (1.00)        81.4010 (2.95)      4.7521 (1.00)      0.4947 (1.46)      4.7110 (1.00)     0.1060 (1.09)     867;4794      210.4349 (1.00)     108649           1
+test_noop_cache_1000_extra_long_conversations_key_at_end              4.5100 (1.00)        56.4270 (2.04)      4.7721 (1.01)      0.4488 (1.32)      4.7040 (1.00)     0.1070 (1.10)    3779;6672      209.5532 (0.99)      99632           1
+test_noop_cache_1000_long_conversations_key_at_end                    4.5130 (1.00)       574.7220 (20.81)     4.7714 (1.01)      1.7399 (5.12)      4.7200 (1.00)     0.1100 (1.13)     673;5974      209.5804 (0.99)     113948           1
+test_noop_cache_1000_short_conversations_key_at_end                   4.5140 (1.00)        61.8400 (2.24)      4.7452 (1.00)      0.4105 (1.21)      4.7050 (1.00)     0.1040 (1.07)     795;3238      210.7382 (1.00)      78531           1
+test_memory_cache_1000_short_conversations_key_at_end                 4.5170 (1.00)       141.5800 (5.13)      4.9514 (1.04)      1.0618 (3.13)      4.7330 (1.01)     0.2380 (2.45)   1579;10158      201.9630 (0.96)      82543           1
+test_noop_cache_1000_extra_long_conversations_key_at_beginning        4.5190 (1.00)        31.9400 (1.16)      4.7655 (1.01)      0.3499 (1.03)      4.7270 (1.01)     0.1100 (1.13)    1356;3684      209.8436 (0.99)      92107           1
+test_memory_cache_1000_extra_long_conversations_key_at_beginning      4.5260 (1.01)        27.6240 (1.0)       4.7705 (1.01)      0.3438 (1.01)      4.7350 (1.01)     0.0970 (1.0)     1053;3175      209.6230 (0.99)      84162           1
+test_memory_cache_1000_long_conversations_key_at_beginning            4.5330 (1.01)        28.0620 (1.02)      4.7971 (1.01)      0.3396 (1.0)       4.7620 (1.01)     0.1050 (1.08)    1220;3286      208.4578 (0.99)      87905           1
+test_memory_cache_1000_medium_conversations_key_at_beginning          4.5340 (1.01)        28.5320 (1.03)      4.8429 (1.02)      0.3970 (1.17)      4.7680 (1.01)     0.1220 (1.26)    6238;9063      206.4899 (0.98)     107090           1
+test_memory_cache_1000_extra_long_conversations_key_at_end            4.5370 (1.01)        39.5130 (1.43)      4.8581 (1.02)      0.4516 (1.33)      4.7570 (1.01)     0.1410 (1.45)   7912;12950      205.8420 (0.98)     102145           1
+test_noop_cache_1000_long_conversations_key_at_beginning              4.5550 (1.01)       578.6460 (20.95)     4.8051 (1.01)      1.9433 (5.72)      4.7630 (1.01)     0.1010 (1.04)     458;3390      208.1106 (0.99)      91059           1
+test_memory_cache_1000_long_conversations_key_at_end                  4.5580 (1.01)        43.5230 (1.58)      4.8269 (1.02)      0.3654 (1.08)      4.7900 (1.02)     0.1060 (1.09)    1384;3943      207.1707 (0.98)     105955           1
+test_memory_cache_1000_medium_conversations_key_at_end                4.5750 (1.02)        67.2460 (2.43)      4.8393 (1.02)      0.5114 (1.51)      4.7860 (1.02)     0.1120 (1.16)    1038;4411      206.6428 (0.98)      94030           1
+test_sqlite_cache_1000_short_conversations_key_at_beginning          22.2490 (4.95)       611.7340 (22.15)    23.6948 (5.00)      7.8005 (22.97)    23.1760 (4.93)     0.4120 (4.25)       49;424       42.2034 (0.20)       7353           1
+test_sqlite_cache_1000_medium_conversations_key_at_end               22.3410 (4.97)       121.1400 (4.39)     23.7609 (5.01)      3.5419 (10.43)    23.2880 (4.95)     0.4109 (4.24)      275;447       42.0860 (0.20)       7472           1
+test_sqlite_cache_1000_short_conversations_key_at_end                22.3610 (4.97)       245.4570 (8.89)     23.8248 (5.03)      5.3515 (15.76)    23.3020 (4.96)     0.4380 (4.52)       95;401       41.9731 (0.20)       6862           1
+test_sqlite_cache_1000_long_conversations_key_at_end                 22.7190 (5.05)       143.5510 (5.20)     24.1361 (5.09)      3.9690 (11.69)    23.6580 (5.03)     0.4550 (4.69)      246;488       41.4317 (0.20)       7996           1
+test_sqlite_cache_1000_long_conversations_key_at_beginning           22.7680 (5.06)       177.0270 (6.41)     24.1887 (5.10)      4.3850 (12.91)    23.7030 (5.04)     0.4219 (4.35)      153;391       41.3417 (0.20)       6523           1
+test_sqlite_cache_1000_medium_conversations_key_at_beginning         22.8250 (5.07)       616.1261 (22.30)    24.4242 (5.15)      8.4960 (25.02)    23.8230 (5.07)     0.4620 (4.76)       46;487       40.9430 (0.19)       7441           1
+test_sqlite_cache_1000_extra_long_conversations_key_at_beginning     22.8830 (5.09)       116.2560 (4.21)     24.2506 (5.12)      3.9357 (11.59)    23.7430 (5.05)     0.4448 (4.59)      164;344       41.2361 (0.20)       5651           1
+test_sqlite_cache_1000_extra_long_conversations_key_at_end           23.3970 (5.20)     2,922.3140 (105.79)   25.4549 (5.37)     33.8709 (99.74)    24.3770 (5.18)     0.4915 (5.07)       31;962       39.2852 (0.19)       7421           1
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Legend:
+  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
+  OPS: Operations Per Second, computed as 1 / Mean
+================ 24 passed, 54 deselected in 4215.50s (1:10:15) ================

@@ -2,5 +2,5 @@
 
 ## [__init__.py](__init__.py)
 
-Agentic display timeline (AgentTurn).
+Agentic display history models.
 

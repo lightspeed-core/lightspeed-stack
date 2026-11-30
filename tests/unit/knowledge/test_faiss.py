@@ -20,8 +20,16 @@ from pydantic_ai.embeddings import (
 )
 from pydantic_ai.embeddings.result import EmbedInputType
 
+import constants
 from knowledge.sources.faiss import FaissKnowledgeSource, FaissVectorStore
 from knowledge.types import KnowledgeMatch
+from models.config import (
+    ByokConfiguration,
+    RagConfiguration,
+    RagStore,
+    RetrievalConfiguration,
+    RetrievalStrategyConfiguration,
+)
 
 _STORE_ID = "vs-standard"
 _PDF_DB = Path(__file__).resolve().parents[2] / "e2e" / "rag" / "pdf_kv_store.db"
@@ -654,8 +662,9 @@ class TestFaissKnowledgeSource:
 
         assert source.name == "docs"
         assert source.mode == {"tool"}
-        assert source.top_k == 5
+        assert source.max_matches == 5
         assert source.score_threshold == 0.0
+        assert source.score_multiplier == 1.0
         assert source.embedding_settings is None
         assert isinstance(source.store, FaissVectorStore)
 
@@ -681,7 +690,7 @@ class TestFaissKnowledgeSource:
         assert second.mode == {"tool"}
 
     def test_honors_explicit_mode_and_search_options(self, embedded_db: Path) -> None:
-        """Explicit mode, settings, top_k, and threshold are stored on the source."""
+        """Explicit mode, settings, max_matches, and threshold are stored on the source."""
         embedder, _model = _embedder()
         settings: EmbeddingSettings = {"dimensions": 2}
 
@@ -691,14 +700,14 @@ class TestFaissKnowledgeSource:
             vector_store_id=_STORE_ID,
             embedder=embedder,
             embedding_settings=settings,
-            top_k=1,
+            max_matches=1,
             score_threshold=0.9,
             mode={"tool", "auto"},
         )
 
         assert source.mode == {"tool", "auto"}
         assert source.embedding_settings == {"dimensions": 2}
-        assert source.top_k == 1
+        assert source.max_matches == 1
         assert source.score_threshold == 0.9
 
     def test_missing_store_raises_key_error(self, tmp_path: Path) -> None:
@@ -729,16 +738,16 @@ class TestFaissKnowledgeSource:
         assert matches[0].metadata == {"k": "near"}
 
     @pytest.mark.asyncio
-    async def test_search_applies_top_k_and_score_threshold(
+    async def test_search_applies_max_matches_and_score_threshold(
         self, embedded_db: Path
     ) -> None:
-        """`top_k` and `score_threshold` are passed through to the store search."""
+        """`max_matches` and `score_threshold` are passed through to the store search."""
         source = FaissKnowledgeSource(
             "docs",
             embedded_db,
             _STORE_ID,
             _embedder()[0],
-            top_k=1,
+            max_matches=1,
             score_threshold=0.9,
         )
 
@@ -757,7 +766,7 @@ class TestFaissKnowledgeSource:
             _STORE_ID,
             embedder,
             embedding_settings=settings,
-            top_k=1,
+            max_matches=1,
         )
 
         matches = await source.search("query")
@@ -774,3 +783,97 @@ class TestFaissKnowledgeSource:
 
         assert readiness.status == "ready"
         assert readiness.message == "FAISS index loaded"
+
+
+class TestFaissKnowledgeSourceFromRagConfiguration:
+    """Tests for building a FAISS source from RAG configuration."""
+
+    def test_maps_a_faiss_store(self, tmp_path: Path) -> None:
+        """Store fields, retrieval mode, and the BYOK chunk limit are applied."""
+        db_path = tmp_path / "ocp.db"
+        _write_store(
+            db_path,
+            "vs_ocp",
+            [[1.0, 0.0]],
+            {0: {"content": "chunk", "chunk_id": "c1"}},
+        )
+        store = RagStore(
+            rag_id="ocp-docs",
+            backend="faiss",
+            vector_db_id="vs_ocp",
+            db_path=str(db_path),
+            relevance_cutoff_score=0.4,
+            embedding_model="openai:text-embedding-3-small",
+            score_multiplier=1.5,
+        )
+        rag = RagConfiguration(
+            byok=ByokConfiguration(stores=[store], max_chunks=7),
+            retrieval=RetrievalConfiguration(
+                inline=RetrievalStrategyConfiguration(sources=["ocp-docs"]),
+                tool=RetrievalStrategyConfiguration(sources=["ocp-docs"]),
+            ),
+        )
+
+        source = FaissKnowledgeSource.from_rag_configuration(rag, store)
+
+        assert source.name == "ocp-docs"
+        assert source.mode == {"auto", "tool"}
+        assert source.max_matches == 7
+        assert source.score_threshold == 0.4
+        assert source.score_multiplier == 1.5
+        assert source.embedding_settings == {
+            "dimensions": constants.DEFAULT_EMBEDDING_DIMENSION
+        }
+        assert source.embedder.model == "openai:text-embedding-3-small"
+        assert isinstance(source.store, FaissVectorStore)
+
+    def test_prefixes_a_local_embedding_model(self, tmp_path: Path) -> None:
+        """A model id without a provider prefix is a sentence-transformers model."""
+        db_path = tmp_path / "ocp.db"
+        _write_store(db_path, "vs_ocp", [[1.0, 0.0]], {0: {"content": "chunk"}})
+        store = RagStore(
+            rag_id="ocp-docs",
+            vector_db_id="vs_ocp",
+            db_path=str(db_path),
+        )
+        rag = RagConfiguration(byok=ByokConfiguration(stores=[store]))
+
+        source = FaissKnowledgeSource.from_rag_configuration(rag, store)
+
+        assert source.mode == set()
+        assert source.embedder.model == (
+            f"sentence-transformers:{constants.DEFAULT_EMBEDDING_MODEL}"
+        )
+
+    def test_rejects_a_non_faiss_store(self) -> None:
+        """A pgvector store is not built as FAISS."""
+        store = RagStore(
+            rag_id="rh-docs",
+            backend="pgvector",
+            vector_db_id="vs_rh",
+            host="db.example",
+            port=5432,
+            db="knowledge",
+            user="reader",
+        )
+        rag = RagConfiguration(byok=ByokConfiguration(stores=[store]))
+
+        with pytest.raises(ValueError, match="pgvector"):
+            FaissKnowledgeSource.from_rag_configuration(rag, store)
+
+    def test_rejects_a_missing_db_path(self) -> None:
+        """A FAISS store without a database path is rejected."""
+        store = RagStore.model_construct(
+            rag_id="ocp-docs",
+            backend="faiss",
+            embedding_model=constants.DEFAULT_EMBEDDING_MODEL,
+            embedding_dimension=constants.DEFAULT_EMBEDDING_DIMENSION,
+            vector_db_id="vs_ocp",
+            db_path=None,
+            score_multiplier=1.0,
+            relevance_cutoff_score=0.3,
+        )
+        rag = RagConfiguration()
+
+        with pytest.raises(ValueError, match="db_path"):
+            FaissKnowledgeSource.from_rag_configuration(rag, store)

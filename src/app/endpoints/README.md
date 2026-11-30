@@ -20,13 +20,13 @@ Handler for REST API call to authorized endpoint.
 
 Handler for REST API call to retrieve service configuration.
 
-## [conversations_v1.py](conversations_v1.py)
-
-Handler for REST API calls to manage conversation history using Conversations API.
-
 ## [conversations_v2.py](conversations_v2.py)
 
 Handler for REST API calls to manage conversation history.
+
+## [conversations_v3.py](conversations_v3.py)
+
+Handler for REST API calls to manage agentic display-history conversations.
 
 ## [feedback.py](feedback.py)
 
@@ -59,10 +59,6 @@ Handler for REST API call to list available models.
 ## [prompts.py](prompts.py)
 
 Handler for REST API calls to manage OGX stored prompt templates.
-
-## [providers.py](providers.py)
-
-Handler for REST API calls to list and retrieve available providers.
 
 ## [query.py](query.py)
 

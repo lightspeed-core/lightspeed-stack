@@ -20,6 +20,7 @@ from app import routers
 from app.database import create_tables, get_engine, initialize_database
 from app.endpoints.streaming_query import shutdown_background_topic_summary_tasks
 from app.schema_migrations import run_startup_migrations
+from app.exceptions.handlers import register_application_exception_handlers
 from authorization.azure_token_manager import AzureEntraIDManager
 from client.ogx import AsyncOgxClientHolder
 from configuration import configuration
@@ -31,7 +32,6 @@ from models.api.responses.error import InternalServerErrorResponse
 from observability.profiling import initialize_pyroscope
 from observability.sentry import initialize_sentry
 from providers.inference.registry import ProviderRegistry
-from utils.degraded_mode import DegradedModeTracker
 from utils.ogx_version import check_ogx_version
 
 logger = get_logger(__name__)
@@ -46,14 +46,8 @@ _OPENAPI_TAGS: Final[list[dict[str, str]]] = [
     {"name": "a2a", "description": "Agent-to-Agent (A2A) protocol."},
     {"name": "authorized", "description": "Authorization probe."},
     {"name": "config", "description": "Service configuration."},
-    {
-        "name": "conversations_v1",
-        "description": (
-            "Conversations API v1 (OGX-backed). Deprecated: use /v2/conversations; "
-            "scheduled for removal when OGX is dropped."
-        ),
-    },
     {"name": "conversations_v2", "description": "Conversations API v2."},
+    {"name": "conversations_v3", "description": "Conversations API v3."},
     {"name": "feedback", "description": "User feedback."},
     {"name": "health", "description": "Health and readiness probes."},
     {"name": "info", "description": "Service information."},
@@ -62,7 +56,6 @@ _OPENAPI_TAGS: Final[list[dict[str, str]]] = [
     {"name": "metrics", "description": "Prometheus metrics."},
     {"name": "models", "description": "LLM models."},
     {"name": "prompts", "description": "Prompt management."},
-    {"name": "providers", "description": "Inference providers."},
     {"name": "query", "description": "Non-streaming query."},
     {"name": "rags", "description": "RAG configuration."},
     {"name": "responses", "description": "OpenAI-compatible Responses API."},
@@ -101,27 +94,22 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     initialize_sentry()
     initialize_pyroscope()
 
-    await ProviderRegistry().initialize(configuration.inference)
+    registry = ProviderRegistry()
+    await registry.initialize(configuration.inference)
 
     ogx_config = configuration.configuration.ogx
     await AsyncOgxClientHolder().load(ogx_config)
     client: AsyncOgxClient = AsyncOgxClientHolder().get_client()
     logger.debug("OGX client initialized, trying to connect to OGX")
-    # Check connectivity to OGX and set degraded mode if unavailable
-    degraded_tracker = DegradedModeTracker()
     try:
         ogx_version = await check_ogx_version(
             client, ogx_config.max_retries, ogx_config.retry_delay
         )
         if ogx_version is None:
             logger.error("Cannot retrieve OGX version, check connection")
-            if ogx_config.allow_degraded_mode:
-                degraded_tracker.set_degraded("OGX connection check failed")
         else:
             logger.debug("OGX version: %s", ogx_version)
-            degraded_tracker.set_healthy()
     except ApiException as e:
-        # if degraded mode is allowed, simply ignore the exception
         ogx_url = ogx_config.url
         logger.error(
             "Failed to connect to OGX at '%s'. "
@@ -131,11 +119,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             ogx_url,
             e,
         )
-        if ogx_config.allow_degraded_mode:
-            logger.info("Entering degraded mode: LCORE running w/o OGX")
-            degraded_tracker.set_degraded(f"Failed to connect to OGX: {e!s}")
-        else:
-            raise
+        raise
 
     azure_entra_id_config = configuration.configuration.azure_entra_id
     if azure_entra_id_config is not None:
@@ -143,12 +127,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         azure_base_url = await AsyncOgxClientHolder().get_azure_base_url()
         AzureEntraIDManager().set_base_url(azure_base_url)
 
-    # Set up model metrics if in healthy mode
-    if not degraded_tracker.is_degraded():
-        try:
-            await setup_model_metrics()
-        except ApiException as e:
-            logger.warning("Failed to set up model metrics: %s", e, exc_info=True)
+    await setup_model_metrics()
 
     logger.info("App startup complete")
 
@@ -322,6 +301,7 @@ class GlobalExceptionMiddleware:  # pylint: disable=too-few-public-methods
 
 logger.info("Including routers")
 routers.include_routers(app)
+register_application_exception_handlers(app)
 
 app_routes_paths = [rc.path for rc in iter_route_contexts(app.routes) if rc.path]
 
