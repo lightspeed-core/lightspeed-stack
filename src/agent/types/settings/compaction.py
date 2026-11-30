@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Optional
 
 from configuration import configuration
-from models.api.requests import QueryRequest
+from models.api.requests import QueryRequest, ResponsesRequest
+from utils.query import extract_provider_and_model_from_model_id
 
 
 @dataclass
@@ -18,25 +19,44 @@ class CompactionSettings:
     enabled: bool = True
 
     @classmethod
-    def from_query_request(
-        cls, request: QueryRequest  # pylint: disable=unused-argument
-    ) -> CompactionSettings:
-        """Build compaction settings from the loaded compaction configuration.
+    def from_query_request(cls, request: QueryRequest) -> CompactionSettings:
+        """Build compaction settings from a query and loaded configuration.
 
-        The query does not select compaction. ``request`` is accepted so every
-        setting is built the same way.
+        The query selects the provider and model. Omitted values fall back to
+        the configured inference defaults. ``enabled`` comes from compaction
+        configuration.
 
         Parameters:
-            request: Incoming query. Compaction selection does not read it.
+            request: Incoming query.
 
         Returns:
-            Compaction settings whose ``enabled`` flag matches configuration.
+            Compaction settings for the query.
 
         """
-        model = request.model or configuration.inference.default_model
-        provider = request.provider or configuration.inference.default_provider
         return cls(
             enabled=configuration.compaction.enabled,
-            model=model,
-            provider=provider,
+            provider=request.provider or configuration.inference.default_provider,
+            model=request.model or configuration.inference.default_model,
+        )
+
+    @classmethod
+    def from_responses_request(cls, request: ResponsesRequest) -> CompactionSettings:
+        """Build compaction settings from a Responses request and configuration.
+
+        ``model`` is ``provider/model``. A missing provider or model falls
+        back to the configured inference default. ``enabled`` comes from
+        compaction configuration.
+
+        Parameters:
+            request: Incoming Responses request.
+
+        Returns:
+            Compaction settings for the request.
+
+        """
+        provider, model = extract_provider_and_model_from_model_id(request.model or "")
+        return cls(
+            enabled=configuration.compaction.enabled,
+            provider=provider or configuration.inference.default_provider,
+            model=model or configuration.inference.default_model,
         )
