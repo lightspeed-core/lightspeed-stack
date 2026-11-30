@@ -65,6 +65,40 @@ class KnowledgeSourceRegistry(metaclass=Singleton):
             source_names,
         )
 
+    def register(self, source: KnowledgeSource) -> None:
+        """Register one knowledge source.
+
+        Args:
+            source: Source to keep for the process lifetime. Later lookups
+                use ``source.name``.
+
+        Raises:
+            DuplicateKnowledgeSourceError: If that name is already registered.
+                The registry is left unchanged.
+
+        """
+        if source.name in self._sources:
+            raise DuplicateKnowledgeSourceError(source.name)
+        self._sources[source.name] = source
+
+    def unregister(self, name: str) -> KnowledgeSource:
+        """Remove one knowledge source.
+
+        Args:
+            name: Registered source name.
+
+        Returns:
+            The source that was removed.
+
+        Raises:
+            KnowledgeSourceNotFoundError: If the name is not registered.
+                The registry is left unchanged.
+
+        """
+        if name not in self._sources:
+            raise KnowledgeSourceNotFoundError(name)
+        return self._sources.pop(name)
+
     def find_source(self, name: str) -> Optional[KnowledgeSource]:
         """Find a knowledge source by name when absence is acceptable.
 
