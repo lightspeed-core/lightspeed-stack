@@ -9,9 +9,11 @@ from knowledge.errors import (
     DuplicateKnowledgeSourceError,
     KnowledgeSourceNotFoundError,
 )
-from knowledge.sources.faiss import FaissKnowledgeSource
+from knowledge.names import DYNAMIC_SOURCE_PREFIX
+from knowledge.sources.faiss import FaissKnowledgeSource, list_faiss_vector_store_ids
 from knowledge.sources.okp import OkpKnowledgeSource
 from knowledge.sources.pgvector import PgVectorKnowledgeSource
+from knowledge.sources.utils import embedder_for_model
 from log import get_logger
 from utils.types import Singleton
 
@@ -149,3 +151,37 @@ def _configured_sources(rag: RagConfiguration) -> Iterator[KnowledgeSource]:
         yield source_cls.from_rag_configuration(rag, store)
     if okp := OkpKnowledgeSource.from_rag_configuration(rag):
         yield okp
+    yield from _dynamic_sources(rag)
+
+
+def _dynamic_sources(rag: RagConfiguration) -> Iterator[KnowledgeSource]:
+    """Yield one source per runtime vector id already in the dynamic file.
+
+    Args:
+        rag: RAG configuration. When ``rag.dynamic`` selects FAISS, each
+            ``dynamic-`` id in ``rag.dynamic.db_path`` becomes one
+            :class:`FaissKnowledgeSource`.
+
+    Yields:
+        One writable source per dynamic vector id in the sqlite file.
+
+    """
+    dynamic = rag.dynamic
+    if dynamic is None or dynamic.backend != "faiss" or not dynamic.db_path:
+        return
+    embedder = embedder_for_model(dynamic.embedding_model)
+    for vector_store_id in list_faiss_vector_store_ids(dynamic.db_path):
+        if not vector_store_id.startswith(DYNAMIC_SOURCE_PREFIX):
+            continue
+        yield FaissKnowledgeSource(
+            name=vector_store_id,
+            db_path=dynamic.db_path,
+            vector_store_id=vector_store_id,
+            embedder=embedder,
+            embedding_settings={"dimensions": dynamic.embedding_dimension},
+            max_matches=rag.byok.max_chunks,
+            score_threshold=dynamic.relevance_cutoff_score,
+            score_multiplier=dynamic.score_multiplier,
+            mode={"tool"},
+            writable=True,
+        )

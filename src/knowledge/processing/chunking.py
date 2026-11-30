@@ -12,14 +12,14 @@ from docling.document_converter import DocumentConverter
 from knowledge.types import KnowledgeChunk, KnowledgeDocument
 
 
-class _ConvertsMarkdown(Protocol):
+class _ConvertsMarkdown(Protocol):  # pylint: disable=too-few-public-methods
     """Subset of Docling's converter used to turn Markdown into a document."""
 
     def convert_string(
         self,
         content: str,
         *,
-        format: InputFormat,
+        format: InputFormat,  # pylint: disable=redefined-builtin
         name: str,
     ) -> Any:
         """Convert Markdown text into a Docling document."""
