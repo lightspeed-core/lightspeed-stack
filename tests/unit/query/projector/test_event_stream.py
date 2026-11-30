@@ -5,7 +5,8 @@ from collections.abc import AsyncIterator
 from typing import Any, Optional
 
 import pytest
-from pydantic_ai import AgentRunResultEvent
+from pydantic_ai import AgentRunError, AgentRunResultEvent
+from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import (
     FinishReason,
     FunctionToolCallEvent,
@@ -30,6 +31,7 @@ from models.common.agents import AgentTurnAccumulator
 from models.common.turn_summary import TurnSummary
 from query.projector import StreamingQueryEventStream
 from query.projector.event_stream import DEFAULT_REFUSAL_RESPONSE
+from utils.tiered_compaction import CompactionStartedEvent
 
 CONVERSATION_ID = "123e4567-e89b-12d3-a456-426614174000"
 REQUEST_ID = "req-1"
@@ -41,6 +43,7 @@ def _stream(media_type: str = MEDIA_TYPE_JSON) -> StreamingQueryEventStream:
         conversation_id=CONVERSATION_ID,
         request_id=REQUEST_ID,
         media_type=media_type,
+        model_id="openai/gpt-x",
         state=AgentTurnAccumulator(
             vector_store_ids=[], rag_id_mapping={}, turn_summary=TurnSummary()
         ),
@@ -277,3 +280,112 @@ async def test_unknown_native_tool_is_skipped(mocker: MockerFixture) -> None:
         ],
     )
     assert [e["event"] for e in _parsed(lines)] == ["start", "turn_complete"]
+
+
+async def _events_then_raise(items: list[Any], error: Exception) -> AsyncIterator[Any]:
+    """Yield the given native events, then fail the way the run would."""
+    for item in items:
+        yield item
+    raise error
+
+
+async def _project_failing(
+    stream: StreamingQueryEventStream, items: list[Any], error: Exception
+) -> list[str]:
+    """Run events that end in *error* through the projector."""
+    return [
+        line
+        async for line in stream.encode_stream(
+            stream.transform_stream(_events_then_raise(items, error))
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_compaction_start_precedes_the_tokens(mocker: MockerFixture) -> None:
+    """The capability's start event becomes the public compaction event (LCORE-4693)."""
+    lines = await _project(
+        _stream(),
+        [
+            CompactionStartedEvent(message_count=7, target_tokens=500),
+            PartStartEvent(index=0, part=TextPart(content="Answer")),
+            PartEndEvent(index=0, part=TextPart(content="Answer")),
+            AgentRunResultEvent(result=_run_result(mocker, content="Answer")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "compaction",
+        "token",
+        "turn_complete",
+    ]
+    assert events[1]["data"] == {
+        "status": "started",
+        "conversation_id": CONVERSATION_ID,
+    }
+
+
+@pytest.mark.asyncio
+async def test_agent_error_ends_the_stream_with_the_error_event() -> None:
+    """An agent failure maps to the error event as today, after the tokens so far."""
+    lines = await _project_failing(
+        _stream(),
+        [PartStartEvent(index=0, part=TextPart(content="Par"))],
+        AgentRunError("boom"),
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == ["start", "token", "error"]
+    assert events[2]["data"]["status_code"] == 500
+    assert "response" in events[2]["data"]
+
+
+@pytest.mark.asyncio
+async def test_unexpected_error_is_the_generic_internal_error() -> None:
+    """An exception the error mapper does not know becomes the generic 500."""
+    lines = await _project_failing(_stream(), [], ValueError("odd"))
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == ["start", "error"]
+    assert events[1]["data"]["status_code"] == 500
+    assert "odd" not in json.dumps(events[1])
+
+
+@pytest.mark.asyncio
+async def test_cancelled_run_ends_with_suffix_and_interrupted() -> None:
+    """A run cancelled through its token gets the interruption suffix and the event."""
+    stream = _stream()
+    lines = await _project_failing(
+        stream,
+        [
+            PartStartEvent(index=0, part=TextPart(content="Partial ")),
+            PartDeltaEvent(index=0, delta=TextPartDelta(content_delta="answer")),
+        ],
+        RunCancelled("cancelled"),
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "token",
+        "token",
+        "token",
+        "interrupted",
+    ]
+    assert events[-1]["data"] == {"request_id": REQUEST_ID}
+    assert events[-2]["data"]["id"] == 2
+    assert stream.state.turn_summary.llm_response.startswith("Partial answer")
+    assert stream.cancelled is not None
+
+
+@pytest.mark.asyncio
+async def test_synthetic_tool_closeout_on_error_emits_no_tool_result() -> None:
+    """A call pydantic-ai closes for us on error is not reported as a tool result."""
+    lines = await _project_failing(
+        _stream(),
+        [
+            FunctionToolCallEvent(
+                part=ToolCallPart(tool_name="fn", args={}, tool_call_id="call-1")
+            )
+        ],
+        AgentRunError("boom"),
+    )
+    assert [e["event"] for e in _parsed(lines)] == ["start", "tool_call", "error"]
