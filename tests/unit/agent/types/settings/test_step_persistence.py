@@ -1,7 +1,8 @@
 """Unit tests for step persistence settings built from a query or Responses request."""
 
 from agent.types.settings.step_persistence import StepPersistenceSettings
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 def test_query_does_not_select_step_persistence() -> None:

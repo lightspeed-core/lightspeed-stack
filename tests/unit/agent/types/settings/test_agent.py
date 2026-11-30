@@ -6,12 +6,6 @@ from types import SimpleNamespace
 from typing import cast
 
 from fastapi import Request
-from ogx_api.openai_responses import (
-    OpenAIResponseInputToolChoice as ToolChoice,
-)
-from ogx_api.openai_responses import (
-    OpenAIResponseInputToolChoiceMode as ToolChoiceMode,
-)
 from pytest_mock import MockerFixture, MockType
 
 from agent.types.settings.agent import AgentSettings
@@ -26,8 +20,8 @@ from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
 from constants import OKP_RAG_ID
-from models.api.requests import QueryRequest, ResponsesRequest
-from models.common.responses.types import InputTool, InputToolFileSearch, InputToolMCP
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import (
     ByokConfiguration,
     CompactionConfiguration,
@@ -38,6 +32,12 @@ from models.config import (
     RetrievalConfiguration,
     RetrievalStrategyConfiguration,
     SkillsConfiguration,
+)
+from responses.models import (
+    InputTool,
+    InputToolFileSearch,
+    InputToolMCP,
+    ToolChoiceMode,
 )
 
 _SETTINGS_MODULES = (
@@ -107,7 +107,8 @@ def _responses(
     instructions: str | None = None,
     shield_ids: list[str] | None = None,
     tools: Sequence[InputTool] | None = None,
-    tool_choice: ToolChoice | None = None,
+    tool_choice: ToolChoiceMode | None = None,
+    store: bool = True,
 ) -> ResponsesRequest:
     """Build a Responses request. Omitted tools stay omitted."""
     return ResponsesRequest(
@@ -117,6 +118,7 @@ def _responses(
         shield_ids=shield_ids,
         tools=None if tools is None else list(tools),
         tool_choice=tool_choice,
+        store=store,
     )
 
 
@@ -248,6 +250,7 @@ def test_responses_fields_select_the_agent(mocker: MockerFixture) -> None:
         model="granite",
         enabled=True,
     )
+    assert settings.step_persistence == StepPersistenceSettings(enabled=True)
     assert settings.skills == [SkillSettings(path="skills/one")]
     assert settings.shields == [
         ShieldSettings(id="topic", enabled=False),
@@ -280,6 +283,7 @@ def test_omitted_responses_fields_use_configuration_defaults(
         model="default-model",
         enabled=True,
     )
+    assert settings.step_persistence == StepPersistenceSettings(enabled=True)
     assert not settings.skills
     assert [shield.enabled for shield in settings.shields] == [True, True]
     assert [source.enabled for source in settings.knowledge.sources] == [True, True]
@@ -312,12 +316,14 @@ def test_responses_empty_selections_disable_optional_capabilities(
 
     An empty tools list disables every knowledge source and adds no MCP
     servers. ``tool_choice`` of ``none`` does not change source selection.
+    ``store`` false disables step persistence.
     """
     _install(mocker, _configuration(skills=None, compaction_enabled=False))
     responses = _responses(
         shield_ids=[],
         tools=[],
-        tool_choice=ToolChoiceMode.none,
+        tool_choice=ToolChoiceMode.NONE,
+        store=False,
     )
 
     settings = AgentSettings.from_responses_request(
@@ -325,6 +331,7 @@ def test_responses_empty_selections_disable_optional_capabilities(
     )
 
     assert settings.compaction.enabled is False
+    assert settings.step_persistence == StepPersistenceSettings(enabled=False)
     assert not settings.skills
     assert [shield.enabled for shield in settings.shields] == [False, False]
     assert [source.enabled for source in settings.knowledge.sources] == [False, False]

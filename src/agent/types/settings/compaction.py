@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Optional
 
 from configuration import configuration
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from utils.query import extract_provider_and_model_from_model_id
 
 

@@ -6,7 +6,8 @@ from types import SimpleNamespace
 from pytest_mock import MockerFixture
 
 from agent.types.settings.skill import SkillSettings
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import SkillsConfiguration
 
 

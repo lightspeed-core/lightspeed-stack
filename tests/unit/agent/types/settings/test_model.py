@@ -1,15 +1,20 @@
 """Unit tests for model settings built from a query or Responses request."""
 
-from ogx_api.openai_responses import (
-    OpenAIResponseReasoning as Reasoning,
-)
-from ogx_api.openai_responses import (
-    OpenAIResponseText as Text,
-)
+from pydantic_ai.settings import ToolOrOutput
 from pydantic_ai.usage import UsageLimits
 
 from agent.types.settings.model import AgentModelSettings
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
+from responses.models import (
+    ResponseReasoning,
+    ResponseText,
+    ToolChoiceAllowedTools,
+    ToolChoiceFileSearch,
+    ToolChoiceFunction,
+    ToolChoiceMCP,
+    ToolChoiceMode,
+)
 
 
 def test_from_query_request_returns_empty_settings() -> None:
@@ -39,8 +44,8 @@ def test_from_responses_request_maps_generation_fields() -> None:
         parallel_tool_calls=True,
         prompt_cache_key="ck",
         safety_identifier="sid",
-        reasoning=Reasoning(effort="high", summary="detailed"),
-        text=Text(verbosity="low"),
+        reasoning=ResponseReasoning(effort="high", summary="detailed"),
+        text=ResponseText(verbosity="low"),
         max_tool_calls=9,
         max_infer_iters=8,
         store=False,
@@ -78,7 +83,7 @@ def test_from_responses_request_maps_reasoning_none_to_thinking_false() -> None:
     """Effort none becomes Pydantic AI thinking=False."""
     request = ResponsesRequest(
         input="hello",
-        reasoning=Reasoning(effort="none"),
+        reasoning=ResponseReasoning(effort="none"),
     )
 
     settings = AgentModelSettings.from_responses_request(request)
@@ -127,7 +132,7 @@ def test_from_responses_request_uses_reasoning_summary() -> None:
     """Reasoning summary is taken from the summary field."""
     request = ResponsesRequest(
         input="hello",
-        reasoning=Reasoning(summary="auto"),
+        reasoning=ResponseReasoning(summary="auto"),
     )
 
     settings = AgentModelSettings.from_responses_request(request)
@@ -159,6 +164,116 @@ def test_to_usage_limits_maps_infer_iters_only() -> None:
     limits = AgentModelSettings(max_infer_iters=3).to_usage_limits()
 
     assert limits == UsageLimits(request_limit=3, tool_calls_limit=None)
+
+
+def test_from_responses_request_maps_tool_choice_modes() -> None:
+    """Tool choice modes become Pydantic AI scalars."""
+    for mode, expected in (
+        (ToolChoiceMode.AUTO, "auto"),
+        (ToolChoiceMode.REQUIRED, "required"),
+        (ToolChoiceMode.NONE, "none"),
+    ):
+        settings = AgentModelSettings.from_responses_request(
+            ResponsesRequest(input="hello", tool_choice=mode)
+        )
+
+        assert settings.tool_choice == expected
+        assert settings.to_model_settings() == {"tool_choice": expected}
+
+
+def test_from_responses_request_maps_a_function_tool_choice() -> None:
+    """A function tool choice becomes that function name."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceFunction(name="lookup"),
+        )
+    )
+
+    assert settings.tool_choice == ["lookup"]
+    assert settings.to_model_settings() == {"tool_choice": ["lookup"]}
+
+
+def test_from_responses_request_maps_file_search_to_the_knowledge_tool() -> None:
+    """File search becomes the knowledge function tool."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(input="hello", tool_choice=ToolChoiceFileSearch())
+    )
+
+    assert settings.tool_choice == ["search_knowledge"]
+
+
+def test_from_responses_request_maps_a_named_mcp_tool_choice() -> None:
+    """A named MCP tool choice becomes that tool name."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceMCP(server_label="docs", name="read"),
+        )
+    )
+
+    assert settings.tool_choice == ["read"]
+
+
+def test_from_responses_request_maps_an_unnamed_mcp_server_to_required() -> None:
+    """An MCP server without a tool name forces some tool call."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceMCP(server_label="docs"),
+        )
+    )
+
+    assert settings.tool_choice == "required"
+
+
+def test_from_responses_request_maps_required_allowed_tools() -> None:
+    """Required allowed tools limit the model to the named tools."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceAllowedTools(
+                mode="required",
+                tools=[
+                    {"type": "function", "name": "lookup"},
+                    {"type": "mcp", "server_label": "docs", "name": "read"},
+                    {"type": "file_search"},
+                    {"type": "mcp", "server_label": "search"},
+                ],
+            ),
+        )
+    )
+
+    assert settings.tool_choice == ["lookup", "read", "search_knowledge"]
+
+
+def test_from_responses_request_maps_auto_allowed_tools() -> None:
+    """Auto allowed tools keep those tools available alongside a final answer."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceAllowedTools(
+                tools=[{"type": "function", "name": "lookup"}]
+            ),
+        )
+    )
+
+    assert settings.tool_choice == ToolOrOutput(function_tools=["lookup"])
+
+
+def test_from_responses_request_maps_allowed_tools_without_names_to_the_mode() -> None:
+    """An allowed-tools choice with no names becomes its mode."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceAllowedTools(
+                mode="auto",
+                tools=[{"type": "mcp", "server_label": "docs"}],
+            ),
+        )
+    )
+
+    assert settings.tool_choice == "auto"
 
 
 def test_to_usage_limits_returns_none_when_empty() -> None:

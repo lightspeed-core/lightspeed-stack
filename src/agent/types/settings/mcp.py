@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Request
-from ogx_api.openai_responses import AllowedToolsFilter
 
 import constants
 from configuration import configuration
 from log import get_logger
-from models.api.requests import QueryRequest, ResponsesRequest
-from models.common.responses.types import InputToolMCP
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
+from responses.models import AllowedToolsFilter, InputToolMCP
 from utils.mcp.mcp_headers import ensure_bearer_prefix
 
 logger = get_logger(__name__)
@@ -171,41 +171,33 @@ class MCPSettings:
     def from_responses_request(
         cls, request: Request, responses_request: ResponsesRequest, token: str
     ) -> list[MCPSettings]:
-        """Build MCP settings for every configured MCP server.
+        """Build MCP settings from configured servers and client MCP tools.
 
-        Follows Responses API tool resolution, including the
-        ``X-LCS-Merge-Server-Tools`` header. ``tool_choice`` of ``none``
-        disables every server. Otherwise:
+        ``tool_choice`` does not change the selection. Each client MCP tool
+        is appended as a setting. Its ``allowed_tools`` becomes the enabled
+        tool names, and its ``authorization`` is copied onto an
+        ``Authorization`` header.
 
-        * Header absent. Omitted ``tools`` enables every configured server.
-          An explicit list enables only the MCP servers named in that list.
-          Each tool's ``allowed_tools`` becomes the enabled tool names.
-        * Header ``true``. Every configured server stays enabled, merged with
-          the client tools. A client MCP tool whose ``server_label`` matches a
-          configured server is rejected.
-
-        An ``allowed_tools`` tool choice then narrows that selection. Headers
-        are resolved the same way as a query. A missing client authorization
-        header or an unreadable secret disables that server. A missing oauth
-        header leaves it enabled.
+        When ``X-LCS-Merge-Server-Tools`` is ``true``, every configured
+        server is included first and stays enabled. Headers for those
+        servers are resolved the same way as a query. A missing client
+        authorization header or an unreadable secret disables that
+        configured server. A missing oauth header leaves it enabled.
+        Without the header, configured servers are not included.
 
         Parameters:
             request: Incoming HTTP request. Supplies the merge header, client
                 MCP headers, and allowlisted headers to propagate.
-            responses_request: Incoming Responses request. ``tools`` and
-                ``tool_choice`` select servers.
+            responses_request: Incoming Responses request. Client MCP tools
+                become settings. ``tool_choice`` is not read.
             token: Authenticated user token. Used for ``kubernetes``
                 authorization headers.
 
         Returns:
-            One MCP setting per configured server. ``enabled`` is false when
-            the server is not selected, when tools are disabled, when a client
-            authorization header is missing, or when a secret file cannot be
-            read. A list enables only those tool names.
-
-        Raises:
-            HTTPException: 409 when merging server tools and a client MCP tool
-                uses a configured server label.
+            MCP settings for client tools, and for every configured server
+            when merging. ``enabled`` is false when a configured server is
+            missing a client authorization header or its secret file cannot
+            be read. A list enables only those tool names.
 
         """
         request_mcp_headers = _get_mcp_headers_from_request(request)
@@ -260,7 +252,7 @@ class MCPSettings:
                 settings.append(
                     MCPSettings(
                         id=tool.server_label,
-                        url=tool.server_url or "",
+                        url=tool.server_url,
                         headers=_headers_for_client_tool(tool),
                         enabled=_enabled_from_allowed_tools(tool.allowed_tools),
                     )

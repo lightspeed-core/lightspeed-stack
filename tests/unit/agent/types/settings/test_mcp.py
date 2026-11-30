@@ -7,20 +7,21 @@ from typing import cast
 
 import pytest
 from fastapi import Request
-from ogx_api.openai_responses import AllowedToolsFilter
-from ogx_api.openai_responses import (
-    OpenAIResponseInputToolChoiceAllowedTools as AllowedTools,
-)
-from ogx_api.openai_responses import (
-    OpenAIResponseInputToolChoiceMode as ToolChoiceMode,
-)
 from pytest_mock import MockerFixture
 
 import constants
 from agent.types.settings.mcp import MCPSettings
-from models.api.requests import QueryRequest, ResponsesRequest
-from models.common.responses.types import InputTool, InputToolFileSearch, InputToolMCP
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import ModelContextProtocolServer
+from responses.models import (
+    AllowedToolsFilter,
+    InputTool,
+    InputToolFileSearch,
+    InputToolMCP,
+    ToolChoiceAllowedTools,
+    ToolChoiceMode,
+)
 
 
 def _uninterned(value: str) -> str:
@@ -439,7 +440,7 @@ class TestMCPRequestHeaders:
 def _responses(
     *,
     tools: list[InputTool] | None = None,
-    tool_choice: ToolChoiceMode | AllowedTools | None = None,
+    tool_choice: ToolChoiceMode | ToolChoiceAllowedTools | None = None,
 ) -> ResponsesRequest:
     """Build a Responses request. Omitted tools stay omitted."""
     return ResponsesRequest(
@@ -600,7 +601,7 @@ def test_responses_tool_choice_none_disables_servers_after_headers(
             tools=[
                 InputToolMCP(server_label="docs", server_url="https://mcp.example/docs")
             ],
-            tool_choice=ToolChoiceMode.none,
+            tool_choice=ToolChoiceMode.NONE,
         ),
         token="cluster-token",
         headers={"MCP-HEADERS": "{}"},
@@ -691,7 +692,7 @@ def test_responses_allowed_tools_choice_narrows_configured_servers(
         mocker,
         [_server("docs"), _server("search")],
         _responses(
-            tool_choice=AllowedTools(
+            tool_choice=ToolChoiceAllowedTools(
                 tools=[
                     {"type": "mcp", "server_label": "docs", "name": "read"},
                     {"type": "mcp", "server_label": "search"},
@@ -718,7 +719,7 @@ def test_responses_allowed_tools_choice_intersects_client_names(
                     allowed_tools=["read", "write"],
                 )
             ],
-            tool_choice=AllowedTools(
+            tool_choice=ToolChoiceAllowedTools(
                 tools=[{"type": "mcp", "server_label": "docs", "name": "write"}]
             ),
         ),

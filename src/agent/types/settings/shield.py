@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from configuration import configuration
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 def _enabled_for_request(requested: list[str] | None, item_id: str) -> bool:

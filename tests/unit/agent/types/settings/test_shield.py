@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from pytest_mock import MockerFixture
 
 from agent.types.settings.shield import ShieldSettings
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 def _install(mocker: MockerFixture, names: list[str]) -> None:

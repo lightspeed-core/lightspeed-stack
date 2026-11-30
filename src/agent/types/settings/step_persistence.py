@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from models.api.requests import QueryRequest, ResponsesRequest
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 @dataclass
@@ -38,14 +39,13 @@ class StepPersistenceSettings:
     ) -> StepPersistenceSettings:
         """Build step persistence settings for a Responses request.
 
-        The Responses request sets the store flag. ``request`` is accepted so
-        every setting is built the same way. The store flag is used to enable or disable step persistence.
+        ``enabled`` follows the request ``store`` flag.
 
         Parameters:
-            request: Incoming Responses request. The store flag is read from the request.
+            request: Incoming Responses request.
 
         Returns:
-            Step persistence settings with ``enabled`` set to the store flag.
+            Step persistence settings with ``enabled`` set to ``store``.
 
         """
         return cls(enabled=request.store)

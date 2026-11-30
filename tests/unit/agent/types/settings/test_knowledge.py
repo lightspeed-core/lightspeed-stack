@@ -3,9 +3,6 @@
 from collections.abc import Sequence
 from types import SimpleNamespace
 
-from ogx_api.openai_responses import (
-    OpenAIResponseInputToolChoiceMode as ToolChoiceMode,
-)
 from pytest_mock import MockerFixture
 
 from agent.types.settings.knowledge import (
@@ -15,14 +12,20 @@ from agent.types.settings.knowledge import (
 )
 from constants import OKP_RAG_ID
 from knowledge.sources.okp import OkpProductFilter
-from models.api.requests import QueryRequest, ResponsesRequest
-from models.common.responses.types import InputTool, InputToolFileSearch, InputToolMCP
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import (
     ByokConfiguration,
     RagConfiguration,
     RagStore,
     RetrievalConfiguration,
     RetrievalStrategyConfiguration,
+)
+from responses.models import (
+    InputTool,
+    InputToolFileSearch,
+    InputToolMCP,
+    ToolChoiceMode,
 )
 
 
@@ -71,12 +74,14 @@ def _responses(
     tools: Sequence[InputTool] | None = None,
     *,
     tool_choice: ToolChoiceMode | None = None,
+    okp_products: list[OkpProductFilter] | None = None,
 ) -> ResponsesRequest:
     """Build a Responses request. Omitted tools stay omitted."""
     return ResponsesRequest(
         input="What is Kubernetes?",
         tools=None if tools is None else list(tools),
         tool_choice=tool_choice,
+        okp_products=okp_products,
     )
 
 
@@ -137,6 +142,31 @@ def test_okp_products_are_kept_on_the_okp_source(mocker: MockerFixture) -> None:
     ]
 
     settings = KnowledgeSettings.from_query_request(_query(None, products))
+
+    assert settings.sources[-1] == OKPKnowledgeSourceSettings(
+        id=OKP_RAG_ID,
+        enabled=True,
+        products=products,
+    )
+    assert all(
+        not isinstance(source, OKPKnowledgeSourceSettings)
+        for source in settings.sources[:-1]
+    )
+
+
+def test_responses_okp_products_are_kept_on_the_okp_source(
+    mocker: MockerFixture,
+) -> None:
+    """Product filters from a Responses request are stored on the OKP setting."""
+    _install(mocker, _rag())
+    products = [
+        OkpProductFilter("openshift_container_platform", ("4.19", "4.20")),
+        OkpProductFilter("rhel"),
+    ]
+
+    settings = KnowledgeSettings.from_responses_request(
+        _responses(okp_products=products)
+    )
 
     assert settings.sources[-1] == OKPKnowledgeSourceSettings(
         id=OKP_RAG_ID,
@@ -218,7 +248,7 @@ def test_tool_choice_none_does_not_change_source_selection(
     _install(mocker, _rag())
 
     settings = KnowledgeSettings.from_responses_request(
-        _responses(tool_choice=ToolChoiceMode.none)
+        _responses(tool_choice=ToolChoiceMode.NONE)
     )
 
     assert [source.enabled for source in settings.sources] == [True, True, True]

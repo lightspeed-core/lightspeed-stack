@@ -8,8 +8,9 @@ from typing import Optional
 from configuration import configuration
 from constants import OKP_RAG_ID
 from knowledge.sources.okp import OkpProductFilter
-from models.api.requests import QueryRequest, ResponsesRequest
-from models.common.responses.types import InputToolFileSearch
+from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
+from responses.models import InputToolFileSearch
 
 
 def _enabled_for_request(requested: list[str] | None, item_id: str) -> bool:
@@ -120,11 +121,13 @@ class KnowledgeSettings:
                 tool disables every source. ``tool_choice`` does not change
                 source selection. An explicit ``max_num_results`` on that
                 tool sets ``tool_max_matches``. The model default is ignored
-                so an omitted limit stays unset.
+                so an omitted limit stays unset. ``okp_products`` is stored
+                on the OKP source.
 
         Returns:
             One knowledge source setting per configured source, with
-            ``enabled`` set from the request.
+            ``enabled`` set from the request. The OKP setting also carries
+            ``request.okp_products``.
 
         """
         requested: Optional[list[str]] = None
@@ -153,7 +156,7 @@ class KnowledgeSettings:
                     OKPKnowledgeSourceSettings(
                         id=source_id,
                         enabled=enabled,
-                        products=None,  # TODO: Add OKP Products to ResponsesRequest (LCORE-5829)
+                        products=request.okp_products,
                     )
                 )
             else:
