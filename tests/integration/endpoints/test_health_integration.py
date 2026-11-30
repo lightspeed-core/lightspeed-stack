@@ -1,5 +1,6 @@
 """Integration tests for the /health endpoint."""
 
+from collections.abc import Iterator
 from typing import Optional
 
 import pytest
@@ -27,7 +28,7 @@ from utils.types import Singleton
 
 
 @pytest.fixture(name="mock_registry", autouse=True)
-def mock_registry():
+def mock_registry() -> Iterator[None]:
     """Isolate the ProviderRegistry singleton per test."""
     Singleton._instances.pop(ProviderRegistry, None)  # pylint: disable=protected-access
     yield
