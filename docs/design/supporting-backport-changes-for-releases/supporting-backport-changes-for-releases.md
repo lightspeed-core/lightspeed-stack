@@ -622,7 +622,7 @@ Using `git-graph` tool:
 
 # Changelog
 
-TODO: Record significant changes after initial creation.
+No significant changes recorded after initial creation.
 
 | Date       | Change          | Reason          |
 |------------|-----------------|-----------------|
