@@ -1,11 +1,18 @@
 """Step definitions for OKP(Solr) RAG retrieval tests."""
 
+import os
 from typing import Any
+from urllib.parse import urlparse
 
 from behave import given, then  # pyright: ignore[reportAttributeAccessIssue]
 from behave.runner import Context
 
 from tests.e2e.utils.utils import is_konflux_environment
+
+# Offline OKP citations join source_path with rhokp_url. Local runs use the YAML
+# default (localhost:8081); Konflux library mode sets RH_SERVER_OKP on the LCS pod.
+_LOCAL_OFFLINE_DOC_URL_MARKERS: tuple[str, ...] = ("localhost:8081",)
+_KONFLUX_OFFLINE_DOC_URL_MARKERS: tuple[str, ...] = ("okp-solr-service-svc",)
 
 # ── Response Body Extraction ──
 
@@ -160,6 +167,30 @@ def _assert_field_not_empty(
         assert value != "", (
             f"Expected non-empty {field_path} in {item_type}[{i}], "
             f"but found {value!r}"
+        )
+
+
+def _offline_okp_doc_url_markers() -> tuple[str, ...]:
+    """Return acceptable substrings for offline OKP ``doc_url`` hosts."""
+    if is_konflux_environment():
+        return _KONFLUX_OFFLINE_DOC_URL_MARKERS
+    override = os.getenv("RH_SERVER_OKP", "").strip()
+    if override:
+        host = urlparse(override).netloc
+        if host:
+            return (host, *_LOCAL_OFFLINE_DOC_URL_MARKERS)
+    return _LOCAL_OFFLINE_DOC_URL_MARKERS
+
+
+def _assert_offline_okp_doc_urls(items: list[dict[str, Any]], item_type: str) -> None:
+    """Assert each item's doc_url matches the offline OKP base for this environment."""
+    markers = _offline_okp_doc_url_markers()
+    assert items, f"No {item_type} to check"
+    for i, item in enumerate(items):
+        doc_url = str(_get_nested_field(item, "doc_url") or "")
+        assert any(marker in doc_url for marker in markers), (
+            f"Expected offline OKP doc_url in {item_type}[{i}] to contain one of "
+            f"{markers!r}, but found {doc_url!r}"
         )
 
 
@@ -333,6 +364,13 @@ def check_referenced_document_doc_url(context: Context, domain: str) -> None:
     """Assert every referenced_document doc_url contains the expected domain."""
     docs = _get_referenced_documents(context)
     _assert_field_contains(docs, "doc_url", domain, "referenced_documents")
+
+
+@then("Each referenced_document offline doc_url uses the OKP base host")
+def check_referenced_document_offline_okp_doc_url(context: Context) -> None:
+    """Assert offline OKP doc_urls use the local or in-cluster Solr base host."""
+    docs = _get_referenced_documents(context)
+    _assert_offline_okp_doc_urls(docs, "referenced_documents")
 
 
 @then("Each referenced_document doc_title is not empty")
