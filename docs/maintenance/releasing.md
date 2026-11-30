@@ -92,10 +92,10 @@ https://redhat.atlassian.net/browse/LCORE-2248
 
 ## Regenerate OpenAPI specification
 
-It is needed to generate OpenAPI specification that is stored in `docs/openapi.json`. In order to do it, run the following command:
+It is needed to generate OpenAPI specification that is stored in `docs/devel_doc/openapi.json`. In order to do it, run the following command:
 
 ```bash
-make schema
+uv run make schema
 ```
 
 NOTE: there's a task to automate these steps:
