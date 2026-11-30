@@ -11,11 +11,11 @@ from pydantic_ai.mcp import MCPToolset
 from agent.types.errors.mcp import (
     MCPAuthError,
     MCPConnectionError,
+    MCPDuplicateError,
     MCPError,
     MCPHealthError,
 )
 from agent.types.settings import MCPSettings
-from configuration import configuration
 from log import get_logger
 
 logger = get_logger(__name__)
@@ -213,6 +213,32 @@ def _require_server_info(capability: MCP, toolset: MCPToolset) -> None:
     )
 
 
+def _reject_duplicate_capability_ids(settings: list[MCPSettings]) -> None:
+    """Reject enabled servers that would share a capability id.
+
+    Disabled servers are skipped. They do not become capabilities, so a
+    repeated id on a disabled server does not collide with an enabled one.
+
+    Parameters:
+        settings: MCP server settings that will be turned into capabilities.
+
+    Raises:
+        MCPDuplicateError: If two enabled settings use the same id.
+
+    """
+    seen: set[str] = set()
+    for setting in settings:
+        if not setting.enabled:
+            continue
+        if setting.id in seen:
+            raise MCPDuplicateError(
+                setting.id,
+                setting.url,
+                f"Duplicate MCP server id {setting.id!r}",
+            )
+        seen.add(setting.id)
+
+
 async def _validate_mcp_capability(capability: MCP) -> None:
     """Open an MCP session and require the server to identify itself.
 
@@ -257,7 +283,7 @@ class MCPFactory:
 
         Returns:
             An MCP capability configured for the server, or ``None`` when the
-            server is disabled or not configured.
+            server is disabled.
 
         Raises:
             MCPAuthError: If the server rejected the credentials.
@@ -268,14 +294,6 @@ class MCPFactory:
         if not setting.enabled:
             return None
 
-        mcp = next(
-            (mcp for mcp in configuration.mcp_servers if mcp.name == setting.id),
-            None,
-        )
-
-        if mcp is None:
-            return None
-
         if isinstance(setting.enabled, list):
             allowed_tools = setting.enabled
         else:
@@ -284,8 +302,8 @@ class MCPFactory:
         authorization_token, headers = _process_headers(setting.headers)
 
         capability = MCP(
-            id=mcp.name,
-            url=mcp.url,
+            id=setting.id,
+            url=setting.url,
             authorization_token=authorization_token,
             headers=headers,
             allowed_tools=allowed_tools,
@@ -297,8 +315,7 @@ class MCPFactory:
     async def build_capabilities(settings: Optional[list[MCPSettings]]) -> list[MCP]:
         """Build MCP capabilities from MCP server settings.
 
-        Each enabled, configured server is health-checked. Servers that are
-        disabled or missing from configuration are skipped.
+        Each enabled server is health-checked. Disabled servers are skipped.
 
         Parameters:
             settings: MCP server settings to turn into capabilities.
@@ -307,6 +324,7 @@ class MCPFactory:
             One MCP capability per healthy server, in the same order.
 
         Raises:
+            MCPDuplicateError: If two enabled servers use the same id.
             MCPAuthError: If a server rejected the credentials.
             MCPConnectionError: If a server could not be reached.
             MCPHealthError: If a server did not pass the health check.
@@ -314,6 +332,8 @@ class MCPFactory:
         """
         if not settings:
             return []
+
+        _reject_duplicate_capability_ids(settings)
 
         capabilities: list[MCP] = []
         for setting in settings:
