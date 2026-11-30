@@ -1,10 +1,17 @@
-"""Unit tests for agent settings assembled from a query."""
+"""Unit tests for agent settings assembled from a query or Responses request."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
 from fastapi import Request
+from ogx_api.openai_responses import (
+    OpenAIResponseInputToolChoice as ToolChoice,
+)
+from ogx_api.openai_responses import (
+    OpenAIResponseInputToolChoiceMode as ToolChoiceMode,
+)
 from pytest_mock import MockerFixture, MockType
 
 from agent.types.settings.agent import AgentSettings
@@ -14,11 +21,13 @@ from agent.types.settings.knowledge import (
     OKPKnowledgeSourceSettings,
 )
 from agent.types.settings.mcp import MCPSettings
+from agent.types.settings.model import AgentModelSettings
 from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
 from constants import OKP_RAG_ID
-from models.api.requests import QueryRequest
+from models.api.requests import QueryRequest, ResponsesRequest
+from models.common.responses.types import InputTool, InputToolFileSearch, InputToolMCP
 from models.config import (
     ByokConfiguration,
     CompactionConfiguration,
@@ -92,6 +101,25 @@ def _install(
     )
 
 
+def _responses(
+    *,
+    model: str | None = None,
+    instructions: str | None = None,
+    shield_ids: list[str] | None = None,
+    tools: Sequence[InputTool] | None = None,
+    tool_choice: ToolChoice | None = None,
+) -> ResponsesRequest:
+    """Build a Responses request. Omitted tools stay omitted."""
+    return ResponsesRequest(
+        input="What is Kubernetes?",
+        model=model,
+        instructions=instructions,
+        shield_ids=shield_ids,
+        tools=None if tools is None else list(tools),
+        tool_choice=tool_choice,
+    )
+
+
 def _request(mocker: MockerFixture) -> Request:
     """Build a request with no client MCP headers."""
     request = mocker.Mock(spec=Request)
@@ -137,7 +165,9 @@ def test_query_fields_select_the_agent(mocker: MockerFixture) -> None:
         KnowledgeSourceSettings(id="alpha", enabled=False),
         OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
     ]
-    assert settings.mcp_servers == [MCPSettings(id="docs", headers={}, enabled=True)]
+    assert settings.mcp_servers == [
+        MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
+    ]
 
 
 def test_omitted_query_fields_use_configuration_defaults(
@@ -181,4 +211,144 @@ def test_empty_selections_disable_optional_capabilities(
     assert not settings.skills
     assert [shield.enabled for shield in settings.shields] == [False, False]
     assert [source.enabled for source in settings.knowledge.sources] == [False, False]
-    assert settings.mcp_servers == [MCPSettings(id="docs", headers={}, enabled=False)]
+    assert settings.mcp_servers == [
+        MCPSettings(
+            id="docs", url="https://mcp.example/docs", headers={}, enabled=False
+        )
+    ]
+
+
+def test_responses_fields_select_the_agent(mocker: MockerFixture) -> None:
+    """Responses values select the model, shields, sources, and MCP servers."""
+    prompt = _install(
+        mocker,
+        _configuration(skills=SkillsConfiguration(paths=[Path("skills/one")])),
+    )
+    responses = _responses(
+        model="watsonx/granite",
+        instructions="Be brief",
+        shield_ids=["pii"],
+        tools=[
+            InputToolFileSearch(vector_store_ids=[OKP_RAG_ID]),
+            InputToolMCP(server_label="docs", server_url="https://mcp.example/docs"),
+        ],
+    )
+
+    settings = AgentSettings.from_responses_request(
+        _request(mocker), responses, "token"
+    )
+
+    prompt.assert_called_once_with("Be brief", field_name="instructions")
+    assert settings.provider == "watsonx"
+    assert settings.model == "granite"
+    assert settings.instructions == "resolved prompt"
+    assert settings.model_settings == AgentModelSettings()
+    assert settings.compaction == CompactionSettings(
+        provider="watsonx",
+        model="granite",
+        enabled=True,
+    )
+    assert settings.skills == [SkillSettings(path="skills/one")]
+    assert settings.shields == [
+        ShieldSettings(id="topic", enabled=False),
+        ShieldSettings(id="pii", enabled=True),
+    ]
+    assert settings.knowledge.sources == [
+        KnowledgeSourceSettings(id="alpha", enabled=False),
+        OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
+    ]
+    assert settings.mcp_servers == [
+        MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
+    ]
+
+
+def test_omitted_responses_fields_use_configuration_defaults(
+    mocker: MockerFixture,
+) -> None:
+    """Omitted model, instructions, and tools keep the configured defaults."""
+    prompt = _install(mocker, _configuration(skills=None))
+
+    settings = AgentSettings.from_responses_request(
+        _request(mocker), _responses(), "token"
+    )
+
+    prompt.assert_called_once_with(None, field_name="instructions")
+    assert settings.provider == "openai"
+    assert settings.model == "default-model"
+    assert settings.compaction == CompactionSettings(
+        provider="openai",
+        model="default-model",
+        enabled=True,
+    )
+    assert not settings.skills
+    assert [shield.enabled for shield in settings.shields] == [True, True]
+    assert [source.enabled for source in settings.knowledge.sources] == [True, True]
+    assert settings.mcp_servers == []
+
+
+def test_responses_model_without_provider_uses_the_default_provider(
+    mocker: MockerFixture,
+) -> None:
+    """A model id without a provider prefix keeps the configured provider."""
+    _install(mocker, _configuration(skills=None))
+
+    settings = AgentSettings.from_responses_request(
+        _request(mocker), _responses(model="granite"), "token"
+    )
+
+    assert settings.provider == "openai"
+    assert settings.model == "granite"
+    assert settings.compaction == CompactionSettings(
+        provider="openai",
+        model="granite",
+        enabled=True,
+    )
+
+
+def test_responses_empty_selections_disable_optional_capabilities(
+    mocker: MockerFixture,
+) -> None:
+    """Empty shield ids and disabled compaction turn those capabilities off.
+
+    An empty tools list leaves every knowledge source enabled and adds no
+    MCP servers. ``tool_choice`` of ``none`` does not change that.
+    """
+    _install(mocker, _configuration(skills=None, compaction_enabled=False))
+    responses = _responses(
+        shield_ids=[],
+        tools=[],
+        tool_choice=ToolChoiceMode.none,
+    )
+
+    settings = AgentSettings.from_responses_request(
+        _request(mocker), responses, "token"
+    )
+
+    assert settings.compaction.enabled is False
+    assert not settings.skills
+    assert [shield.enabled for shield in settings.shields] == [False, False]
+    assert [source.enabled for source in settings.knowledge.sources] == [True, True]
+    assert settings.mcp_servers == []
+
+
+def test_responses_generation_fields_become_model_settings(
+    mocker: MockerFixture,
+) -> None:
+    """Responses generation and loop limits are copied onto model settings."""
+    _install(mocker, _configuration(skills=None))
+    responses = ResponsesRequest(
+        input="What is Kubernetes?",
+        max_output_tokens=64,
+        temperature=0.5,
+        max_tool_calls=3,
+    )
+
+    settings = AgentSettings.from_responses_request(
+        _request(mocker), responses, "token"
+    )
+
+    assert settings.model_settings == AgentModelSettings(
+        max_output_tokens=64,
+        temperature=0.5,
+        max_tool_calls=3,
+    )
