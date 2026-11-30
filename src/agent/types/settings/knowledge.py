@@ -138,9 +138,12 @@ class KnowledgeSettings:
                 ),
                 None,
             )
-            if file_search is not None:
+            if file_search is None:
+                requested = []
+            else:
                 requested = list(file_search.vector_store_ids)
-                tool_max_matches = file_search.max_num_results
+                if "max_num_results" in file_search.model_fields_set:
+                    tool_max_matches = file_search.max_num_results
 
         sources: list[KnowledgeSourceSettings] = []
         for source_id in _configured_knowledge_ids():

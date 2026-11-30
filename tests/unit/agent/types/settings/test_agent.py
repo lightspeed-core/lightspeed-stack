@@ -308,10 +308,10 @@ def test_responses_model_without_provider_uses_the_default_provider(
 def test_responses_empty_selections_disable_optional_capabilities(
     mocker: MockerFixture,
 ) -> None:
-    """Empty shield ids and disabled compaction turn those capabilities off.
+    """Empty selections turn optional capabilities off.
 
-    An empty tools list leaves every knowledge source enabled and adds no
-    MCP servers. ``tool_choice`` of ``none`` does not change that.
+    An empty tools list disables every knowledge source and adds no MCP
+    servers. ``tool_choice`` of ``none`` does not change source selection.
     """
     _install(mocker, _configuration(skills=None, compaction_enabled=False))
     responses = _responses(
@@ -327,7 +327,7 @@ def test_responses_empty_selections_disable_optional_capabilities(
     assert settings.compaction.enabled is False
     assert not settings.skills
     assert [shield.enabled for shield in settings.shields] == [False, False]
-    assert [source.enabled for source in settings.knowledge.sources] == [True, True]
+    assert [source.enabled for source in settings.knowledge.sources] == [False, False]
     assert settings.mcp_servers == []
 
 
