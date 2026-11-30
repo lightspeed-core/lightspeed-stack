@@ -794,5 +794,5 @@ oc logs <pod-name> -n <namespace> --previous  # For crashed pods
 
 ## Common issues and solutions
 
-See [references/common-errors.md](references/common-errors.md) for detailed solutions.
+See `references/common-errors.md` for detailed solutions.
 ```markdown
