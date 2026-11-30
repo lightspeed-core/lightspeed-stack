@@ -8,13 +8,20 @@ import pytest
 from pydantic_ai import AgentRunResultEvent
 from pydantic_ai.messages import (
     FinishReason,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
     ModelResponse,
+    NativeToolCallPart,
+    NativeToolReturnPart,
     PartDeltaEvent,
     PartEndEvent,
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    ToolCallPart,
+    ToolReturnPart,
 )
+from pydantic_ai.native_tools import WebSearchTool
 from pydantic_ai.usage import RunUsage
 from pytest_mock import MockerFixture
 
@@ -171,3 +178,102 @@ async def test_text_end_without_content_folds_the_streamed_chunks(
     )
     assert stream.state.turn_summary.llm_response == "ab\n\n"
     assert not stream.state.text_parts
+
+
+@pytest.mark.asyncio
+async def test_native_tool_call_and_return_project_as_today(
+    mocker: MockerFixture,
+) -> None:
+    """A web search call and its return become tool_call and tool_result, recorded on the turn."""
+    stream = _stream()
+    lines = await _project(
+        stream,
+        [
+            PartEndEvent(
+                index=0,
+                part=NativeToolCallPart(
+                    tool_name=WebSearchTool.kind,
+                    args={"query": "OpenShift"},
+                    tool_call_id="ws-1",
+                ),
+            ),
+            PartStartEvent(
+                index=1,
+                part=NativeToolReturnPart(
+                    tool_name=WebSearchTool.kind,
+                    tool_call_id="ws-1",
+                    content={"status": "success"},
+                ),
+            ),
+            PartStartEvent(index=2, part=TextPart(content="Answer")),
+            PartEndEvent(index=2, part=TextPart(content="Answer")),
+            AgentRunResultEvent(result=_run_result(mocker, content="Answer")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "tool_call",
+        "tool_result",
+        "token",
+        "turn_complete",
+    ]
+    assert events[1]["data"]["id"] == "ws-1"
+    assert events[2]["data"]["id"] == "ws-1"
+    assert [call.id for call in stream.state.turn_summary.tool_calls] == ["ws-1"]
+    assert [res.id for res in stream.state.turn_summary.tool_results] == ["ws-1"]
+
+
+@pytest.mark.asyncio
+async def test_function_tool_call_and_result_project_as_today(
+    mocker: MockerFixture,
+) -> None:
+    """A function tool the agent dispatched becomes tool_call and tool_result."""
+    stream = _stream()
+    call = ToolCallPart(tool_name="fn", args={"x": 1}, tool_call_id="call-1")
+    lines = await _project(
+        stream,
+        [
+            FunctionToolCallEvent(part=call),
+            FunctionToolResultEvent(
+                part=ToolReturnPart(
+                    tool_name="fn", content={"ok": True}, tool_call_id="call-1"
+                )
+            ),
+            AgentRunResultEvent(result=_run_result(mocker, content="done")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "tool_call",
+        "tool_result",
+        "turn_complete",
+    ]
+    assert events[1]["data"]["name"] == "fn"
+    assert stream.state.tool_round == 1
+    assert stream.state.round_increment_pending is True
+
+
+@pytest.mark.asyncio
+async def test_unknown_native_tool_is_skipped(mocker: MockerFixture) -> None:
+    """A native tool the projector does not know emits nothing, as today."""
+    mocker.patch("utils.agents.tool_processor.logger.warning")
+    stream = _stream()
+    lines = await _project(
+        stream,
+        [
+            PartEndEvent(
+                index=0,
+                part=NativeToolCallPart(tool_name="unknown", args={}, tool_call_id="u"),
+            ),
+            PartStartEvent(
+                index=1,
+                part=NativeToolReturnPart(
+                    tool_name="unknown", tool_call_id="u", content={"status": "ok"}
+                ),
+            ),
+            AgentRunResultEvent(result=_run_result(mocker)),
+        ],
+    )
+    assert [e["event"] for e in _parsed(lines)] == ["start", "turn_complete"]

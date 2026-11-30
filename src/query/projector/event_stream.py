@@ -23,7 +23,15 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from pydantic_ai import AgentRunResultEvent
-from pydantic_ai.messages import TextPart, TextPartDelta
+from pydantic_ai.messages import (
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    NativeToolCallPart,
+    NativeToolReturnPart,
+    TextPart,
+    TextPartDelta,
+    ToolReturnPart,
+)
 from pydantic_ai.ui import UIEventStream
 
 from constants import MEDIA_TYPE_JSON
@@ -34,9 +42,17 @@ from models.common.agents import (
     StartStreamPayload,
     StreamEventPayload,
     TokenStreamPayload,
+    ToolCallStreamPayload,
+    ToolResultStreamPayload,
     TurnCompleteStreamPayload,
 )
 from models.common.turn_summary import TurnSummary
+from utils.agents.tool_processor import (
+    process_function_tool_call,
+    process_function_tool_result,
+    process_native_tool_call,
+    process_native_tool_result,
+)
 
 logger = get_logger(__name__)
 
@@ -138,3 +154,34 @@ class StreamingQueryEventStream(
         self.state.chunk_id += 1
         self.state.turn_summary.next_chunk_id = self.state.chunk_id
         yield payload
+
+    async def handle_builtin_tool_call_end(
+        self, part: NativeToolCallPart
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_call`` for a native tool (web search, file search, MCP)."""
+        if summary := process_native_tool_call(self.state, part):
+            yield ToolCallStreamPayload(data=summary)
+
+    async def handle_builtin_tool_return(
+        self, part: NativeToolReturnPart
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_result`` for a native tool, recording its documents and chunks."""
+        if result := process_native_tool_result(self.state, part):
+            yield ToolResultStreamPayload(data=result)
+
+    async def handle_function_tool_call(
+        self, event: FunctionToolCallEvent
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_call`` for a function tool the agent dispatched."""
+        if summary := process_function_tool_call(self.state, event.part):
+            yield ToolCallStreamPayload(data=summary)
+
+    async def handle_function_tool_result(
+        self, event: FunctionToolResultEvent
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_result`` for a function tool's return."""
+        part = event.part
+        if not isinstance(part, ToolReturnPart):
+            return
+        if result := process_function_tool_result(self.state, part):
+            yield ToolResultStreamPayload(data=result)
