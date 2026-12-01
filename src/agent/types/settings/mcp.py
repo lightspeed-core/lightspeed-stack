@@ -90,6 +90,57 @@ def _enabled_from_allowed_tools(
     return True
 
 
+def _resolve_configured_headers(
+    server_name: str,
+    authorization_headers: dict[str, str],
+    token: str,
+    request_mcp_headers: dict[str, dict[str, str]],
+) -> tuple[dict[str, str], bool]:
+    """Resolve every configured authorization header for one MCP server.
+
+    Parameters:
+        server_name: Configured MCP server name.
+        authorization_headers: Header names mapped to ``kubernetes``,
+            ``client``, ``oauth``, or a secret file path.
+        token: Authenticated user token. Used for ``kubernetes`` headers.
+        request_mcp_headers: Client MCP headers keyed by server name, then
+            header name.
+
+    Returns:
+        The resolved headers and whether those headers allow the server to
+        stay enabled. ``kubernetes`` becomes a bearer token. ``client`` and
+        ``oauth`` are copied from the request. The flag is false when a
+        ``client`` header is missing or a secret file cannot be read. A
+        missing ``oauth`` header does not clear it.
+
+    """
+    headers: dict[str, str] = {}
+    valid = True
+    for name, value in authorization_headers.items():
+        match value:
+            case constants.MCP_AUTH_KUBERNETES:
+                headers[name] = f"Bearer {token}"
+            case constants.MCP_AUTH_CLIENT | constants.MCP_AUTH_OAUTH:
+                try:
+                    headers[name] = request_mcp_headers[server_name][name]
+                except KeyError:
+                    valid = valid and value != constants.MCP_AUTH_CLIENT
+            case _:
+                try:
+                    headers[name] = (
+                        Path(value).expanduser().read_text(encoding="utf-8").strip()
+                    )
+                except (OSError, UnicodeDecodeError) as error:
+                    logger.warning(
+                        "Secret file for server %s header %s could not be read: %s",
+                        server_name,
+                        name,
+                        error,
+                    )
+                    valid = False
+    return headers, valid
+
+
 @dataclass
 class MCPSettings:
     """Settings for an MCP server."""
@@ -124,34 +175,14 @@ class MCPSettings:
 
         settings: list[MCPSettings] = []
         for server in configuration.mcp_servers:
-            headers: dict[str, str] = {}
-            enabled = not query_request.no_tools
+            headers, valid = _resolve_configured_headers(
+                server.name,
+                server.authorization_headers,
+                token,
+                request_mcp_headers,
+            )
 
-            for name, value in server.authorization_headers.items():
-                match value:
-                    case constants.MCP_AUTH_KUBERNETES:
-                        headers[name] = f"Bearer {token}"
-                    case constants.MCP_AUTH_CLIENT | constants.MCP_AUTH_OAUTH:
-                        try:
-                            headers[name] = request_mcp_headers[server.name][name]
-                        except KeyError:
-                            enabled = enabled and value != constants.MCP_AUTH_CLIENT
-                    case _:
-                        try:
-                            headers[name] = (
-                                Path(value)
-                                .expanduser()
-                                .read_text(encoding="utf-8")
-                                .strip()
-                            )
-                        except (OSError, UnicodeDecodeError) as error:
-                            logger.warning(
-                                "Secret file for server %s header %s could not be read: %s",
-                                server.name,
-                                name,
-                                error,
-                            )
-                            enabled = False
+            enabled = valid and not query_request.no_tools
 
             for propagated_header in server.headers:
                 if not headers.get(propagated_header) and (
@@ -206,34 +237,12 @@ class MCPSettings:
 
         if request.headers.get("X-LCS-Merge-Server-Tools", "").lower() == "true":
             for server in configuration.mcp_servers:
-                headers: dict[str, str] = {}
-                enabled = True
-
-                for name, value in server.authorization_headers.items():
-                    match value:
-                        case constants.MCP_AUTH_KUBERNETES:
-                            headers[name] = f"Bearer {token}"
-                        case constants.MCP_AUTH_CLIENT | constants.MCP_AUTH_OAUTH:
-                            try:
-                                headers[name] = request_mcp_headers[server.name][name]
-                            except KeyError:
-                                enabled = enabled and value != constants.MCP_AUTH_CLIENT
-                        case _:
-                            try:
-                                headers[name] = (
-                                    Path(value)
-                                    .expanduser()
-                                    .read_text(encoding="utf-8")
-                                    .strip()
-                                )
-                            except (OSError, UnicodeDecodeError) as error:
-                                logger.warning(
-                                    "Secret file for server %s header %s could not be read: %s",
-                                    server.name,
-                                    name,
-                                    error,
-                                )
-                                enabled = False
+                headers, valid = _resolve_configured_headers(
+                    server.name,
+                    server.authorization_headers,
+                    token,
+                    request_mcp_headers,
+                )
 
                 for propagated_header in server.headers:
                     if not headers.get(propagated_header) and (
@@ -243,7 +252,7 @@ class MCPSettings:
 
                 settings.append(
                     MCPSettings(
-                        id=server.name, url=server.url, headers=headers, enabled=enabled
+                        id=server.name, url=server.url, headers=headers, enabled=valid
                     )
                 )
 
