@@ -85,7 +85,7 @@ def set_lightspeed_stack_config_directory(context: Context, directory: str) -> N
     """Store the repo-relative config folder for ``The service uses the ... configuration``.
 
     ``configure_service`` joins this path with either
-    ``<server-mode|library-mode>/<file>`` when those subdirs exist under ``directory``,
+    ``library-mode/<file>`` when that subdir exists under ``directory``,
     or ``<file>`` alone for a flat directory (local Docker and Prow).
 
     Parameters:
@@ -117,7 +117,7 @@ def configure_service(context: Context, config_name: str) -> None:
 
     Build path from ``lightspeed_stack_config_directory`` (directory step),
     defaulting base to ``tests/e2e/configuration`` if that step was omitted; then
-    ``server-mode`` / ``library-mode`` subdir when present, else flat. On Prow the
+    ``library-mode`` subdir when present, else flat. On Prow the
     resolved path is made absolute from the repo root so ``switch_config`` works
     regardless of cwd.
 
@@ -139,7 +139,7 @@ def configure_service(context: Context, config_name: str) -> None:
 
     had_backup_before = os.path.exists("lightspeed-stack.yaml.backup")
 
-    mode_dir = "library-mode" if context.is_library_mode else "server-mode"
+    mode_dir = "library-mode"
     raw_base = getattr(context, "lightspeed_stack_config_directory", None)
     if raw_base and str(raw_base).strip():
         base = str(raw_base).strip().rstrip("/")

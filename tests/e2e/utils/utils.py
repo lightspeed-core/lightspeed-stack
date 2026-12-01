@@ -19,7 +19,7 @@ from tests.e2e.utils.prow_utils import (
     wait_for_pod_health,
 )
 
-_DEFAULT_KONFLUX_LIGHTSPEED_CONFIG_DIR = "tests/e2e/configuration/library-mode"
+_DEFAULT_LIGHTSPEED_CONFIG_DIR = "tests/e2e/configuration/library-mode"
 
 
 def _e2e_repo_root() -> str:
@@ -77,12 +77,11 @@ def is_konflux_environment() -> bool:
 def is_e2e_library_cluster() -> bool:
     """Return True when cluster E2E runs LCS with in-process OGX (Konflux today).
 
-    Classic ``pipeline.sh`` remains server mode until it is rewired; only Konflux
-    forces library mode in the pipeline and test harness.
+    Konflux sets ``E2E_KONFLUX_E2E=1``; OpenShift behave runs use library-mode YAMLs.
     """
     if is_konflux_environment():
         return True
-    return os.getenv("E2E_DEPLOYMENT_MODE", "server").strip().lower() == "library"
+    return os.getenv("E2E_DEPLOYMENT_MODE", "library").strip().lower() == "library"
 
 
 # Transient connection resets (e.g. errno 104) after container restarts in CI/Docker.
@@ -128,14 +127,13 @@ def cluster_lightspeed_config_dir() -> str:
 
     Paths are relative to the repository root. Pipelines set
     ``E2E_LIGHTSPEED_CONFIG_DIR`` explicitly so local and CI agree on one variable;
-    Konflux defaults to ``tests/e2e/configuration/library-mode``; classic Prow
-    defaults to ``server-mode``.
+    when unset, defaults to ``tests/e2e/configuration/library-mode``.
 
     Returns:
         Non-empty repo-relative directory path.
 
     """
-    default = _DEFAULT_KONFLUX_LIGHTSPEED_CONFIG_DIR
+    default = _DEFAULT_LIGHTSPEED_CONFIG_DIR
     raw = os.getenv("E2E_LIGHTSPEED_CONFIG_DIR", default)
     stripped = raw.strip()
     return stripped or default

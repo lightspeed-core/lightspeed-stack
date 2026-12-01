@@ -55,8 +55,7 @@ tests/e2e/
 │       ├── rbac.py              # RBAC steps
 │       └── ...
 ├── configuration/               # Lightspeed-stack configs used by E2E (local Docker)
-│   ├── server-mode/             # When OGX runs in separate process
-│   └── library-mode/            # When OGX is in-process
+│   └── library-mode/            # OGX in-process (unified config)
 ├── configs/                     # OGX run configs (run-ci.yaml, etc.)
 ├── utils/
 │   ├── utils.py                 # restart_container, switch_config, wait_for_container_health, etc.
@@ -73,7 +72,7 @@ tests/e2e/
 tests/e2e-prow/
 └── rhoai/                       # RHOAI / OpenShift E2E
     ├── run-tests.sh             # Entry to run E2E in Prow
-    ├── pipeline.sh              # Prow: full vLLM + LCS + behave (main branch workflow)
+    ├── pipeline.sh              # UNMAINTAINED: classic two-pod vLLM + behave
     ├── pipeline-konflux.sh      # Konflux: library-mode LCS pod + run-ci.yaml + behave
     ├── pipeline-services.sh     # Services for Prow (vLLM OGX image + LCS)
     ├── pipeline-services-konflux.sh  # Konflux: library-mode lightspeed-stack pod only
@@ -170,7 +169,7 @@ config (or export it in your shell if you use `${env.GUARDIAN_API_KEY}`).
 In the shields config for your deployment mode, replace the mock `url`
 with the APIcast Guardian endpoint and add the key:
 
-- Server mode: `tests/e2e/configuration/server-mode/lightspeed-stack-shields.yaml`
+- Shields: `tests/e2e/configuration/library-mode/lightspeed-stack-shields.yaml`
 - Library mode: `tests/e2e/configuration/library-mode/lightspeed-stack-shields.yaml`
 
 ```yaml
@@ -246,7 +245,7 @@ export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
 export RH_SERVER_OKP=http://localhost:8081/solr
 
 uv run python src/ogx_configuration.py \
-  -c tests/e2e/configuration/server-mode/lightspeed-stack-okp-offline.yaml \
+  -c tests/e2e/configuration/library-mode/lightspeed-stack-okp-offline.yaml \
   -i run.yaml \
   -o run_enriched.yaml
 ```
@@ -268,7 +267,7 @@ Same `CONFIG` as `-c` in step 1. `make run-ogx` starts LCS only (`CONFIG=`, not 
 export RH_SERVER_OKP=http://localhost:8081/solr
 export E2E_LLAMA_HOSTNAME=localhost
 LIGHTSPEED_STACK_LOG_LEVEL=DEBUG make run-ogx \
-  CONFIG=tests/e2e/configuration/server-mode/lightspeed-stack-okp-offline.yaml
+  CONFIG=tests/e2e/configuration/library-mode/lightspeed-stack-okp-offline.yaml
 ```
 
 ### 4. Run the matching Behave scenario
@@ -287,7 +286,7 @@ For another YAML (`lightspeed-stack-okp-online.yaml`, tool RAG, and so on), repe
 
 | Variable                        | Default     | Description                                                                                                                               |
 |---------------------------------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| `E2E_DEPLOYMENT_MODE`           | `server`    | `server` or `library`. Drives config paths and which scenarios run (e.g. `@skip-in-library-mode`). Konflux forces `library`.              |
+| `E2E_DEPLOYMENT_MODE`           | `library`   | E2E runs library mode only (`configuration/library-mode/`).                                                                               |
 | `E2E_LIGHTSPEED_CONFIG_DIR`     | see below   | Repo-relative folder for Prow/Konflux ConfigMap YAML sources. Konflux default: `tests/e2e/configuration/library-mode`.                      |
 | `E2E_LSC_HOSTNAME`              | `localhost` | Host of the Lightspeed Core Stack API.                                                                                                    |
 | `E2E_LSC_PORT`                  | `8080`      | Port of the Lightspeed Core Stack API.                                                                                                    |
@@ -309,14 +308,20 @@ For local Docker runs, defaults are usually enough. Override when the stack is o
 
 ---
 
-## Deployment Modes: Server vs Library
+## Deployment mode (library only)
 
-- **Server mode** (`E2E_DEPLOYMENT_MODE=server`): Lightspeed Core Stack talks to a **separate** OGX service (e.g. `OGX` container). Configs under `configuration/server-mode/` are used.
-- **Library mode** (`E2E_DEPLOYMENT_MODE=library`): OGX runs **in-process** with the app. Configs under `configuration/library-mode/` are used.
+E2E uses **library mode**: OGX runs in-process with Lightspeed Core Stack.
+Configs live under `tests/e2e/configuration/library-mode/`.
 
-**Konflux** (`pipeline-konflux.sh`) always sets `E2E_DEPLOYMENT_MODE=library` and deploys only `lightspeed-stack-service` (no `llama-stack-service`, no `:8321` port-forward). The OpenShift ConfigMap `llama-stack-config` still holds the synthesis profile `run.yaml` mounted into the LCS pod.
+**Konflux** (`pipeline-konflux.sh`) deploys only `lightspeed-stack-service` (no
+`llama-stack-service`, no `:8321` port-forward). The OpenShift ConfigMap
+`llama-stack-config` still holds the synthesis profile `run.yaml` mounted into
+the LCS pod.
 
-Mode is set in `before_all` from `E2E_DEPLOYMENT_MODE` and stored as `context.is_library_mode`. **Classic Prow** (`pipeline.sh`) remains server mode with `ogx-prow.yaml` plus a separate LCS pod.
+`before_all` sets `context.deployment_mode` and `context.is_library_mode` from
+`E2E_DEPLOYMENT_MODE` (default `library`). Scenario YAML on the runner uses
+`library-mode/` when `RUNNING_PROW` is set. Classic `pipeline.sh` (two-pod vLLM)
+is **unmaintained** until follow-up work removes or rewires it.
 
 ---
 
@@ -334,7 +339,7 @@ All tag behaviour is implemented in **`features/environment.py`**: the hooks (`b
 | `@local`                        | Skipped unless running in "local" mode (context flag).                                                                                                  |
 | `@InvalidFeedbackStorageConfig` | Before scenario: switch to invalid-feedback-storage config and restart container. After: restore feature config and restart.                            |
 | `@NoCacheConfig`                | Before scenario: switch to no-cache config and restart. After: restore and restart.                                                                     |
-| `@disable-shields`              | (If used) Before scenario: unregister shield (e.g. llama-guard) via OGX API; after: re-register. **Server mode only**; skipped in library mode. |
+| `@disable-shields`              | (If used) Before scenario: unregister shield via admin API; after: re-register.                                                             |
 | `@Authorized`                   | Feature-level: use auth-noop-token config for the whole feature; restore in after_feature.                                                              |
 | `@RBAC`                         | Feature-level: use RBAC config; restore in after_feature.                                                                                               |
 | `@RHIdentity`                   | Feature-level: use RH identity config; restore in after_feature.                                                                                        |
@@ -363,7 +368,7 @@ You can put several tags on one scenario. To document why a scenario is skipped,
 
 ## Configuration Files
 
-- **Lightspeed-stack**: Under `tests/e2e/configuration/server-mode/` and `library-mode/`. Switched via `switch_config()` and copied into the container's config path (or applied via ConfigMap in Prow). Bootstrap: `lightspeed-stack.yaml`; variants: `lightspeed-stack-default.yaml`, `lightspeed-stack-authorized.yaml`, `lightspeed-stack-rbac.yaml`, etc. (see `tests/e2e/configuration/grouped/README.md`).
+- **Lightspeed-stack**: Under `tests/e2e/configuration/library-mode/`. Switched via `switch_config()` and copied into the container's config path (or applied via ConfigMap in Prow). Bootstrap: `lightspeed-stack.yaml`; variants: `lightspeed-stack-default.yaml`, `lightspeed-stack-authorized.yaml`, `lightspeed-stack-rbac.yaml`, etc. (see `tests/e2e/configuration/README.md`).
 - **OGX**: Under `tests/e2e/configs/` (e.g. `run-ci.yaml`). Used by the OGX container; not switched by Behave step-by-step, but the stack is started with the appropriate run config.
 
 See `tests/e2e/configuration/README.md` for a short description of each config.
@@ -532,10 +537,10 @@ The integration side of this boundary is described in
 ## Writing New Scenarios
 
 1. **Confirm the scenario is e2e at all** — see [Choosing the Test Layer](#choosing-the-test-layer-e2e-or-integration). Then **choose or add a feature file** under `tests/e2e/features/` and use existing steps where possible. If you add a new file, **add it to `tests/e2e/test_list.txt`** so the suite runs it. 
-2. **Use tags** for config-dependent behavior (`@Authorized`, `@cfg_*`, etc.). **Adding a tag that switches configuration** (e.g. a new feature-level or scenario-level config) usually means you must also add or change a **Lightspeed Stack config** file under `configuration/server-mode/` or `library-mode/` and wire the tag in `environment.py` (e.g. in `before_feature` / `after_feature` or `before_scenario` / `after_scenario`) so the config is applied and the container restarted when the tag is active.
+2. **Use tags** for config-dependent behavior (`@Authorized`, `@cfg_*`, etc.). **Adding a tag that switches configuration** (e.g. a new feature-level or scenario-level config) usually means you must also add or change a **Lightspeed Stack config** file under `configuration/library-mode/` and wire the tag in `environment.py` (e.g. in `before_feature` / `after_feature` or `before_scenario` / `after_scenario`) so the config is applied and the container restarted when the tag is active.
 3. **Use placeholders** `{MODEL}` and `{PROVIDER}` in request bodies so the same scenario works with different backends.
 4. **Add step definitions** in the appropriate `features/steps/*.py` if you need new steps; reuse `context` for host, port, auth, and responses.
-5. **Optional**: If the scenario needs a dedicated config, add a new YAML under `configuration/server-mode/` (and optionally `library-mode/`), add an entry to `_CONFIG_PATHS` in `environment.py`, and handle the tag in the before/after hooks so the config is switched and the lightspeed-stack container is restarted.
+5. **Optional**: If the scenario needs a dedicated config, add a new YAML under `configuration/library-mode/`, add an entry to `_CONFIG_PATHS` in `environment.py`, and handle the tag in the before/after hooks so the config is switched and the lightspeed-stack container is restarted.
 6. **Run** with `uv run make test-e2e` or a targeted `behave` command; exclude `@skip` with `--tags=-skip` if needed.
 
 ---
