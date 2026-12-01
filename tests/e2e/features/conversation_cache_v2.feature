@@ -31,7 +31,7 @@ Feature: Conversation Cache V2 API tests
      Then The status code of the response is 200
      And The conversation with conversation_id from above is returned
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: V2 conversations endpoint finds the correct conversation when it exists
     Given REST API service prefix is /v1
     And I use "query" to ask question with authorization header
@@ -72,7 +72,7 @@ Feature: Conversation Cache V2 API tests
   # V2 Conversation GET by ID Endpoint Tests
   # ====================================================================
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: V2 conversations/{conversation_id} endpoint finds conversation with full metadata
     Given REST API service prefix is /v1
     And I use "query" to ask question with authorization header
@@ -161,7 +161,7 @@ Feature: Conversation Cache V2 API tests
   # V2 Conversation DELETE Endpoint Tests
   # ====================================================================
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: V2 conversations DELETE endpoint removes the correct conversation
     Given REST API service prefix is /v1
     And I use "query" to ask question with authorization header
@@ -203,7 +203,7 @@ Feature: Conversation Cache V2 API tests
   # V2 Conversation PUT (Update Topic Summary) Endpoint Tests
   # ====================================================================
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: V2 conversations PUT endpoint successfully updates topic summary
     Given REST API service prefix is /v1
     And I use "query" to ask question with authorization header

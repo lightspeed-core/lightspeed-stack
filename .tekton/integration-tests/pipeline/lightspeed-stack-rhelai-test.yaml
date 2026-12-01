@@ -7,7 +7,7 @@ spec:
   description: |
     This pipeline provisions a RHEL AI instance on AWS (vLLM), an ephemeral
     OpenShift CI HyperShift cluster, deploys lightspeed-stack configured to use
-    the RHEL AI vLLM as inference provider, and runs the full e2e test suite.
+    the RHEL AI vLLM as inference provider, and runs @vllm-matrix e2e tests.
   params:
     - name: SNAPSHOT
       description: 'The JSON string representing the snapshot of the application under test.'
@@ -413,7 +413,7 @@ spec:
 
     # ── Full E2E tests (runs after both RHEL AI and OpenShift are ready) ──
     - name: rhelai-e2e-tests
-      description: Run full e2e test suite with RHEL AI vLLM as inference provider
+      description: Run @vllm-matrix e2e tests with RHEL AI vLLM as inference provider
       timeout: 3h
       runAfter:
         - provision-rhelai
@@ -464,6 +464,9 @@ spec:
           - name: quay-aipcc-password
             secret:
               secretName: quay-aipcc-password
+          - name: redhat-registry-pull-secret-source
+            secret:
+              secretName: redhat-registry-io-pull-secret
           - name: credentials
             secret:
               secretName: $(params.clusterCredentialsSecretRef)
@@ -482,6 +485,8 @@ spec:
                 mountPath: /var/run/quay-aipcc-name
               - name: quay-aipcc-password
                 mountPath: /var/run/quay-aipcc-password
+              - name: redhat-registry-pull-secret-source
+                mountPath: /var/run/redhat-registry-pull-secret
               - name: credentials
                 mountPath: /credentials
             env:
@@ -527,6 +532,7 @@ spec:
               echo "[e2e] 7/8 Running pipeline-konflux.sh with RHEL AI configs..."
               export LLAMA_STACK_CONFIG="$(cd ../../.. && pwd)/tests/e2e/configs/run-rhelai.yaml"
               export LCS_CONFIG="$(cd ../../.. && pwd)/tests/e2e/configuration/library-mode/lightspeed-stack-rhelai.yaml"
+              export E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'
               ./pipeline-konflux.sh
               PIPELINE_EXIT=$?
               echo "[e2e] 8/8 pipeline-konflux.sh exited with code $PIPELINE_EXIT"

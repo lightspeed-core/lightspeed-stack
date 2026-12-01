@@ -29,6 +29,7 @@ Feature: BYOK PDF support tests
     }
     """
 
+  @vllm-matrix
   Scenario: Query retrieves content sourced from the PDF
     When I use "query" to ask question with authorization header
     """

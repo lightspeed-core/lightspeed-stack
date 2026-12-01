@@ -20,6 +20,7 @@ Feature: Responses endpoint streaming API tests
     Then The status code of the response is 200
       And The body of the response contains hello
 
+  @vllm-matrix
   Scenario: Streaming responses accepts passthrough parameters with valid types
     When I use "responses" to ask question with authorization header
     """
@@ -178,6 +179,7 @@ Feature: Responses endpoint streaming API tests
         """
       And The body of the response contains ok
 
+  @vllm-matrix
   Scenario: Streaming responses accepts structured input as a list of message objects
     When I use "responses" to ask question with authorization header
     """
@@ -340,7 +342,7 @@ Feature: Responses endpoint streaming API tests
         }
         """
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses continues a thread using previous_response_id from latest turn
     When I use "responses" to ask question with authorization header
     """
@@ -371,7 +373,7 @@ Feature: Responses endpoint streaming API tests
     Then The status code of the response is 200
       And The responses conversation id matches the multi-turn baseline
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses continues a thread using conversation id
     When I use "responses" to ask question with authorization header
     """
@@ -393,7 +395,7 @@ Feature: Responses endpoint streaming API tests
       And The body of the response contains beta
       And The responses conversation id matches the first stored conversation
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses forks to a new conversation when previous_response_id is not the latest turn  
     When I use "responses" to ask question with authorization header
     """

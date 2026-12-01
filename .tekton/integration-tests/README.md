@@ -6,10 +6,13 @@
 
 Standard e2e test pipeline using OpenAI as the inference provider. Deploys a single
 `lightspeed-stack-service` pod (library mode, OGX in-process) via `pipeline-konflux.sh`.
+Runs `behave --tags=-skip` (full `test_list.txt`).
 
 ### RHEL AI E2E (`lightspeed-stack-rhelai-test.yaml`)
 
 E2e test pipeline using a RHEL AI instance (vLLM) as the inference provider.
+Runs only scenarios tagged `@vllm-matrix`. Mounts `redhat-registry-io-pull-secret`
+so OKP can pull from `registry.redhat.io`.
 
 ## RHEL AI Pipeline — MAPT
 

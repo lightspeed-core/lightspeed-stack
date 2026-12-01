@@ -64,14 +64,12 @@ uv sync --group dev
 ts "End: uv sync"
 
 ts "Start: e2e test-e2e"
-echo "Running e2e test suite..."
+# Default --tags=-skip is the full test_list (OpenAI Konflux / Prow).
+# RHEL AI Konflux sets E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'.
+: "${E2E_BEHAVE_TAG_EXPR:=-skip}"
+echo "Running e2e tests (--tags=${E2E_BEHAVE_TAG_EXPR})"
 set +e
-# Makefile target is: uv run behave ... (Konflux/ubi-minimal often has no make)
-if command -v make >/dev/null 2>&1; then
-  make test-e2e
-else
-  uv run behave --color --format pretty --tags=-skip -D dump_errors=true @tests/e2e/test_list.txt
-fi
+uv run behave --color --format pretty --tags="${E2E_BEHAVE_TAG_EXPR}" -D dump_errors=true @tests/e2e/test_list.txt
 BEHAVE_RC=$?
 set -e
 ts "End: e2e test-e2e"
