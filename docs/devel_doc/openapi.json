@@ -16673,6 +16673,13 @@
                             "response": "Prompt not found"
                         },
                         "label": "prompt"
+                    },
+                    {
+                        "detail": {
+                            "cause": "Version 99 of prompt with ID pmpt_0123456789abcdef0123456789abcdef01234567 does not exist",
+                            "response": "Prompt version not found"
+                        },
+                        "label": "prompt version"
                     }
                 ]
             },
