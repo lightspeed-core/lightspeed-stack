@@ -1,6 +1,10 @@
 """Unit tests for model settings built from a query or Responses request."""
 
+from types import SimpleNamespace
+from typing import cast
+
 from pydantic_ai.settings import ToolOrOutput
+from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
 from agent.types.settings.model import AgentModelSettings
@@ -166,6 +170,16 @@ def test_to_usage_limits_maps_infer_iters_only() -> None:
     assert limits == UsageLimits(request_limit=3, tool_calls_limit=None)
 
 
+def _tool_choice_at(settings: AgentModelSettings, run_step: int) -> object:
+    """Read the tool choice Pydantic AI would send on one model request."""
+    model_settings = settings.to_model_settings()
+    assert model_settings is not None
+    if not callable(model_settings):
+        return model_settings["tool_choice"]
+    ctx = cast(RunContext[object], SimpleNamespace(run_step=run_step))
+    return model_settings(ctx)["tool_choice"]
+
+
 def test_from_responses_request_maps_tool_choice_modes() -> None:
     """Tool choice modes become Pydantic AI scalars."""
     for mode, expected in (
@@ -178,7 +192,10 @@ def test_from_responses_request_maps_tool_choice_modes() -> None:
         )
 
         assert settings.tool_choice == expected
-        assert settings.to_model_settings() == {"tool_choice": expected}
+        assert _tool_choice_at(settings, 1) == expected
+        if expected == "required":
+            assert callable(settings.to_model_settings())
+            assert _tool_choice_at(settings, 2) == "auto"
 
 
 def test_from_responses_request_maps_a_function_tool_choice() -> None:
@@ -191,7 +208,8 @@ def test_from_responses_request_maps_a_function_tool_choice() -> None:
     )
 
     assert settings.tool_choice == ["lookup"]
-    assert settings.to_model_settings() == {"tool_choice": ["lookup"]}
+    assert _tool_choice_at(settings, 1) == ["lookup"]
+    assert _tool_choice_at(settings, 2) == ToolOrOutput(function_tools=["lookup"])
 
 
 def test_from_responses_request_maps_file_search_to_the_knowledge_tool() -> None:
@@ -225,6 +243,8 @@ def test_from_responses_request_maps_an_unnamed_mcp_server_to_required() -> None
     )
 
     assert settings.tool_choice == "required"
+    assert _tool_choice_at(settings, 1) == "required"
+    assert _tool_choice_at(settings, 2) == "auto"
 
 
 def test_from_responses_request_maps_required_allowed_tools() -> None:
@@ -245,6 +265,10 @@ def test_from_responses_request_maps_required_allowed_tools() -> None:
     )
 
     assert settings.tool_choice == ["lookup", "read", "search_knowledge"]
+    assert _tool_choice_at(settings, 1) == ["lookup", "read", "search_knowledge"]
+    assert _tool_choice_at(settings, 2) == ToolOrOutput(
+        function_tools=["lookup", "read", "search_knowledge"]
+    )
 
 
 def test_from_responses_request_maps_auto_allowed_tools() -> None:
@@ -274,6 +298,24 @@ def test_from_responses_request_maps_allowed_tools_without_names_to_the_mode() -
     )
 
     assert settings.tool_choice == "auto"
+
+
+def test_forcing_tool_choice_keeps_other_settings_on_later_requests() -> None:
+    """A forcing tool choice still sends the other generation settings."""
+    settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            temperature=0.2,
+            tool_choice=ToolChoiceMode.REQUIRED,
+        )
+    )
+    model_settings = settings.to_model_settings()
+
+    assert callable(model_settings)
+    first = cast(RunContext[object], SimpleNamespace(run_step=1))
+    later = cast(RunContext[object], SimpleNamespace(run_step=2))
+    assert model_settings(first) == {"temperature": 0.2, "tool_choice": "required"}
+    assert model_settings(later) == {"temperature": 0.2, "tool_choice": "auto"}
 
 
 def test_to_usage_limits_returns_none_when_empty() -> None:

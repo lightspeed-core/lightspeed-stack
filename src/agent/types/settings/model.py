@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Literal, Optional, cast
 
 from pydantic_ai.settings import ModelSettings, ThinkingLevel, ToolChoice, ToolOrOutput
+from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
 from models.api.requests import QueryRequest
@@ -45,7 +47,8 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
         max_tool_calls: Maximum successful tool calls for the agent run.
         max_infer_iters: Maximum model requests for the agent run.
         tool_choice: Which tools the model may call. ``None`` leaves the
-            provider default.
+            provider default. ``required`` and a list of names force a tool
+            on the first model request only.
 
     """
 
@@ -87,7 +90,8 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
             request: Incoming Responses request. Generation fields and loop
                 limits are copied. Reasoning effort ``none`` becomes
                 ``thinking=False``. ``tool_choice`` is mapped onto Pydantic
-                AI's tool choice.
+                AI's tool choice. A forcing choice is applied on the first
+                model request only.
 
         Returns:
             Model settings extracted from the request.
@@ -122,15 +126,23 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
             tool_choice=_tool_choice_from_request(request.tool_choice),
         )
 
-    def to_model_settings(self) -> Optional[ModelSettings]:
+    def to_model_settings(
+        self,
+    ) -> Optional[ModelSettings | Callable[[RunContext[object]], ModelSettings]]:
         """Convert generation fields into Pydantic AI model settings.
 
         Request field names are mapped onto the keys Pydantic AI sends to the
         provider. Loop limits are omitted. Unset fields are omitted, and an
         explicit ``False`` is kept.
 
+        A static ``required`` or ``list[str]`` tool choice makes every model
+        request call a tool, so the agent can never finish. Those choices are
+        returned as a callable: the first model request keeps them, and later
+        requests allow a final answer.
+
         Returns:
-            Model settings dict, or ``None`` when no generation fields are set.
+            Model settings, a per-request callable when the tool choice forces
+            a tool call, or ``None`` when no generation fields are set.
 
         """
         data: dict[str, object] = {}
@@ -152,7 +164,13 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
             data["openai_text_verbosity"] = self.text_verbosity
         if self.tool_choice is not None:
             data["tool_choice"] = self.tool_choice
-        return cast(ModelSettings, data) if data else None
+        if not data:
+            return None
+        settings = cast(ModelSettings, data)
+        tool_choice = settings.get("tool_choice")
+        if tool_choice == "required" or isinstance(tool_choice, list):
+            return _first_step_tool_choice(settings)
+        return settings
 
     def to_usage_limits(self) -> Optional[UsageLimits]:
         """Convert loop-limit fields into Pydantic AI usage limits.
@@ -179,7 +197,8 @@ def _tool_choice_from_request(tool_choice: ResponseToolChoice | None) -> ToolCho
     tool. An MCP server without a tool name becomes ``required``, because the
     server's tool names are not known yet. An allowed-tools choice with mode
     ``auto`` keeps those tools available alongside a final answer. Mode
-    ``required`` limits the model to those tools.
+    ``required`` limits the model to those tools. Forcing values are applied
+    on the first model request only.
 
     Parameters:
         tool_choice: Tool choice from the Responses request, or ``None`` when
@@ -227,8 +246,9 @@ def _allowed_tools_choice(tool_choice: ToolChoiceAllowedTools) -> ToolChoice:
 
     Returns:
         The named tools when the choice lists any. Mode ``auto`` also allows
-        a final answer. Mode ``required`` does not. A choice with no tool
-        names becomes the mode scalar.
+        a final answer, so it can be set on every request. Mode ``required``
+        does not, so that value is applied on the first model request only.
+        A choice with no tool names becomes the mode scalar.
 
     """
     names = _allowed_tool_names(tool_choice.tools)
@@ -237,6 +257,50 @@ def _allowed_tools_choice(tool_choice: ToolChoiceAllowedTools) -> ToolChoice:
     if tool_choice.mode == "required":
         return names
     return ToolOrOutput(function_tools=names)
+
+
+def _first_step_tool_choice(
+    settings: ModelSettings,
+) -> Callable[[RunContext[object]], ModelSettings]:
+    """Force a tool on the first model request, then allow a final answer.
+
+    A static ``required`` or list of names would block every later request
+    from producing a final answer. Later requests keep named tools available
+    beside a final answer, or use ``auto`` when the choice named no tools.
+
+    Parameters:
+        settings: Generation settings, including a forcing tool choice.
+
+    Returns:
+        Settings for one model request. The first request keeps the forcing
+        choice. Later requests allow a final answer and keep every other
+        setting.
+
+    """
+    forced = cast(ToolChoice, settings.get("tool_choice"))
+    relaxed: ToolChoice = (
+        ToolOrOutput(function_tools=list(forced))
+        if isinstance(forced, list)
+        else "auto"
+    )
+
+    def choose(ctx: RunContext[object]) -> ModelSettings:
+        """Pick the tool choice for this model request.
+
+        Parameters:
+            ctx: Run context. The first model request has ``run_step`` 1.
+
+        Returns:
+            Settings for this request.
+
+        """
+        # The agent graph increments run_step before the first model request.
+        choice = forced if ctx.run_step <= 1 else relaxed
+        updated = dict(settings)
+        updated["tool_choice"] = choice
+        return cast(ModelSettings, updated)
+
+    return choose
 
 
 def _allowed_tool_names(tools: list[dict[str, Any]]) -> list[str]:
