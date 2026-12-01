@@ -171,7 +171,7 @@ def _assert_field_not_empty(
 
 
 def _offline_okp_doc_url_markers() -> tuple[str, ...]:
-    """Return acceptable substrings for offline OKP ``doc_url`` hosts."""
+    """Return acceptable doc_url authorities (host or host:port) for offline OKP."""
     if is_konflux_environment():
         return _KONFLUX_OFFLINE_DOC_URL_MARKERS
     override = os.getenv("RH_SERVER_OKP", "").strip()
@@ -184,13 +184,18 @@ def _offline_okp_doc_url_markers() -> tuple[str, ...]:
 
 def _assert_offline_okp_doc_urls(items: list[dict[str, Any]], item_type: str) -> None:
     """Assert each item's doc_url matches the offline OKP base for this environment."""
-    markers = _offline_okp_doc_url_markers()
+    authorities = _offline_okp_doc_url_markers()
     assert items, f"No {item_type} to check"
     for i, item in enumerate(items):
         doc_url = str(_get_nested_field(item, "doc_url") or "")
-        assert any(marker in doc_url for marker in markers), (
-            f"Expected offline OKP doc_url in {item_type}[{i}] to contain one of "
-            f"{markers!r}, but found {doc_url!r}"
+        netloc = urlparse(doc_url).netloc
+        assert any(
+            netloc
+            and (netloc == auth if ":" in auth else netloc.partition(":")[0] == auth)
+            for auth in authorities
+        ), (
+            f"Expected offline OKP doc_url in {item_type}[{i}] to use authority in "
+            f"{authorities!r}, but found {doc_url!r} (netloc {netloc!r})"
         )
 
 
