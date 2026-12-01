@@ -42,8 +42,7 @@ jobs:
             tags: "not @skip and @cfg_shields"
           - name: other
             tags: "not @skip and (@cfg_rh_identity or @cfg_negative or @cfg_byok_pdf or @cfg_compaction or @cfg_a2a or @cfg_quota)"
-          # Server-only; listed in shard (not matrix.include) so it expands with
-          # mode=server before any library jobs. include would append after library.
+          # Legacy release/0.6 shards (@e2e_group_*); excluded on main.
           - name: group 1
             tags: "not @skip and @e2e_group_1"
           - name: group 2
@@ -99,8 +98,6 @@ jobs:
       E2E_OPENAI_MODEL: ${{ (github.event.pull_request.base.ref == 'release/0.6' || github.ref == 'refs/heads/release/0.6') && 'gpt-4o-mini' || vars.E2E_OPENAI_MODEL }}
       E2E_DEPLOYMENT_MODE: "library"
       FAISS_VECTOR_STORE_ID: ${{ vars.FAISS_VECTOR_STORE_ID }}
-      E2E_OGX_HOSTNAME: ogx
-      E2E_LLAMA_HOSTNAME: ${{ vars.E2E_LLAMA_HOSTNAME || 'llama-stack' }}
 
     steps:
       - uses: actions/checkout@v7

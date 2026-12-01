@@ -99,7 +99,7 @@ authorization:
       actions:
         - "info"
 
-# Same e2e FAISS BYOK as default/authorized. Keep in sync with server-mode rbac
+# Same e2e FAISS BYOK as default/authorized.
 # so enrichment still registers e2e-test-docs if this config is left active.
 rag:
   byok:
