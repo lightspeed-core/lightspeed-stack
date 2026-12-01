@@ -1,0 +1,218 @@
+---
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: lightspeed-stack-0-8-rhoai-tests-pipeline
+spec:
+  description: |
+    Konflux RHOAI E2E: provision an ephemeral OpenShift HyperShift cluster with GPU
+    workers, bootstrap RHOAI operators, deploy in-cluster KServe vLLM, then run library-mode
+    E2E via tests/e2e-prow/rhoai/pipeline.sh (vLLM bootstrap + library-mode behave).
+  params:
+    - name: SNAPSHOT
+      description: 'The JSON string representing the snapshot of the application under test.'
+      default: '{"components": [{"name":"lightspeed-stack-0-8", "containerImage": "quay.io/example/lightspeed-stack-0-8:latest"}]}'
+      type: string
+    - name: test-name
+      description: 'The name of the test corresponding to a defined Konflux integration test.'
+      default: 'lightspeed-stack-0-8-rhoai-tests'
+    - name: model
+      description: 'HuggingFace model id for in-cluster vLLM (KServe).'
+      default: 'meta-llama/Llama-3.1-8B-Instruct'
+      type: string
+    - name: namespace
+      description: 'OpenShift namespace for RHOAI DSC, vLLM, and E2E workloads.'
+      default: 'e2e-rhoai-dsc'
+    - name: ocp-version
+      description: 'OpenShift minor version for the ephemeral HyperShift cluster.'
+      default: '4.19'
+      type: string
+    - name: compute-node-type
+      description: 'AWS instance type for HyperShift compute nodes (must provide GPU for vLLM).'
+      default: 'g5.2xlarge'
+      type: string
+    - name: hosted-management-cluster
+      description: 'Hosted management cluster used to provision the ephemeral cluster.'
+      default: 'hosted-mgmt2'
+      type: string
+  tasks:
+    - name: provision-cluster
+      taskRef:
+        resolver: git
+        params:
+          - name: url
+            value: https://github.com/openshift/konflux-tasks
+          - name: revision
+            value: main
+          - name: pathInRepo
+            value: tasks/provision-ephemeral-cluster/0.1/provision-ephemeral-cluster.yaml
+      params:
+        - name: ownerName
+          value: $(context.pipelineRun.name)
+        - name: ownerUid
+          value: $(context.pipelineRun.uid)
+        - name: workflow
+          value: hypershift-hostedcluster-workflow
+        - name: clusterProfile
+          value: aws-konflux-prod
+        - name: timeout
+          value: 1h
+        - name: releases
+          value: >-
+            {"latest":{"release":{"channel":"stable","version":"$(params.ocp-version)","architecture":"multi"}}}
+        - name: env
+          value: '{"COMPUTE_NODE_TYPE":"$(params.compute-node-type)","HOSTED_MANAGEMENT_CLUSTER":"$(params.hosted-management-cluster)"}'
+
+    - name: get-stack-images
+      description: Extract lightspeed-stack image and commit from SNAPSHOT
+      runAfter:
+        - provision-cluster
+      params:
+        - name: SNAPSHOT
+          value: $(params.SNAPSHOT)
+      taskSpec:
+        results:
+          - name: lightspeed-stack-image
+            value: "$(steps.get-stack-images.results.lightspeed-stack-image)"
+          - name: commit
+            value: "$(steps.get-stack-images.results.commit)"
+        params:
+          - name: SNAPSHOT
+        steps:
+          - name: get-stack-images
+            image: registry.redhat.io/openshift4/ose-cli-rhel9:latest
+            env:
+              - name: SNAPSHOT
+                value: $(params.SNAPSHOT)
+            results:
+              - name: lightspeed-stack-image
+                type: string
+              - name: commit
+                type: string
+            script: |
+              dnf -y install jq
+              echo -n "$(jq -r --arg n "lightspeed-stack-0-8" '.components[] | select(.name == $n) | .containerImage // ""' <<< "$SNAPSHOT")" > $(step.results.lightspeed-stack-image.path)
+              echo -n "$(jq -r --arg n "lightspeed-stack-0-8" '.components[] | select(.name == $n) | .source.git.revision // "latest"' <<< "$SNAPSHOT")" > $(step.results.commit.path)
+
+    - name: rhoai-e2e-tests
+      description: Full RHOAI E2E via pipeline.sh (operators, vLLM, library-mode LCS, behave).
+      timeout: 4h
+      runAfter:
+        - provision-cluster
+        - get-stack-images
+      params:
+        - name: SNAPSHOT
+          value: $(params.SNAPSHOT)
+        - name: lightspeedstackimage
+          value: $(tasks.get-stack-images.results.lightspeed-stack-image)
+        - name: commit
+          value: $(tasks.get-stack-images.results.commit)
+        - name: namespace
+          value: "$(params.namespace)"
+        - name: clusterCredentialsSecretRef
+          value: $(tasks.provision-cluster.results.secretRef)
+        - name: ocp-version
+          value: $(params.ocp-version)
+        - name: model
+          value: "$(params.model)"
+      taskSpec:
+        params:
+          - name: SNAPSHOT
+          - name: lightspeedstackimage
+          - name: commit
+          - name: namespace
+            type: string
+          - name: clusterCredentialsSecretRef
+            type: string
+          - name: ocp-version
+            type: string
+          - name: model
+            type: string
+        volumes:
+          - name: openai-api-key
+            secret:
+              secretName: openai-api-key
+          - name: quay-aipcc-name
+            secret:
+              secretName: quay-aipcc-name
+          - name: quay-aipcc-password
+            secret:
+              secretName: quay-aipcc-password
+          - name: redhat-registry-pull-secret-source
+            secret:
+              secretName: redhat-registry-io-pull-secret
+          - name: aws-credentials
+            secret:
+              secretName: aws-mapt-credentials
+          - name: huggingface-hub-token
+            secret:
+              secretName: huggingface-hub-token
+              optional: true
+          - name: credentials
+            secret:
+              secretName: $(params.clusterCredentialsSecretRef)
+        steps:
+          - name: run-e2e-tests
+            resources:
+              requests:
+                cpu: '1'
+                memory: 1Gi
+              limits:
+                memory: 10Gi
+            volumeMounts:
+              - name: openai-api-key
+                mountPath: /var/run/openai
+              - name: quay-aipcc-name
+                mountPath: /var/run/quay-aipcc-name
+              - name: quay-aipcc-password
+                mountPath: /var/run/quay-aipcc-password
+              - name: redhat-registry-pull-secret-source
+                mountPath: /var/run/redhat-registry-pull-secret
+              - name: aws-credentials
+                mountPath: /opt/aws-credentials
+                readOnly: true
+              - name: huggingface-hub-token
+                mountPath: /var/run/huggingface
+                readOnly: true
+              - name: credentials
+                mountPath: /credentials
+            env:
+              - name: KUBECONFIG
+                value: "/credentials/kubeconfig"
+              - name: ARTIFACT_DIR
+                value: "/workspace/artifacts"
+              - name: KONFLUX_BOOL
+                value: "true"
+              - name: LIGHTSPEED_STACK_IMAGE
+                value: "$(params.lightspeedstackimage)"
+              - name: NAMESPACE
+                value: "$(params.namespace)"
+              - name: SNAPSHOT
+                value: $(params.SNAPSHOT)
+              - name: VLLM_MODEL
+                value: "$(params.model)"
+              - name: OTEL_SDK_DISABLED
+                value: "true"
+              - name: OTEL_ANONYMIZATION_SECRET
+                value: "lightspeed-stack-otel-anonymization-dev-default"
+            image: registry.access.redhat.com/ubi9/ubi-minimal
+            script: |
+              set +e
+              echo "[e2e] 1/8 Starting RHOAI (in-cluster vLLM) e2e tests"
+              echo "[e2e] 2/8 Installing deps..."
+              microdnf -y install git tar jq curl-minimal python3 gettext
+              echo "[e2e] 3/8 Downloading oc client..."
+              curl -sL -o oc.tar.gz "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/latest-$(params.ocp-version)/openshift-client-linux-amd64-rhel9.tar.gz"
+              tar -xzf oc.tar.gz && chmod +x kubectl oc && mv oc kubectl /usr/local/bin/
+              REPO_URL=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.url // "https://github.com/lightspeed-core/lightspeed-stack.git"' <<< "$SNAPSHOT")
+              REPO_REV=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.revision // "main"' <<< "$SNAPSHOT")
+              echo "[e2e] 4/8 Clone $REPO_URL @ $REPO_REV"
+              git clone -q "$REPO_URL" /workspace/lightspeed-stack
+              cd /workspace/lightspeed-stack && git fetch origin "$REPO_REV" && git checkout -q "$REPO_REV"
+              echo "[e2e] 5/8 Entering tests/e2e-prow/rhoai"
+              cd tests/e2e-prow/rhoai && chmod +x pipeline.sh pipeline-konflux.sh
+              echo "[e2e] 6/8 Running pipeline.sh (vLLM + library-mode E2E)..."
+              ./pipeline.sh
+              PIPELINE_EXIT=$?
+              echo "[e2e] 7/8 pipeline.sh exited with code $PIPELINE_EXIT"
+              exit $PIPELINE_EXIT

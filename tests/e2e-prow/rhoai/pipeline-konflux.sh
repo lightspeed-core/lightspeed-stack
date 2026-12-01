@@ -1,7 +1,8 @@
 #!/bin/bash
 # Konflux integration E2E: library mode only (OGX in-process in lightspeed-stack-service).
 # Default: OpenAI (run-ci.yaml + configuration/library-mode/lightspeed-stack.yaml).
-# RHEL AI vLLM: set LLAMA_STACK_CONFIG and LCS_CONFIG in Tekton. Classic Prow uses pipeline.sh (unchanged here).
+# OpenAI default (run-ci.yaml). RHEL AI: Tekton sets LLAMA_STACK_CONFIG/LCS_CONFIG. RHOAI Konflux
+# uses pipeline.sh, which ends here with run-rhoai.yaml + lightspeed-stack-rhoai.yaml.
 set -euo pipefail
 trap 'echo "❌ Pipeline failed at line $LINENO"; exit 1' ERR
 
