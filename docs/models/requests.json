@@ -543,6 +543,29 @@
                 "title": "ModelFilter",
                 "type": "object"
             },
+            "OkpProductFilter": {
+                "additionalProperties": false,
+                "description": "One product restriction for the OKP MCP ``search`` tool.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` tuple matches that product at any version.\nSeveral filters on one source are OR-combined.\n\nAttributes:\n    product: Product slug, for example ``openshift_container_platform``.\n    versions: Versions to include, for example ``(\"4.19\", \"4.20\")``.",
+                "properties": {
+                    "product": {
+                        "title": "Product",
+                        "type": "string"
+                    },
+                    "versions": {
+                        "default": [],
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Versions",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "product"
+                ],
+                "title": "OkpProductFilter",
+                "type": "object"
+            },
             "OpenAIResponseAnnotationCitation": {
                 "description": "URL citation annotation for referencing external web resources.\n\n:param type: Annotation type identifier, always \"url_citation\"\n:param end_index: End position of the citation span in the content\n:param start_index: Start position of the citation span in the content\n:param title: Title of the referenced web resource\n:param url: URL of the referenced web resource",
                 "properties": {
@@ -2095,7 +2118,7 @@
             },
             "QueryRequest": {
                 "additionalProperties": false,
-                "description": "Model representing a request for the LLM (Language Model).\n\nAttributes:\n    query: The query string.\n    conversation_id: The optional conversation ID (UUID).\n    provider: The optional provider.\n    model: The optional model.\n    system_prompt: The optional system prompt.\n    attachments: The optional attachments.\n    no_tools: Whether to bypass all tools and MCP servers (default: False).\n    generate_topic_summary: Whether to generate topic summary for new conversations.\n    media_type: The optional media type for response format (application/json or text/plain).\n    vector_store_ids: The optional list of specific vector store IDs to query for RAG.\n    shield_ids: The optional list of configured shield names to apply.\n    solr: Optional Solr inline RAG options (mode, filters) or legacy filter-only dict.",
+                "description": "Model representing a request for the LLM (Language Model).\n\nAttributes:\n    query: The query string.\n    conversation_id: The optional conversation ID (UUID).\n    provider: The optional provider.\n    model: The optional model.\n    system_prompt: The optional system prompt.\n    attachments: The optional attachments.\n    no_tools: Whether to bypass all tools and MCP servers (default: False).\n    generate_topic_summary: Whether to generate topic summary for new conversations.\n    media_type: The optional media type for response format (application/json or text/plain).\n    vector_store_ids: The optional list of specific vector store IDs to query for RAG.\n    shield_ids: The optional list of configured shield names to apply.\n    solr: Optional Solr inline RAG options (mode, filters) or legacy filter-only dict.\n    okp_products: The optional list of product restrictions for the OKP knowledge source.",
                 "examples": [
                     {
                         "attachments": [
@@ -2297,6 +2320,32 @@
                                 }
                             }
                         ]
+                    },
+                    "okp_products": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "`#/components/schemas/`OkpProductFilter"
+                        },
+                        "nullable": true,
+                        "default": null,
+                        "description": "Optional list of product restrictions for the OKP knowledge source. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When omitted, OKP is not restricted by product.",
+                        "examples": [
+                            [
+                                {
+                                    "product": "openshift_container_platform",
+                                    "versions": [
+                                        "4.19",
+                                        "4.20"
+                                    ]
+                                }
+                            ],
+                            [
+                                {
+                                    "product": "rhel"
+                                }
+                            ]
+                        ],
+                        "title": "Okp Products"
                     }
                 },
                 "required": [

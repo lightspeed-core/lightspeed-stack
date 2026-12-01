@@ -208,6 +208,26 @@ Attributes:
 | model_type | string | Optional filter to return only models matching this type |
 
 
+## OkpProductFilter
+
+
+One product restriction for the OKP MCP ``search`` tool.
+
+The server matches ``product`` exactly and OR-combines ``versions``.
+An empty ``versions`` tuple matches that product at any version.
+Several filters on one source are OR-combined.
+
+Attributes:
+    product: Product slug, for example ``openshift_container_platform``.
+    versions: Versions to include, for example ``("4.19", "4.20")``.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| product | string |  |
+| versions | array |  |
+
+
 ## OpenAIResponseAnnotationCitation
 
 
@@ -903,6 +923,7 @@ Attributes:
     vector_store_ids: The optional list of specific vector store IDs to query for RAG.
     shield_ids: The optional list of configured shield names to apply.
     solr: Optional Solr inline RAG options (mode, filters) or legacy filter-only dict.
+    okp_products: The optional list of product restrictions for the OKP knowledge source.
 
 
 | Field | Type | Description |
@@ -919,6 +940,7 @@ Attributes:
 | vector_store_ids | array | Optional list of specific vector store IDs to query for RAG. If not provided, all available vector stores will be queried. |
 | shield_ids | array | Optional list of configured shield names to apply. If None, all configured shields are used. |
 | solr |  | Solr inline RAG config: mode (semantic, hybrid, lexical) and filters; a legacy filter-only object (e.g. fq) is still accepted. |
+| okp_products | array | Optional list of product restrictions for the OKP knowledge source. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When omitted, OKP is not restricted by product. |
 
 
 ## ResponseInput
