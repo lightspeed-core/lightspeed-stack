@@ -240,14 +240,25 @@ curl -sS -m 15 -o /dev/null -w "%{http_code}\n" \
   'http://localhost:8081/solr/portal-rag/select?q=*:*&rows=0'
 ```
 
+### Synthesis profile (`run.yaml`)
+
+`profile: run.yaml` resolves next to your `CONFIG` file. For `CONFIG=.../library-mode/...`, copy the baseline once:
+
+```bash
+cp tests/e2e/configs/run-ci.yaml tests/e2e/configuration/library-mode/run.yaml
+```
+
 ### Start Lightspeed Stack (library mode)
 
 One process on port **8080**; OGX run config is synthesized at startup (no separate `ogx stack run`). See [OKP guide — Launch](../user_doc/okp_guide.md#step-4-launch-lightspeed-stack).
 
 For **EnMaaS**, patch the library-mode OKP YAML with the provider block from the [OKP guide](../user_doc/okp_guide.md#enmaas-openai-compatible-remote-llm) (`ENMAAS_KEY`, `config.base_url`, `extra.base_url`, model id) before starting the stack.
 
+The **providers** submodule loads `solr_vector_io`; you still need OKP Docker on `RH_SERVER_OKP` (see curl above). Export `PYTHONPATH`, `EXTERNAL_PROVIDERS_DIR`, and `RH_SERVER_OKP` in the same shell before `make run-ogx`.
+
 ```bash
 git submodule update --init providers
+cp tests/e2e/configs/run-ci.yaml tests/e2e/configuration/library-mode/run.yaml
 export PYTHONPATH="$(pwd)/providers${PYTHONPATH:+:$PYTHONPATH}"
 export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
 export RH_SERVER_OKP=http://localhost:8081/solr

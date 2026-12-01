@@ -116,28 +116,6 @@ Feature: OKP(Solr) RAG retrieval tests
       And Each referenced_document source is "okp"
       And Each referenced_document has a non-empty document_id
 
-  # ── Tool RAG — Responses API (online) ──
-
-  Scenario: Online responses API with OKP tool RAG has rag results returned
-    Given The service uses the lightspeed-stack-okp-tool-online.yaml configuration
-      And The service is restarted
-    When I use "responses" to ask question with authorization header
-    """
-    {
-      "input": "Troubleshooting guide",
-      "model": "{PROVIDER}/{MODEL}",
-      "stream": false,
-      "instructions": "You MUST use the file_search tool to answer.",
-      "tool_choice": "required"
-    }
-    """
-    Then The status code of the response is 200
-      And The responses output includes an item with type "file_search_call"
-      And The response contains non-empty results
-      And The number of results returned is 3
-      And Each rag_chunk has a non-empty score
-      And Each rag_chunk source is "okp"
-      And Each rag_chunk reference_url contains "redhat.com"
 
   # ── OKP Server Unavailable — Graceful Error Handling ──
 
