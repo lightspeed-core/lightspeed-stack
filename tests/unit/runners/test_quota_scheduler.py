@@ -251,15 +251,10 @@ def test_increase_and_reset_execute_pg_statements_with_value_subject_period(
     assert connection.commit.call_count == 2
 
 
-def test_quota_revocation_runs_both_pg_statements_for_the_limiter_subject(
+def test_quota_revocation_resets_to_combined_quota_in_postgres(
     mocker: MockerFixture,
 ) -> None:
-    """With PostgreSQL configured, revocation issues the PG increase and reset.
-
-    Which of the two runs first is not pinned: the order decides what a row
-    with both values set ends up with (see the integration tests) and is
-    being reported, not asserted.
-    """
+    """A combined renewal uses one PostgreSQL reset with the sum of both values."""
     config = QuotaHandlersConfiguration(  # pyright: ignore[reportCallIssue]
         postgres=POSTGRES,
         limiters=[user_limiter(initial_quota=100, quota_increase=10, period="1 day")],
@@ -274,9 +269,10 @@ def test_quota_revocation_runs_both_pg_statements_for_the_limiter_subject(
     )
 
     cursor = connection.cursor.return_value
-    assert cursor.execute.call_count == 2
-    cursor.execute.assert_any_call(INCREASE_QUOTA_STATEMENT_PG, (10, "u", "1 day"))
-    cursor.execute.assert_any_call(RESET_QUOTA_STATEMENT_PG, (100, "u", "1 day"))
+    cursor.execute.assert_called_once_with(
+        RESET_QUOTA_STATEMENT_PG, (110, "u", "1 day")
+    )
+    connection.commit.assert_called_once()
 
 
 def test_init_tables_executes_the_create_statement_and_commits(

@@ -30,7 +30,7 @@ Integration tests for the buffered turns across consecutive compactions.
 
 ## [test_compaction_conversations_api.py](test_compaction_conversations_api.py)
 
-Integration tests for compaction markers and the conversations API (LCORE-3909).
+Integration tests for compaction and the v2 conversations API.
 
 ## [test_compaction_query.py](test_compaction_query.py)
 
@@ -55,10 +55,6 @@ Integration tests for the quota charge of the summarization calls (LCORE-3910).
 ## [test_config_integration.py](test_config_integration.py)
 
 Integration tests for the /config endpoint.
-
-## [test_conversations_v1_integration.py](test_conversations_v1_integration.py)
-
-Integration tests for the /v1/conversations REST API endpoints.
 
 ## [test_conversations_v2_integration.py](test_conversations_v2_integration.py)
 

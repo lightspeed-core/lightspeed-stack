@@ -9,10 +9,14 @@ from pytest_mock import MockerFixture, MockType
 
 from agent.types.settings.agent import AgentSettings
 from agent.types.settings.compaction import CompactionSettings
-from agent.types.settings.knowledge import KnowledgeSourceSettings
+from agent.types.settings.knowledge import (
+    KnowledgeSourceSettings,
+    OKPKnowledgeSourceSettings,
+)
 from agent.types.settings.mcp import MCPSettings
 from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
+from agent.types.settings.step_persistence import StepPersistenceSettings
 from constants import OKP_RAG_ID
 from models.api.requests import QueryRequest
 from models.config import (
@@ -122,14 +126,15 @@ def test_query_fields_select_the_agent(mocker: MockerFixture) -> None:
         model="granite",
         enabled=True,
     )
+    assert settings.step_persistence == StepPersistenceSettings(enabled=True)
     assert settings.skills == [SkillSettings(path="skills/one")]
     assert settings.shields == [
         ShieldSettings(id="topic", enabled=False),
         ShieldSettings(id="pii", enabled=True),
     ]
-    assert settings.knowledge_sources == [
+    assert settings.knowledge.sources == [
         KnowledgeSourceSettings(id="alpha", enabled=False),
-        KnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
+        OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
     ]
     assert settings.mcp_servers == [MCPSettings(id="docs", headers={}, enabled=True)]
 
@@ -151,9 +156,10 @@ def test_omitted_query_fields_use_configuration_defaults(
         model="default-model",
         enabled=True,
     )
+    assert settings.step_persistence == StepPersistenceSettings(enabled=True)
     assert settings.skills == []
     assert [shield.enabled for shield in settings.shields] == [True, True]
-    assert [source.enabled for source in settings.knowledge_sources] == [True, True]
+    assert [source.enabled for source in settings.knowledge.sources] == [True, True]
 
 
 def test_empty_selections_disable_optional_capabilities(
@@ -173,5 +179,5 @@ def test_empty_selections_disable_optional_capabilities(
     assert settings.compaction.enabled is False
     assert settings.skills == []
     assert [shield.enabled for shield in settings.shields] == [False, False]
-    assert [source.enabled for source in settings.knowledge_sources] == [False, False]
+    assert [source.enabled for source in settings.knowledge.sources] == [False, False]
     assert settings.mcp_servers == [MCPSettings(id="docs", headers={}, enabled=False)]

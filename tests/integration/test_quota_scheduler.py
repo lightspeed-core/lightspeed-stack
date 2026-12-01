@@ -259,14 +259,7 @@ def test_the_statement_of_a_zero_value_is_not_executed(  # pylint: disable=too-m
     scheduler_connection: Callable[..., Any],
     mocker: MockerFixture,
 ) -> None:
-    """A zero increase or a zero initial quota runs no statement at all (LCORE-4606).
-
-    Running the statement anyway stamped ``revoked_at`` without changing the
-    balance, which kept the other statement from ever matching the row. The
-    balance shows that for a zero increase (the reset after it then applies,
-    see ``test_renewal_applies_only_once_the_period_elapsed``) but not for a
-    zero initial quota, since the reset runs second; hence the spies.
-    """
+    """A zero increase or a zero initial quota only uses the other statement."""
     config = handlers(quota_db, limiter)
     spend(make_limiter(config, limiter), 30, ALICE)
     back_date(quota_db)
@@ -280,15 +273,6 @@ def test_the_statement_of_a_zero_value_is_not_executed(  # pylint: disable=too-m
     assert {name for name, spy in spies.items() if spy.called} == expected_calls
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "the increase runs first and stamps revoked_at, so the reset of the "
-        "same tick no longer matches: the balance becomes 70 + 50 = 120 "
-        "instead of the 100 + 50 the quota_limiter module documents; "
-        "reported with LCORE-4610, to be fixed under its own ticket"
-    ),
-)
 def test_initial_quota_and_increase_together_reset_to_their_sum(
     quota_db: Path,
     make_limiter: Callable[..., QuotaLimiter],
@@ -296,15 +280,20 @@ def test_initial_quota_and_increase_together_reset_to_their_sum(
 ) -> None:
     """With both values set, an elapsed period resets to ``initial_quota + quota_increase``."""
     both = limiter_config(
-        "user_limiter", initial_quota=100, quota_increase=50, period=ELAPSED
+        "user_limiter", initial_quota=100, quota_increase=50, period=NOT_ELAPSED
     )
     config = handlers(quota_db, both)
-    spend(make_limiter(config, both), 30, ALICE)
-    back_date(quota_db)
+    alice = make_limiter(config, both)
+    connection = scheduler_connection(config)
+    spend(alice, 30, ALICE)
+    back_date(quota_db, seconds=PAST_NOT_ELAPSED)
 
-    renew(scheduler_connection(config), config)
-
+    renew(connection, config)
     assert read_available(quota_db, ALICE, USER_SUBJECT) == 100 + 50
+
+    spend(alice, 10, ALICE)
+    renew(connection, config)
+    assert read_available(quota_db, ALICE, USER_SUBJECT) == 100 + 50 - 10
 
 
 def test_renewal_touches_only_the_rows_of_its_own_subject(

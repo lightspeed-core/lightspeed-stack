@@ -24,13 +24,13 @@ Unit tests for the /authorized REST API endpoint.
 
 Unit tests for the /config REST API endpoint.
 
-## [test_conversations.py](test_conversations.py)
-
-Unit tests for the /conversations REST API endpoints.
-
 ## [test_conversations_v2.py](test_conversations_v2.py)
 
 Unit tests for the /conversations REST API endpoints.
+
+## [test_conversations_v3.py](test_conversations_v3.py)
+
+Unit tests for the /v3/conversations REST API endpoints.
 
 ## [test_feedback.py](test_feedback.py)
 

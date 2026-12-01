@@ -6,8 +6,9 @@ Map display-history database rows onto v3 API models.
 
 ## [agent_turn.py](agent_turn.py)
 
-Map turn envelopes and agentic rows onto ``AgentTurn``.
+Map stored turn rows onto the public agent-turn contract.
 
 ## [conversation.py](conversation.py)
 
-Map conversation rows onto the v3 conversation envelope.
+Map stored conversation rows onto the v3 conversation envelope.
+

@@ -110,7 +110,8 @@ class Scene:
 
     def quota_left(self) -> int:
         """Read the quota the user has left, from the limiter."""
-        (limiter,) = self.config.quota_limiters
+        assert len(self.config.quota_limiters) > 0
+        limiter = self.config.quota_limiters[0]
         return limiter.available_quota(self.auth[0])
 
 

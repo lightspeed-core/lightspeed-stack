@@ -97,7 +97,9 @@ def before_all(context: Context) -> None:
             "e2e-test-secret-do-not-use-in-production"
         )
 
-    # Detect deployment mode from environment variable
+    # Konflux always runs library mode (single LCS pod, OGX in-process).
+    if is_konflux_environment():
+        os.environ["E2E_DEPLOYMENT_MODE"] = "library"
     context.deployment_mode = os.getenv("E2E_DEPLOYMENT_MODE", "server").lower()
     context.is_library_mode = context.deployment_mode == "library"
 
@@ -188,10 +190,8 @@ def before_scenario(context: Context, scenario: Scenario) -> None:
     resetting per-scenario Lightspeed override tracking and skip-restart flags.
 
     Skips the scenario if it has the `skip` tag, if it has the `local` tag
-    while the test run is not in local mode, if it has `konflux-only` when
-    ``E2E_KONFLUX_E2E`` is not ``1``, if it has `skip-in-library-mode` when
-    running in library mode, or if it has `skip-in-server-mode` when running
-    in server mode. Scenario-specific Lightspeed YAML is applied in the
+    while the test run is not in local mode, or if it has `konflux-only` when
+    ``E2E_KONFLUX_E2E`` is not ``1``. Scenario-specific Lightspeed YAML is applied in the
     feature files (``The service uses the ... configuration`` steps).
     """
     if "skip" in scenario.effective_tags:
@@ -202,22 +202,6 @@ def before_scenario(context: Context, scenario: Scenario) -> None:
         return
     if "konflux-only" in scenario.effective_tags and not is_konflux_environment():
         scenario.skip("Skipped outside Konflux (requires E2E_KONFLUX_E2E=1)")
-        return
-
-    # Skip scenarios that require separate OGX container in library mode
-    if context.is_library_mode and "skip-in-library-mode" in scenario.effective_tags:
-        scenario.skip("Skipped in library mode (no separate OGX container)")
-        return
-
-    # Skip scenarios that rely on a non-default BYOK store. Only library mode
-    # re-enriches the (in-process) OGX with the active config's byok_rag
-    # on restart; in server mode the external OGX keeps its startup
-    # config, so a feature-specific store would not be loaded.
-    if not context.is_library_mode and "skip-in-server-mode" in scenario.effective_tags:
-        scenario.skip(
-            "Skipped in server mode (feature-specific BYOK store is not loaded "
-            "into the external OGX service)"
-        )
         return
 
     # Skip scenarios that depend on services not deployed in Prow/OpenShift
@@ -271,8 +255,7 @@ def _dump_pod_logs_on_failure(
     """Dump container logs when a scenario fails in Prow."""
     if scenario.status != "failed":
         return
-    # Pod names match tests/e2e-prow manifests (legacy llama-stack-service id).
-    pods: tuple[str, ...] = ("llama-stack-service", "lightspeed-stack-service")
+    pods: tuple[str, ...] = ("lightspeed-stack-service",)
     feature = getattr(context, "feature", None)
     feat_tags = getattr(feature, "tags", []) if feature else []
     if "cfg_okp" in feat_tags:

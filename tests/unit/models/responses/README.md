@@ -24,6 +24,10 @@ Unit tests for RAGChunk and RAGContext models.
 
 Unit tests for response-related type models defined in models/responses.py.
 
+## [test_stream_events.py](test_stream_events.py)
+
+Tests for the Responses API streaming event JSON contract.
+
 ## [test_successful_responses.py](test_successful_responses.py)
 
 Unit tests for all successful response models.

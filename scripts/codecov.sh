@@ -5,7 +5,7 @@ set -o pipefail
 set -x
 
 CI_SERVER_URL=https://prow.svc.ci.openshift.org/view/gcs/origin-ci-test
-COVER_PROFILE=${COVER_PROFILE:-"$1"}
+COVER_PROFILE=${COVER_PROFILE:-"${1:-}"}
 JOB_TYPE=${JOB_TYPE:-"local"}
 
 # Configure the git refs and job link based on how the job was triggered via prow

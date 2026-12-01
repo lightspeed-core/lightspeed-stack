@@ -419,6 +419,25 @@ class TestExtractSolrDocumentMetadata:
         assert reference_url == "https://example.com/doc"
         assert source_path == "/docs/page.html#section"
 
+    def test_extract_from_chunk_metadata_dict(self, mocker: MockerFixture) -> None:
+        """Fill missing fields from dictionary-valued chunk metadata."""
+        chunk = mocker.Mock(
+            metadata={"title": "Primary title"},
+            chunk_metadata={
+                "document_id": "doc_456",
+                "title": "Fallback title",
+                "reference_url": "https://example.com/doc",
+                "source_path": "/docs/page.html",
+            },
+        )
+
+        assert _extract_solr_document_metadata(chunk) == (
+            "doc_456",
+            "Primary title",
+            "https://example.com/doc",
+            "/docs/page.html",
+        )
+
     def test_extract_from_chunk_metadata_object(self, mocker: MockerFixture) -> None:
         """Test extraction from typed chunk_metadata object."""
         chunk_meta = mocker.Mock()
@@ -668,6 +687,28 @@ class TestFetchByokRag:
         assert len(rag_chunks) > 0
         assert rag_chunks[0].content == "Test content"
         assert len(referenced_docs) > 0
+        client_mock.vector_io.query.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_explicit_empty_store_ids_skip_configured_inline_store(
+        self, mocker: MockerFixture
+    ) -> None:
+        """An empty store selection makes no queries even with inline RAG configured."""
+        config_mock = mocker.Mock(spec=AppConfig)
+        config_mock.rag.retrieval.inline.sources = ["rag_1"]
+        config_mock.rag.byok.stores = [mocker.Mock(rag_id="rag_1", vector_db_id="vs_1")]
+        config_mock.rag.byok.max_chunks = constants.DEFAULT_BYOK_RAG_MAX_CHUNKS
+        config_mock.score_multiplier_mapping = {}
+        config_mock.relevance_cutoff_mapping = {}
+        config_mock.rag_id_mapping = {"vs_1": "rag_1"}
+        mocker.patch("utils.rag.vector_search.configuration", config_mock)
+        client_mock = mocker.AsyncMock()
+        client_mock.vector_io.query.return_value = mocker.Mock(chunks=[], scores=[])
+
+        result = await _fetch_byok_rag(client_mock, "test query", vector_store_ids=[])
+
+        assert result == ([], [])
+        client_mock.vector_io.query.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_user_facing_ids_translated_to_internal_ids(
