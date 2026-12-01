@@ -4,6 +4,14 @@
 
 Unit tests for the prompts module.
 
+## [conftest.py](conftest.py)
+
+Shared fixtures for prompts unit tests.
+
+## [test_render.py](test_render.py)
+
+Unit tests for the public prompt render helper.
+
 ## [test_store.py](test_store.py)
 
 Unit tests for prompts store operations.
