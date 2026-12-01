@@ -28,7 +28,7 @@ TOOLS_OAUTH_401_TEST_CASES = [
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("test_case", TOOLS_OAUTH_401_TEST_CASES)
-async def test_tools_endpoint_returns_401_for_mcp_oauth(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+async def test_tools_endpoint_returns_401_for_mcp_oauth(
     test_case: dict,
     test_config: AppConfig,
     test_request: Request,
