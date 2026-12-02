@@ -125,6 +125,7 @@ if [[ -z "${VLLM_URL:-}" ]]; then
   source pod.env
   export VLLM_URL="${KSVC_URL}"
   log "✅ vLLM endpoint: $VLLM_URL"
+  create_secret vllm-url-secret --from-literal=key="$VLLM_URL"
 
   log "===== Smoke-testing vLLM ====="
   oc wait --for=condition=Ready "pod/$POD_NAME" -n "$NAMESPACE" --timeout=600s

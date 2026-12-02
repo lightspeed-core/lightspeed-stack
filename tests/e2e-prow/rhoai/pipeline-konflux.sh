@@ -20,6 +20,8 @@ NAMESPACE="${NAMESPACE:-e2e-rhoai-dsc}"
 export NAMESPACE
 PIPELINE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$PIPELINE_DIR/../../.." && pwd)"
+# shellcheck source=scripts/lcs-pod-diagnostics.sh
+source "$PIPELINE_DIR/scripts/lcs-pod-diagnostics.sh"
 log() { [ "$QUIET" != "1" ] && echo "$@"; }
 # Always print progress so Konflux UI shows where we are (short one-liners)
 progress() { echo "[e2e] $*"; }
@@ -320,7 +322,7 @@ for i in $(seq 1 60); do
 
   if [ $i -eq 60 ]; then
     progress "❌ lightspeed-stack-service failed to become ready within 600s timeout"
-    e2e_echo_pod_logs 200
+    lcs_pod_diagnostics lightspeed-stack-service 300
     exit 1
   fi
   sleep 10
@@ -388,7 +390,7 @@ for i in $(seq 1 36); do
     echo "[e2e] ========== diagnostics: pod logs after port-forward timeout ==========" | tee /dev/stderr
     trap - ERR
     set +e
-    e2e_echo_pod_logs 250
+    lcs_pod_diagnostics lightspeed-stack-service 250
     echo "[e2e] ========== diagnostics: recent events =========="
     while IFS= read -r line || [[ -n "$line" ]]; do
       echo "[e2e] $line"
