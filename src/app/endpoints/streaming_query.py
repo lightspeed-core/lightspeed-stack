@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from ogx_client import ApiException
 from openai._exceptions import APIStatusError as OpenAIAPIStatusError
 from opentelemetry import trace
+from pydantic_ai import CancellationToken
 
 from authentication import get_auth_dependency
 from authentication.interface import AuthTuple
@@ -290,10 +291,13 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         client = await AsyncOgxClientHolder().update_azure_token()
 
     request_id = get_suid()
+    cancellation_token = CancellationToken()
+    conversation_id = normalize_conversation_id(responses_params.conversation)
+    register_stream(request_id, user_id, cancellation_token, conversation_id)
 
     # Create context with index identification mapping for RAG source resolution
     context = ResponseGeneratorContext(
-        conversation_id=normalize_conversation_id(responses_params.conversation),
+        conversation_id=conversation_id,
         request_id=request_id,
         model_id=responses_params.model,
         user_id=user_id,
@@ -304,6 +308,7 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         vector_store_ids=extract_vector_store_ids_from_tools(responses_params.tools),
         rag_id_mapping=configuration.rag_id_mapping,
         inline_rag_context=inline_rag_context,
+        cancellation_token=cancellation_token,
     )
 
     # Update metrics for the LLM call
@@ -325,22 +330,6 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         else MEDIA_TYPE_EVENT_STREAM
     )
 
-    # Only conversations that actually compact (already have a summary marker,
-    # or would trigger one now) take the compaction-aware path, where the
-    # response is created inside the SSE stream so the progress event can be
-    # flushed before the summarization LLM call. Every other request keeps the
-    # unchanged path: the response stream is created here, so create-time errors
-    # surface as HTTP responses exactly as before.
-    # Register the run before the response path is chosen, so an interrupt
-    # sent as soon as the client sees the request id finds it (LCORE-4733).
-    # The stream deregisters it in its finally; until the stream owns the
-    # entry, a failure here has to.
-    register_stream(
-        request_id,
-        user_id,
-        context.cancellation_token,
-        context.conversation_id,
-    )
     try:
         if await needs_compaction_path(
             context.client,
