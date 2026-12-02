@@ -319,15 +319,13 @@ Configs live under `tests/e2e/configuration/library-mode/`.
 the LCS pod.
 
 **Konflux RHOAI** (`.tekton/integration-tests/pipeline/lightspeed-stack-rhoai-test.yaml`)
-provisions a GPU HyperShift cluster, runs **`bootstrap-rhoai-vllm`** (`pipeline.sh` bootstrap
-phase), then **`rhoai-e2e-tests`** (`pipeline-konflux.sh` with `run-rhoai.yaml` and
-`library-mode/lightspeed-stack-rhoai.yaml`). Local runs still use a single **`pipeline.sh`**
-(default phase `all`).
+provisions a GPU HyperShift cluster and runs **`pipeline.sh`** (operators, KServe vLLM,
+then `pipeline-konflux.sh` with `run-rhoai.yaml` and
+`library-mode/lightspeed-stack-rhoai.yaml`).
 
 `before_all` sets `context.deployment_mode` and `context.is_library_mode` from
 `E2E_DEPLOYMENT_MODE` (default `library`). Scenario YAML on the runner uses
-`library-mode/` when `RUNNING_PROW` is set. RHOAI Konflux uses library mode via
-`pipeline-konflux.sh` (Tekton) or `pipeline.sh` locally.
+`library-mode/` when `RUNNING_PROW` is set. RHOAI Konflux uses `pipeline.sh` (library mode only).
 
 ---
 

@@ -19,11 +19,9 @@ operators/DSC), not an external MAPT host.
 | Stage | Script / config |
 |-------|-----------------|
 | GPU HyperShift cluster | `provision-cluster` (`compute-node-type` default `g5.2xlarge`) |
-| In-cluster vLLM | `bootstrap-rhoai-vllm` → `pipeline.sh` (`RHOAI_PIPELINE_PHASE=bootstrap`) |
-| Library-mode E2E | `rhoai-e2e-tests` → `pipeline-konflux.sh` (same `VLLM_*` env contract as RHEL AI) |
-| OGX profile | `tests/e2e/configs/run-rhoai.yaml` (Tekton e2e task) |
+| Full RHOAI E2E | `tests/e2e-prow/rhoai/pipeline.sh` → `pipeline-konflux.sh` (library mode) |
+| OGX profile | `tests/e2e/configs/run-rhoai.yaml` (set inside `pipeline.sh`) |
 | LCS config | `tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml` |
-| Local one-shot | `pipeline.sh` (default `all`: bootstrap + konflux) |
 
 **Konflux registration:** create an `IntegrationTestScenario` (e.g. test name
 `lightspeed-stack-0-8-rhoai-tests`) pointing at
@@ -35,10 +33,10 @@ operators/DSC), not an external MAPT host.
   `huggingface-hub-token` mounted at `/var/run/huggingface`
 - `openai-api-key`, `quay-aipcc-name`, `quay-aipcc-password` — same as OpenAI integration test
   (`pipeline-konflux.sh` still requires an OpenAI key for unrelated scenarios)
-- vLLM bearer token is **generated per run** in bootstrap when not mounted
+- vLLM bearer token is **generated per run** inside `pipeline.sh` when not mounted
 
-`pipeline.sh` supports `bootstrap` / `e2e` / `all` phases for Tekton split runs. It drops
-legacy Prow-only steps (OGX image build, second pod, port-forward to `:8321`).
+`pipeline.sh` drops legacy Prow-only steps (OGX image build, second pod, port-forward to `:8321`).
+Optional `RHOAI_PIPELINE_PHASE` (`bootstrap` / `e2e` / `all`) is for local re-runs only.
 
 ## RHEL AI Pipeline — MAPT
 

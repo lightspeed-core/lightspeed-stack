@@ -5,7 +5,7 @@
 # Phases (RHOAI_PIPELINE_PHASE):
 #   all (default) — bootstrap in-cluster vLLM when VLLM_URL is unset, then pipeline-konflux.sh
 #   bootstrap     — operators + KServe vLLM only; optional VLLM_URL_FILE / VLLM_API_KEY_FILE
-#   e2e           — require preset VLLM_URL; pipeline-konflux.sh only (Tekton e2e task / RHEL AI pattern)
+#   e2e           — require preset VLLM_URL; pipeline-konflux.sh only (local re-runs)
 set -euo pipefail
 trap 'echo "❌ Pipeline failed at line $LINENO"; exit 1' ERR
 
