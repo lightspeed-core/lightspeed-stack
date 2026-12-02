@@ -15,7 +15,7 @@ from models.database.base import Base
 from models.database.prompts import Prompt, PromptVersion
 
 CATALOG_PROMPT_ID = "pmpt_testing"
-CATALOG_PROMPT_NAME = "test-prompt"
+CATALOG_CREATED_BY = "test-user"
 CATALOG_TEMPLATE_V1 = "Hello {{name}}! {{greeting}}!"
 CATALOG_VARIABLES_V1 = ["name", "greeting"]
 CATALOG_TEMPLATE_V2 = "{{a}} {{b}}"
@@ -35,7 +35,9 @@ def seed_catalog_prompt(
         Prompt, version 1, and version 2 or None.
 
     """
-    prompt = Prompt(id=CATALOG_PROMPT_ID, name=CATALOG_PROMPT_NAME, default_version=1)
+    prompt = Prompt(
+        id=CATALOG_PROMPT_ID, created_by=CATALOG_CREATED_BY, default_version=1
+    )
     prompt_version_v1 = PromptVersion(
         prompt_id=CATALOG_PROMPT_ID,
         version=1,

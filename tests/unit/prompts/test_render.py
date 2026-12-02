@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 from models.database.prompts import Prompt, PromptVersion
 from prompts.render import render_prompt
 from responses.models import ResponsePrompt
-from tests.unit.prompts.conftest import CATALOG_PROMPT_ID, seed_catalog_prompt
+from tests.unit.prompts.conftest import (
+    CATALOG_CREATED_BY,
+    CATALOG_PROMPT_ID,
+    seed_catalog_prompt,
+)
 
 
 class TestRenderPrompt:
@@ -36,7 +40,13 @@ class TestRenderPrompt:
 
     def test_omitted_variables_when_none_declared(self, db_session: Session) -> None:
         """Omitted variables render when the template declares none."""
-        db_session.add(Prompt(id=CATALOG_PROMPT_ID, name="plain", default_version=1))
+        db_session.add(
+            Prompt(
+                id=CATALOG_PROMPT_ID,
+                created_by=CATALOG_CREATED_BY,
+                default_version=1,
+            )
+        )
         db_session.add(
             PromptVersion(
                 prompt_id=CATALOG_PROMPT_ID,
