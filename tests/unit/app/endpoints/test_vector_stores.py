@@ -704,9 +704,8 @@ async def test_create_file_rejects_when_semaphore_saturated(
     mock_file.size = 12
     mock_file.file = io.BytesIO(b"test content")
 
-    with caplog.at_level("WARNING"):
-        with pytest.raises(HTTPException) as e:
-            await create_file(request=request, auth=auth, file=mock_file)
+    with caplog.at_level("WARNING"), pytest.raises(HTTPException) as e:
+        await create_file(request=request, auth=auth, file=mock_file)
     assert e.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert "concurrency limit" in caplog.text
 
@@ -733,11 +732,10 @@ async def test_add_file_to_vector_store_rejects_when_semaphore_saturated(
     auth = get_test_auth()
     body = VectorStoreFileCreateRequest(file_id="file_123")
 
-    with caplog.at_level("WARNING"):
-        with pytest.raises(HTTPException) as e:
-            await add_file_to_vector_store(
-                request=request, vector_store_id="vs_123", auth=auth, body=body
-            )
+    with caplog.at_level("WARNING"), pytest.raises(HTTPException) as e:
+        await add_file_to_vector_store(
+            request=request, vector_store_id="vs_123", auth=auth, body=body
+        )
     assert e.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert "concurrency limit" in caplog.text
 

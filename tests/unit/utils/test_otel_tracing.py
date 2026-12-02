@@ -155,13 +155,15 @@ class TestAnonymizeValue:
         tracer, _ = otel
         # Remove the secret that was set by the autouse fixture
         monkeypatch.delenv("OTEL_ANONYMIZATION_SECRET", raising=False)
-        with tracer.start_as_current_span("request"):
-            with pytest.raises(
+        with (
+            tracer.start_as_current_span("request"),
+            pytest.raises(
                 ValueError,
                 match=r"OTEL anonymization secret not configured.*"
                 r"OTEL_ANONYMIZATION_SECRET",
-            ):
-                anonymize_value("test-value")
+            ),
+        ):
+            anonymize_value("test-value")
 
     def test_missing_secret_without_active_span_returns_placeholder(
         self, monkeypatch: pytest.MonkeyPatch

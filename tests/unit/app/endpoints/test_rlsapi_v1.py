@@ -758,17 +758,19 @@ async def test_infer_api_status_error_logs_class_without_private_text(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test API status error logs omit raw exception text."""
-    with caplog.at_level(
-        logging.ERROR,
-        logger=f"{constants.DEFAULT_LOGGER_NAME}..app.endpoints.rlsapi_v1",
+    with (
+        caplog.at_level(
+            logging.ERROR,
+            logger=f"{constants.DEFAULT_LOGGER_NAME}..app.endpoints.rlsapi_v1",
+        ),
+        pytest.raises(HTTPException) as exc_info,
     ):
-        with pytest.raises(HTTPException) as exc_info:
-            await infer_endpoint(
-                infer_request=RlsapiV1InferRequest(question="Test question"),
-                request=mock_request_factory(),
-                background_tasks=mock_background_tasks,
-                auth=MOCK_AUTH,
-            )
+        await infer_endpoint(
+            infer_request=RlsapiV1InferRequest(question="Test question"),
+            request=mock_request_factory(),
+            background_tasks=mock_background_tasks,
+            auth=MOCK_AUTH,
+        )
 
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert "ApiException" in caplog.text
