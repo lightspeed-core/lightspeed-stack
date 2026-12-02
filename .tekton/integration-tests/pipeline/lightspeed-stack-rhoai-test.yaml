@@ -6,8 +6,8 @@ metadata:
 spec:
   description: |
     Konflux RHOAI E2E: provision an ephemeral OpenShift HyperShift cluster with GPU
-    workers, bootstrap RHOAI operators, deploy in-cluster KServe vLLM, then run library-mode
-    E2E via tests/e2e-prow/rhoai/pipeline.sh (vLLM bootstrap + library-mode behave).
+    workers, bootstrap RHOAI operators and in-cluster KServe vLLM, then run library-mode
+    E2E via pipeline-konflux.sh (same vLLM env contract as RHEL AI Tekton).
   params:
     - name: SNAPSHOT
       description: 'The JSON string representing the snapshot of the application under test.'
@@ -94,19 +94,14 @@ spec:
               echo -n "$(jq -r --arg n "lightspeed-stack-0-8" '.components[] | select(.name == $n) | .containerImage // ""' <<< "$SNAPSHOT")" > $(step.results.lightspeed-stack-image.path)
               echo -n "$(jq -r --arg n "lightspeed-stack-0-8" '.components[] | select(.name == $n) | .source.git.revision // "latest"' <<< "$SNAPSHOT")" > $(step.results.commit.path)
 
-    - name: rhoai-e2e-tests
-      description: Full RHOAI E2E via pipeline.sh (operators, vLLM, library-mode LCS, behave).
-      timeout: 4h
+    - name: bootstrap-rhoai-vllm
+      description: RHOAI operators, in-cluster KServe vLLM, smoke test; exports vLLM URL and API key.
+      timeout: 3h
       runAfter:
         - provision-cluster
-        - get-stack-images
       params:
         - name: SNAPSHOT
           value: $(params.SNAPSHOT)
-        - name: lightspeedstackimage
-          value: $(tasks.get-stack-images.results.lightspeed-stack-image)
-        - name: commit
-          value: $(tasks.get-stack-images.results.commit)
         - name: namespace
           value: "$(params.namespace)"
         - name: clusterCredentialsSecretRef
@@ -116,10 +111,15 @@ spec:
         - name: model
           value: "$(params.model)"
       taskSpec:
+        results:
+          - name: vllm-url
+            description: In-cluster KServe vLLM base URL
+            value: $(steps.bootstrap.results.vllm-url)
+          - name: vllm-api-key
+            description: Bearer token for vLLM
+            value: $(steps.bootstrap.results.vllm-api-key)
         params:
           - name: SNAPSHOT
-          - name: lightspeedstackimage
-          - name: commit
           - name: namespace
             type: string
           - name: clusterCredentialsSecretRef
@@ -129,9 +129,6 @@ spec:
           - name: model
             type: string
         volumes:
-          - name: openai-api-key
-            secret:
-              secretName: openai-api-key
           - name: quay-aipcc-name
             secret:
               secretName: quay-aipcc-name
@@ -152,7 +149,7 @@ spec:
             secret:
               secretName: $(params.clusterCredentialsSecretRef)
         steps:
-          - name: run-e2e-tests
+          - name: bootstrap
             resources:
               requests:
                 cpu: '1'
@@ -160,8 +157,6 @@ spec:
               limits:
                 memory: 10Gi
             volumeMounts:
-              - name: openai-api-key
-                mountPath: /var/run/openai
               - name: quay-aipcc-name
                 mountPath: /var/run/quay-aipcc-name
               - name: quay-aipcc-password
@@ -179,6 +174,119 @@ spec:
             env:
               - name: KUBECONFIG
                 value: "/credentials/kubeconfig"
+              - name: NAMESPACE
+                value: "$(params.namespace)"
+              - name: SNAPSHOT
+                value: $(params.SNAPSHOT)
+              - name: VLLM_MODEL
+                value: "$(params.model)"
+              - name: RHOAI_PIPELINE_PHASE
+                value: bootstrap
+              - name: OTEL_SDK_DISABLED
+                value: "true"
+            image: registry.access.redhat.com/ubi9/ubi-minimal
+            results:
+              - name: vllm-url
+                type: string
+              - name: vllm-api-key
+                type: string
+            script: |
+              set -euo pipefail
+              echo "[bootstrap] 1/6 Installing deps..."
+              microdnf -y install git tar jq curl-minimal gettext
+              echo "[bootstrap] 2/6 Downloading oc client..."
+              curl -sL -o oc.tar.gz "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/latest-$(params.ocp-version)/openshift-client-linux-amd64-rhel9.tar.gz"
+              tar -xzf oc.tar.gz && chmod +x kubectl oc && mv oc kubectl /usr/local/bin/
+              REPO_URL=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.url // "https://github.com/lightspeed-core/lightspeed-stack.git"' <<< "$SNAPSHOT")
+              REPO_REV=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.revision // "main"' <<< "$SNAPSHOT")
+              echo "[bootstrap] 3/6 Clone $REPO_URL @ $REPO_REV"
+              git clone -q "$REPO_URL" /workspace/lightspeed-stack
+              cd /workspace/lightspeed-stack && git fetch origin "$REPO_REV" && git checkout -q "$REPO_REV"
+              echo "[bootstrap] 4/6 Entering tests/e2e-prow/rhoai"
+              cd tests/e2e-prow/rhoai && chmod +x pipeline.sh
+              export VLLM_URL_FILE="$(step.results.vllm-url.path)"
+              export VLLM_API_KEY_FILE="$(step.results.vllm-api-key.path)"
+              echo "[bootstrap] 5/6 Running pipeline.sh (bootstrap phase)..."
+              ./pipeline.sh
+              BOOT_EXIT=$?
+              echo "[bootstrap] 6/6 pipeline.sh exited with code $BOOT_EXIT"
+              exit $BOOT_EXIT
+
+    - name: rhoai-e2e-tests
+      description: Library-mode LCS + behave with in-cluster vLLM (pipeline-konflux.sh).
+      timeout: 3h
+      runAfter:
+        - bootstrap-rhoai-vllm
+        - get-stack-images
+      params:
+        - name: SNAPSHOT
+          value: $(params.SNAPSHOT)
+        - name: lightspeedstackimage
+          value: $(tasks.get-stack-images.results.lightspeed-stack-image)
+        - name: commit
+          value: $(tasks.get-stack-images.results.commit)
+        - name: namespace
+          value: "$(params.namespace)"
+        - name: clusterCredentialsSecretRef
+          value: $(tasks.provision-cluster.results.secretRef)
+        - name: ocp-version
+          value: $(params.ocp-version)
+        - name: vllm-url
+          value: "$(tasks.bootstrap-rhoai-vllm.results.vllm-url)"
+        - name: vllm-api-key
+          value: "$(tasks.bootstrap-rhoai-vllm.results.vllm-api-key)"
+        - name: model
+          value: "$(params.model)"
+      taskSpec:
+        params:
+          - name: SNAPSHOT
+          - name: lightspeedstackimage
+          - name: commit
+          - name: namespace
+            type: string
+          - name: clusterCredentialsSecretRef
+            type: string
+          - name: ocp-version
+            type: string
+          - name: vllm-url
+            type: string
+          - name: vllm-api-key
+            type: string
+          - name: model
+            type: string
+        volumes:
+          - name: openai-api-key
+            secret:
+              secretName: openai-api-key
+          - name: quay-aipcc-name
+            secret:
+              secretName: quay-aipcc-name
+          - name: quay-aipcc-password
+            secret:
+              secretName: quay-aipcc-password
+          - name: credentials
+            secret:
+              secretName: $(params.clusterCredentialsSecretRef)
+        steps:
+          - name: run-e2e-tests
+            resources:
+              requests:
+                cpu: '1'
+                memory: 1Gi
+              limits:
+                memory: 10Gi
+            volumeMounts:
+              - name: openai-api-key
+                mountPath: /var/run/openai
+              - name: quay-aipcc-name
+                mountPath: /var/run/quay-aipcc-name
+              - name: quay-aipcc-password
+                mountPath: /var/run/quay-aipcc-password
+              - name: credentials
+                mountPath: /credentials
+            env:
+              - name: KUBECONFIG
+                value: "/credentials/kubeconfig"
               - name: ARTIFACT_DIR
                 value: "/workspace/artifacts"
               - name: KONFLUX_BOOL
@@ -189,6 +297,10 @@ spec:
                 value: "$(params.namespace)"
               - name: SNAPSHOT
                 value: $(params.SNAPSHOT)
+              - name: VLLM_URL
+                value: "$(params.vllm-url)"
+              - name: VLLM_API_KEY
+                value: "$(params.vllm-api-key)"
               - name: VLLM_MODEL
                 value: "$(params.model)"
               - name: OTEL_SDK_DISABLED
@@ -198,21 +310,24 @@ spec:
             image: registry.access.redhat.com/ubi9/ubi-minimal
             script: |
               set +e
-              echo "[e2e] 1/8 Starting RHOAI (in-cluster vLLM) e2e tests"
+              echo "[e2e] 1/8 Starting RHOAI library-mode e2e tests"
               echo "[e2e] 2/8 Installing deps..."
               microdnf -y install git tar jq curl-minimal python3 gettext
               echo "[e2e] 3/8 Downloading oc client..."
               curl -sL -o oc.tar.gz "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/latest-$(params.ocp-version)/openshift-client-linux-amd64-rhel9.tar.gz"
               tar -xzf oc.tar.gz && chmod +x kubectl oc && mv oc kubectl /usr/local/bin/
+              echo "[e2e] 4/8 VLLM_URL=$VLLM_URL"
               REPO_URL=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.url // "https://github.com/lightspeed-core/lightspeed-stack.git"' <<< "$SNAPSHOT")
               REPO_REV=$(jq -r '.components[] | select(.name == "lightspeed-stack-0-8") | .source.git.revision // "main"' <<< "$SNAPSHOT")
-              echo "[e2e] 4/8 Clone $REPO_URL @ $REPO_REV"
+              echo "[e2e] 5/8 Clone $REPO_URL @ $REPO_REV"
               git clone -q "$REPO_URL" /workspace/lightspeed-stack
               cd /workspace/lightspeed-stack && git fetch origin "$REPO_REV" && git checkout -q "$REPO_REV"
-              echo "[e2e] 5/8 Entering tests/e2e-prow/rhoai"
-              cd tests/e2e-prow/rhoai && chmod +x pipeline.sh pipeline-konflux.sh
-              echo "[e2e] 6/8 Running pipeline.sh (vLLM + library-mode E2E)..."
-              ./pipeline.sh
+              echo "[e2e] 6/8 Entering tests/e2e-prow/rhoai"
+              cd tests/e2e-prow/rhoai && chmod +x pipeline-konflux.sh
+              echo "[e2e] 7/8 Running pipeline-konflux.sh with RHOAI configs..."
+              export LLAMA_STACK_CONFIG="$(cd ../../.. && pwd)/tests/e2e/configs/run-rhoai.yaml"
+              export LCS_CONFIG="$(cd ../../.. && pwd)/tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml"
+              ./pipeline-konflux.sh
               PIPELINE_EXIT=$?
-              echo "[e2e] 7/8 pipeline.sh exited with code $PIPELINE_EXIT"
+              echo "[e2e] 8/8 pipeline-konflux.sh exited with code $PIPELINE_EXIT"
               exit $PIPELINE_EXIT

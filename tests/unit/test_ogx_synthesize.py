@@ -513,6 +513,28 @@ def test_apply_high_level_inference_maps_vllm() -> None:
     assert entry["config"]["base_url"] == "${env.VLLM_URL:=}"
 
 
+def test_apply_high_level_inference_maps_vllm_structured_config() -> None:
+    """vllm ``config`` block (inference.providers) is merged into OGX provider config."""
+    ogx_config: dict[str, Any] = {"providers": {"inference": []}}
+    inference = {
+        "providers": [
+            {
+                "type": "vllm",
+                "id": "vllm",
+                "config": {
+                    "base_url": "${env.VLLM_URL}/v1",
+                    "api_key": "${env.VLLM_API_KEY}",
+                },
+            }
+        ]
+    }
+    apply_high_level_inference(ogx_config, inference)
+    entry = ogx_config["providers"]["inference"][0]
+    assert entry["provider_id"] == "vllm"
+    assert entry["config"]["base_url"] == "${env.VLLM_URL}/v1"
+    assert entry["config"]["api_token"] == "${env.VLLM_API_KEY}"
+
+
 def test_apply_high_level_inference_extra_cannot_override_api_key_env() -> None:
     """api_key_env always wins over a conflicting key in extra."""
     ogx_config: dict[str, Any] = {"providers": {"inference": []}}

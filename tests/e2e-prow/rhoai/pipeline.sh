@@ -1,6 +1,11 @@
 #!/bin/bash
 # RHOAI E2E on ephemeral OpenShift: bootstrap operators, deploy in-cluster KServe vLLM,
-# then library-mode Lightspeed Stack + behave (Konflux Tekton entry point).
+# then library-mode Lightspeed Stack + behave (Konflux / local entry point).
+#
+# Phases (RHOAI_PIPELINE_PHASE):
+#   all (default) — bootstrap in-cluster vLLM when VLLM_URL is unset, then pipeline-konflux.sh
+#   bootstrap     — operators + KServe vLLM only; optional VLLM_URL_FILE / VLLM_API_KEY_FILE
+#   e2e           — require preset VLLM_URL; pipeline-konflux.sh only (Tekton e2e task / RHEL AI pattern)
 set -euo pipefail
 trap 'echo "❌ Pipeline failed at line $LINENO"; exit 1' ERR
 
@@ -13,6 +18,7 @@ PIPELINE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$PIPELINE_DIR/../../.." && pwd)"
 NAMESPACE="${NAMESPACE:-e2e-rhoai-dsc}"
 export NAMESPACE
+RHOAI_PIPELINE_PHASE="${RHOAI_PIPELINE_PHASE:-all}"
 MODEL_NAME="${VLLM_MODEL:-meta-llama/Llama-3.1-8B-Instruct}"
 export VLLM_MODEL="$MODEL_NAME"
 QUIET="${QUIET:-0}"
@@ -76,7 +82,13 @@ fi
 [[ -n "$VLLM_API_KEY" ]] && log "✅ VLLM_API_KEY is set" || { echo "❌ Missing VLLM_API_KEY"; exit 1; }
 [[ -n "${QUAY_ROBOT_NAME:-}" ]] && log "✅ QUAY_ROBOT_NAME is set" || { echo "❌ Missing QUAY_ROBOT_NAME"; exit 1; }
 [[ -n "${QUAY_ROBOT_PASSWORD:-}" ]] && log "✅ QUAY_ROBOT_PASSWORD is set" || { echo "❌ Missing QUAY_ROBOT_PASSWORD"; exit 1; }
-[[ -n "${OPENAI_API_KEY:-}" ]] && log "✅ OPENAI_API_KEY is set" || { echo "❌ Missing OPENAI_API_KEY"; exit 1; }
+if [[ "$RHOAI_PIPELINE_PHASE" != "bootstrap" ]]; then
+  [[ -n "${OPENAI_API_KEY:-}" ]] && log "✅ OPENAI_API_KEY is set" || { echo "❌ Missing OPENAI_API_KEY"; exit 1; }
+fi
+
+if [[ "$RHOAI_PIPELINE_PHASE" == "e2e" ]]; then
+  [[ -n "${VLLM_URL:-}" ]] || { echo "❌ e2e phase requires VLLM_URL"; exit 1; }
+fi
 
 if [ "$QUIET" != "1" ]; then
   ls -A || true
@@ -85,9 +97,9 @@ if [ "$QUIET" != "1" ]; then
 fi
 
 #========================================
-# 2. IN-CLUSTER vLLM (skip when VLLM_URL preset, e.g. phased runs)
+# 2. IN-CLUSTER vLLM (skip when VLLM_URL preset or e2e-only phase)
 #========================================
-if [[ -z "${VLLM_URL:-}" ]]; then
+if [[ "$RHOAI_PIPELINE_PHASE" != "e2e" && -z "${VLLM_URL:-}" ]]; then
   log "===== Bootstrapping RHOAI operators ====="
   oc apply -f "$PIPELINE_DIR/manifests/namespaces/nfd.yaml"
   oc apply -f "$PIPELINE_DIR/manifests/namespaces/nvidia-operator.yaml"
@@ -158,19 +170,39 @@ if [[ -z "${VLLM_URL:-}" ]]; then
   done
   oc delete pod vllm-test-curl -n "$NAMESPACE" --ignore-not-found=true
 else
-  log "✅ Using preset VLLM_URL=$VLLM_URL (skipping operator/vLLM bootstrap)"
+  if [[ "$RHOAI_PIPELINE_PHASE" != "e2e" ]]; then
+    log "✅ Using preset VLLM_URL=$VLLM_URL (skipping operator/vLLM bootstrap)"
+  fi
 fi
 
-if [[ -n "${VLLM_URL_FILE:-}" ]]; then
-  echo -n "$VLLM_URL" >"$VLLM_URL_FILE"
-fi
+_write_vllm_tekton_results() {
+  [[ -n "${VLLM_URL:-}" ]] || { echo "❌ VLLM_URL is not set"; exit 1; }
+  [[ -n "${VLLM_URL_FILE:-}" ]] && echo -n "$VLLM_URL" >"$VLLM_URL_FILE"
+  [[ -n "${VLLM_API_KEY_FILE:-}" ]] && echo -n "$VLLM_API_KEY" >"$VLLM_API_KEY_FILE"
+}
 
-export LLAMA_STACK_CONFIG="${LLAMA_STACK_CONFIG:-$REPO_ROOT/tests/e2e/configs/run-rhoai.yaml}"
-export LCS_CONFIG="${LCS_CONFIG:-$REPO_ROOT/tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml}"
-export LIGHTSPEED_STACK_IMAGE="${LIGHTSPEED_STACK_IMAGE:-quay.io/lightspeed-core/lightspeed-stack:dev-latest}"
-log "===== Library-mode E2E (pipeline-konflux.sh) ====="
-log "  LLAMA_STACK_CONFIG=$LLAMA_STACK_CONFIG"
-log "  LCS_CONFIG=$LCS_CONFIG"
-log "  VLLM_URL=$VLLM_URL"
+_run_konflux_e2e() {
+  export LLAMA_STACK_CONFIG="${LLAMA_STACK_CONFIG:-$REPO_ROOT/tests/e2e/configs/run-rhoai.yaml}"
+  export LCS_CONFIG="${LCS_CONFIG:-$REPO_ROOT/tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml}"
+  export LIGHTSPEED_STACK_IMAGE="${LIGHTSPEED_STACK_IMAGE:-quay.io/lightspeed-core/lightspeed-stack:dev-latest}"
+  log "===== Library-mode E2E (pipeline-konflux.sh) ====="
+  log "  LLAMA_STACK_CONFIG=$LLAMA_STACK_CONFIG"
+  log "  LCS_CONFIG=$LCS_CONFIG"
+  log "  VLLM_URL=${VLLM_URL:-}"
+  exec "$PIPELINE_DIR/pipeline-konflux.sh"
+}
 
-exec "$PIPELINE_DIR/pipeline-konflux.sh"
+case "$RHOAI_PIPELINE_PHASE" in
+  bootstrap)
+    _write_vllm_tekton_results
+    log "✅ RHOAI bootstrap complete (VLLM_URL=$VLLM_URL)"
+    exit 0
+    ;;
+  e2e)
+    _run_konflux_e2e
+    ;;
+  all|*)
+    [[ -n "${VLLM_URL_FILE:-}" ]] && _write_vllm_tekton_results
+    _run_konflux_e2e
+    ;;
+esac
