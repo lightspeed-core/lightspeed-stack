@@ -1,4 +1,4 @@
-"""Unit tests for compaction settings built from a query."""
+"""Unit tests for compaction settings built from a query or Responses request."""
 
 from types import SimpleNamespace
 
@@ -6,6 +6,7 @@ from pytest_mock import MockerFixture
 
 from agent.types.settings.compaction import CompactionSettings
 from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import CompactionConfiguration, InferenceConfiguration
 
 
@@ -20,6 +21,11 @@ def _query(
         provider=provider,
         model=model,
     )
+
+
+def _responses(model: str | None = None) -> ResponsesRequest:
+    """Build a Responses request with an optional provider/model id."""
+    return ResponsesRequest(input="What is Kubernetes?", model=model)
 
 
 def _install(
@@ -64,6 +70,44 @@ def test_omitted_provider_and_model_use_inference_defaults(
     _install(mocker, enabled=False)
 
     settings = CompactionSettings.from_query_request(_query(provider="", model=""))
+
+    assert settings.provider == "openai"
+    assert settings.model == "default-model"
+    assert settings.enabled is False
+
+
+def test_responses_model_id_selects_provider_and_model(mocker: MockerFixture) -> None:
+    """A provider/model id selects the summarizer."""
+    _install(mocker, enabled=True)
+
+    settings = CompactionSettings.from_responses_request(_responses("watsonx/granite"))
+
+    assert settings == CompactionSettings(
+        provider="watsonx",
+        model="granite",
+        enabled=True,
+    )
+
+
+def test_responses_model_without_provider_uses_the_default_provider(
+    mocker: MockerFixture,
+) -> None:
+    """A model id without a slash keeps the configured provider."""
+    _install(mocker, enabled=True)
+
+    settings = CompactionSettings.from_responses_request(_responses("granite"))
+
+    assert settings.provider == "openai"
+    assert settings.model == "granite"
+
+
+def test_omitted_responses_model_uses_inference_defaults(
+    mocker: MockerFixture,
+) -> None:
+    """An omitted Responses model falls back to the inference defaults."""
+    _install(mocker, enabled=False)
+
+    settings = CompactionSettings.from_responses_request(_responses())
 
     assert settings.provider == "openai"
     assert settings.model == "default-model"

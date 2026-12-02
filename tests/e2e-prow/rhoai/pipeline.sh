@@ -13,7 +13,7 @@ export NAMESPACE
 MODEL_NAME="meta-llama/Llama-3.1-8B-Instruct"
 PIPELINE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# RHOAI OGX image (unused when building from source via ogx-openai.yaml)
+# RHOAI OGX image (classic server mode: built llama-stack-e2e image + ogx-prow.yaml)
 # LLAMA_STACK_IMAGE="${LLAMA_STACK_IMAGE:-quay.io/rhoai/odh-llama-stack-core-rhel9:rhoai-3.4-ea.2}"
 # echo "Using OGX image: $LLAMA_STACK_IMAGE"
 # export LLAMA_STACK_IMAGE
@@ -252,11 +252,11 @@ oc policy add-role-to-user system:image-puller \
 echo "===== Deploying Services ====="
 
 create_secret api-url-secret --from-literal=key="$KSVC_URL"
-# Llama run.yaml: vLLM layout (not under server-mode). Lightspeed: single source with GitHub E2E server-mode.
+# UNMAINTAINED: classic two-pod Prow. Bootstrap uses library-mode YAML until pipeline.sh is rewired or removed.
 oc create configmap llama-stack-config -n "$NAMESPACE" \
-  --from-file="$REPO_ROOT/tests/e2e-prow/rhoai/configs/run.yaml"
+  --from-file=run.yaml="$REPO_ROOT/tests/e2e-prow/rhoai/configs/run.yaml"
 oc create configmap lightspeed-stack-config -n "$NAMESPACE" \
-  --from-file=lightspeed-stack.yaml="$REPO_ROOT/tests/e2e/configuration/server-mode/lightspeed-stack-rhoai.yaml"
+  --from-file=lightspeed-stack.yaml="$REPO_ROOT/tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml"
 
 # Create RAG data ConfigMap from the e2e test RAG data
 echo "Creating RAG data ConfigMap..."

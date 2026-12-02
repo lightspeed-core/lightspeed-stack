@@ -28,6 +28,10 @@ Request models for prompt template endpoints.
 
 Request models for query and streaming interrupt endpoints.
 
+## [responses.py](responses.py)
+
+Request model for the LCORE Responses API.
+
 ## [responses_openai.py](responses_openai.py)
 
 Request model for the OpenAI-compatible Responses API.
