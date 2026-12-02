@@ -49,6 +49,8 @@ dependencies = [
     "openai>=1.99.9",
     # Used by database interface
     "sqlalchemy[asyncio]>=2.0.42",
+    # Used for database schema migrations
+    "alembic>=1.13",
     # Async database drivers for A2A persistent storage
     "aiosqlite>=0.21.0",
     "asyncpg>=0.31.0",

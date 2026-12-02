@@ -17,7 +17,7 @@ class SavedPrompt(Base):  # pylint: disable=too-few-public-methods
     without a default on existing deployments, and SQLite cannot add
     constraints to existing tables at all; application code always assigns
     it, the startup migration and the read path heal every NULL row (see
-    ``app/schema_migrations.py``), and loaders never return rows with a
+    ``app/db_migrations.py``), and loaders never return rows with a
     NULL position.
 
     """
