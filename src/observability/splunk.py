@@ -2,8 +2,9 @@
 
 import asyncio
 import platform
+import re
 import time
-from typing import Any, Optional
+from typing import Any, Final, Optional
 
 import aiohttp
 from fastapi import BackgroundTasks
@@ -13,6 +14,35 @@ from log import get_logger
 from version import __version__
 
 logger = get_logger(__name__)
+
+# Shell history blocks sent by clients (e.g. Goose) must never reach Splunk.
+# An unclosed block is redacted to the end of the string.
+_SHELL_HISTORY_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"<shell_history>.*?(?:</shell_history>|\Z)", re.DOTALL | re.IGNORECASE
+)
+_SHELL_HISTORY_REPLACEMENT: Final[str] = "<shell_history>[REDACTED]</shell_history>"
+
+
+def redact_shell_history(value: Any) -> Any:
+    """Return a copy of value with all <shell_history> blocks redacted.
+
+    Strings are redacted; dicts and lists are processed recursively. Other
+    values are returned unchanged.
+
+    Args:
+        value: The event payload or a value within it.
+
+    Returns:
+        The value with every <shell_history> block replaced by a placeholder.
+
+    """
+    if isinstance(value, str):
+        return _SHELL_HISTORY_PATTERN.sub(_SHELL_HISTORY_REPLACEMENT, value)
+    if isinstance(value, dict):
+        return {key: redact_shell_history(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact_shell_history(item) for item in value]
+    return value
 
 
 def _get_hostname() -> str:
@@ -36,6 +66,7 @@ async def send_splunk_event(event: dict[str, Any], sourcetype: str) -> None:
     This function sends events asynchronously and handles failures gracefully
     by logging warnings instead of raising exceptions. This ensures that
     Splunk connectivity issues don't affect the main application flow.
+    Any <shell_history> blocks in the event are redacted before sending.
 
     Args:
         event: The event payload to send.
@@ -62,7 +93,7 @@ async def send_splunk_event(event: dict[str, Any], sourcetype: str) -> None:
         "source": f"{splunk_config.source} (v{__version__})",
         "sourcetype": sourcetype,
         "index": splunk_config.index,
-        "event": event,
+        "event": redact_shell_history(event),
     }
 
     headers = {

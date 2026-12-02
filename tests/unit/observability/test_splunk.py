@@ -14,6 +14,7 @@ from observability.splunk import (
     _fire_and_forget_tasks,
     _read_token_from_file,
     dispatch_splunk_event,
+    redact_shell_history,
     send_splunk_event,
 )
 
@@ -155,6 +156,71 @@ async def test_sends_event_successfully(
     assert "Authorization" in call_args[1]["headers"]
     assert call_args[1]["json"]["sourcetype"] == "infer_with_llm"
     assert call_args[1]["json"]["event"] == {"question": "test"}
+
+
+@pytest.mark.asyncio
+async def test_sends_event_with_shell_history_redacted(
+    mocker: MockerFixture,
+    mock_splunk_config: Any,
+    mock_session: Any,
+) -> None:
+    """Test <shell_history> blocks are redacted from the event sent to Splunk HEC."""
+    mock_config = mocker.patch("observability.splunk.configuration")
+    mock_config.splunk = mock_splunk_config
+    mock_client = mocker.patch("observability.splunk.aiohttp.ClientSession")
+    mock_client.return_value.__aenter__.return_value = mock_session
+
+    await send_splunk_event(
+        {"input_text": "fix this <shell_history>export TOKEN=s3cret</shell_history>"},
+        "responses_completed",
+    )
+
+    sent_event = mock_session.post.call_args[1]["json"]["event"]
+    assert sent_event == {
+        "input_text": "fix this <shell_history>[REDACTED]</shell_history>"
+    }
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param("no history", "no history", id="no_block"),
+        pytest.param(
+            "a <shell_history>ls\ncat ~/.ssh/id_rsa</shell_history> b",
+            "a <shell_history>[REDACTED]</shell_history> b",
+            id="multiline_block",
+        ),
+        pytest.param(
+            "<shell_history>x</shell_history> mid <shell_history>y</shell_history>",
+            "<shell_history>[REDACTED]</shell_history> mid "
+            "<shell_history>[REDACTED]</shell_history>",
+            id="multiple_blocks",
+        ),
+        pytest.param(
+            "a <SHELL_HISTORY>x</SHELL_HISTORY>",
+            "a <shell_history>[REDACTED]</shell_history>",
+            id="case_insensitive",
+        ),
+        pytest.param(
+            "a <shell_history>truncated secret",
+            "a <shell_history>[REDACTED]</shell_history>",
+            id="unclosed_block",
+        ),
+        pytest.param(
+            {"tool_results": [{"content": "<shell_history>x</shell_history>"}], "n": 1},
+            {
+                "tool_results": [
+                    {"content": "<shell_history>[REDACTED]</shell_history>"}
+                ],
+                "n": 1,
+            },
+            id="nested",
+        ),
+    ],
+)
+def test_redact_shell_history(value: Any, expected: Any) -> None:
+    """Test redact_shell_history replaces every <shell_history> block."""
+    assert redact_shell_history(value) == expected
 
 
 @pytest.mark.asyncio
