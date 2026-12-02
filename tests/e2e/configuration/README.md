@@ -56,3 +56,7 @@ can shard by config (fewer restarts per job). See
 
 Bootstrap default: `lightspeed-stack.yaml`. Environment-specific:
 `lightspeed-stack-rhelai.yaml`, `lightspeed-stack-rhoai.yaml` (library / vLLM).
+
+For vLLM matrices, `inference.providers[].config` must set `base_url` / `api_key` from
+`${env.VLLM_*}` so LCS **ProviderRegistry** (Pydantic AI) can start; the mounted
+`run-rhoai.yaml` / `run-rhelai.yaml` profile supplies OGX separately.
