@@ -182,13 +182,18 @@ _write_vllm_tekton_results() {
 }
 
 _run_konflux_e2e() {
+  [[ -n "${VLLM_URL:-}" ]] || {
+    echo "❌ VLLM_URL is not set; in-cluster bootstrap must finish or you must export VLLM_URL"
+    exit 1
+  }
+  export VLLM_URL VLLM_API_KEY VLLM_MODEL
   export LLAMA_STACK_CONFIG="${LLAMA_STACK_CONFIG:-$REPO_ROOT/tests/e2e/configs/run-rhoai.yaml}"
   export LCS_CONFIG="${LCS_CONFIG:-$REPO_ROOT/tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml}"
   export LIGHTSPEED_STACK_IMAGE="${LIGHTSPEED_STACK_IMAGE:-quay.io/lightspeed-core/lightspeed-stack:dev-latest}"
   log "===== Library-mode E2E (pipeline-konflux.sh) ====="
   log "  LLAMA_STACK_CONFIG=$LLAMA_STACK_CONFIG"
   log "  LCS_CONFIG=$LCS_CONFIG"
-  log "  VLLM_URL=${VLLM_URL:-}"
+  log "  VLLM_URL=$VLLM_URL"
   exec "$PIPELINE_DIR/pipeline-konflux.sh"
 }
 
