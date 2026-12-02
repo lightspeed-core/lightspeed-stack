@@ -64,6 +64,10 @@ Unit tests for the /models REST API endpoint.
 
 Unit tests for the /prompts REST API endpoints.
 
+## [test_local_prompts.py](test_local_prompts.py)
+
+Unit tests for the local_prompts REST API handlers.
+
 ## [test_query.py](test_query.py)
 
 Unit tests for the /query (v2) REST API endpoint using Responses API.

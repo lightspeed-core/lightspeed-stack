@@ -88,16 +88,20 @@ def get_prompt(prompt_id: str, version: Optional[int] = None) -> PromptVersion:
         return prompt_version
 
 
-def list_prompts() -> list[Prompt]:
-    """List all prompts in the catalog.
+def list_prompts() -> list[PromptVersion]:
+    """List the default version row for each prompt in the catalog.
 
     Returns:
-        list[Prompt]: All prompt identity rows.
+        list[PromptVersion]: Default version for every prompt.
 
     """
     with get_session() as session:
-        prompts = session.query(Prompt).all()
-        return prompts
+        return (
+            session.query(PromptVersion)
+            .join(Prompt, Prompt.id == PromptVersion.prompt_id)
+            .filter(PromptVersion.version == Prompt.default_version)
+            .all()
+        )
 
 
 def update_prompt(
@@ -161,23 +165,24 @@ def update_prompt(
         return prompt_version
 
 
-def delete_prompt(prompt_id: str) -> None:
+def delete_prompt(prompt_id: str) -> bool:
     """Delete a prompt and all its versions.
 
     Parameters:
         prompt_id: The prompt identifier.
 
-    Raises:
-        PromptNotFoundError: If the prompt does not exist.
+    Returns:
+        True when a prompt was deleted, False when the id was not found.
 
     """
     with get_session() as session:
         prompt = session.query(Prompt).filter_by(id=prompt_id).first()
         if prompt is None:
-            raise PromptNotFoundError(prompt_id)
+            return False
 
         # This cover the situation when FK enforcement is not on
         session.query(PromptVersion).filter_by(prompt_id=prompt_id).delete()
         session.delete(prompt)
         session.commit()
         logger.debug("Deleted prompt id=%s", prompt_id)
+        return True

@@ -211,28 +211,16 @@ class TestPromptStoreOperation:
             update_prompt(prompt.id, "", ["x"])
 
     def test_list_prompts(self, db_session: Session) -> None:
-        """Test listing prompts returns all prompt identities."""
-        seed_catalog_prompt(db_session, True)
+        """Test listing prompts returns each prompt's default version."""
+        prompt, pv_v1, _ = seed_catalog_prompt(db_session, True)
 
-        prompts = list_prompts()
+        listed = list_prompts()
 
-        assert len(prompts) == 1
-
-        second_prompt_id = "pmpt_testing2"
-        second_prompt_name = "Second Prompt"
-        new_prompt = Prompt(
-            id=second_prompt_id, name=second_prompt_name, default_version=1
-        )
-        db_session.add(new_prompt)
-        db_session.commit()
-
-        prompts = list_prompts()
-
-        assert len(prompts) == 2
-        filtered_prompts = [pv for pv in prompts if pv.id == second_prompt_id]
-        assert len(filtered_prompts) == 1
-        second_prompt = filtered_prompts[0]
-        assert second_prompt.name == second_prompt_name
+        assert len(listed) == 1
+        assert listed[0].prompt_id == prompt.id
+        assert listed[0].version == prompt.default_version
+        assert listed[0].template == pv_v1.template
+        assert listed[0].variables == pv_v1.variables
 
     def test_list_prompts_empty(self, db_session: Session) -> None:
         """Test listing prompts returns an empty list when no prompts exist."""
@@ -253,7 +241,7 @@ class TestPromptStoreOperation:
         assert prompt_counts == 1
         assert prompt_version_counts == 2
 
-        delete_prompt(prompt.id)
+        assert delete_prompt(prompt.id) is True
 
         prompt_counts = db_session.query(Prompt).filter_by(id=prompt.id).count()
         prompt_version_counts = (
@@ -266,10 +254,7 @@ class TestPromptStoreOperation:
     def test_delete_prompt_with_nonexistent_prompt_id(
         self, db_session: Session
     ) -> None:
-        """Test deleting a nonexistent prompt raises PromptNotFoundError."""
+        """Test deleting a nonexistent prompt returns False."""
         seed_catalog_prompt(db_session)
 
-        with pytest.raises(
-            PromptNotFoundError, match=r"Prompt id=\bpmpt_\w+ not found"
-        ):
-            delete_prompt("pmpt_nonexistent")
+        assert delete_prompt("pmpt_nonexistent") is False
