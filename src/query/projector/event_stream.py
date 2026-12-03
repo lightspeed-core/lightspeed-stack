@@ -37,7 +37,10 @@ from pydantic_ai.ui import NativeEvent, OnCancelFunc, OnCompleteFunc, UIEventStr
 
 from constants import MEDIA_TYPE_JSON
 from log import get_logger
-from models.api.responses.error import InternalServerErrorResponse
+from models.api.responses.error import (
+    AbstractErrorResponse,
+    InternalServerErrorResponse,
+)
 from models.common.agents import (
     AgentRunDeps,
     AgentTurnAccumulator,
@@ -250,12 +253,14 @@ class StreamingQueryEventStream(
         Agent and inference failures map as they do today; anything else is
         the generic internal error, its detail in the log.
         """
+        yield ErrorStreamPayload.from_error_response(self._error_response(error))
+
+    def _error_response(self, error: Exception) -> AbstractErrorResponse:
+        """Map a run failure to the error body the query endpoints report."""
         if isinstance(error, (AgentRunError, ApiException, RuntimeError)):
-            error_response = map_agent_inference_error(error, self.model_id)
-        else:
-            logger.error("Streaming query failed: %s", error, exc_info=error)
-            error_response = InternalServerErrorResponse.generic()
-        yield ErrorStreamPayload.from_error_response(error_response)
+            return map_agent_inference_error(error, self.model_id)
+        logger.error("Query run failed: %s", error, exc_info=error)
+        return InternalServerErrorResponse.generic()
 
     async def on_cancelled(
         self, cancelled: RunCancelled
