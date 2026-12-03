@@ -24,7 +24,6 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, Optional
 
 from fastapi import HTTPException
-from ogx_api.openai_responses import OpenAIResponseInputToolFunction
 from pydantic_ai import (
     DeferredToolRequests,
     NativeOutput,
@@ -36,8 +35,9 @@ from pydantic_ai.output import OutputSpec
 from pydantic_ai.profiles import ModelProfile
 
 from log import get_logger
+from models.api.requests.responses import ResponsesRequest
 from models.api.responses.error import UnprocessableEntityResponse
-from models.common.responses.responses_api_params import ResponsesApiParams
+from responses.models.tools import InputToolFunction
 
 logger = get_logger(__name__)
 
@@ -84,11 +84,11 @@ class OutputSettings:
     client_function_tools: bool = False
 
     @classmethod
-    def from_responses_request(cls, params: ResponsesApiParams) -> OutputSettings:
+    def from_responses_request(cls, request: ResponsesRequest) -> OutputSettings:
         """Read ``text.format`` of a Responses request.
 
         Parameters:
-            params: The sanitized request parameters.
+            request: The incoming Responses request.
 
         Returns:
             The output contract; plain text when no format is given.
@@ -99,7 +99,7 @@ class OutputSettings:
                 format type itself is validated by the request model.
 
         """
-        fmt = (params.text.format if params.text is not None else None) or {}
+        fmt = (request.text.format if request.text is not None else None) or {}
         format_type: FormatType = fmt.get("type") or "text"
         if format_type == "json_schema":
             schema = fmt.get("schema")
@@ -119,8 +119,7 @@ class OutputSettings:
             description=fmt.get("description"),
             strict=fmt.get("strict"),
             client_function_tools=any(
-                isinstance(tool, OpenAIResponseInputToolFunction)
-                for tool in params.tools or []
+                isinstance(tool, InputToolFunction) for tool in request.tools or []
             ),
         )
 
@@ -137,9 +136,8 @@ class OutputSettings:
     def output_type_for(self, profile: ModelProfile) -> OutputSpec[Any]:
         """Return the agent ``output_type`` for this contract and model.
 
-        The profile decides which structured output mode enforces the
-        contract: native when the model supports JSON schema output,
-        tool-based when it supports tools, prompted otherwise.
+        The profile decides which structured output mode enforces a
+        ``json_schema`` contract; ``json_object`` is always prompted.
 
         Parameters:
             profile: The selected model's profile, from ``Model.profile``.
@@ -156,12 +154,21 @@ class OutputSettings:
         return contract
 
     def _contract(self, profile: ModelProfile) -> OutputSpec[Any]:
-        """Return the output contract without deferred tool requests."""
+        """Return the output contract without deferred tool requests.
+
+        ``json_object`` only asks for arbitrary JSON, so it is prompted output
+        on every model. ``json_schema`` uses the strictest mode the profile
+        can honor: native when the model supports JSON schema output,
+        tool-based when it supports tools, prompted otherwise. Defaults for a
+        silent profile follow pydantic-ai: no native schema output, tools yes.
+        """
         if self.format_type == FORMAT_TEXT:
             return str
         structured = self._structured_type()
-        if profile.get("supports_json_schema_output"):
+        if self.format_type == FORMAT_JSON_OBJECT:
+            return PromptedOutput(structured)
+        if profile.get("supports_json_schema_output", False):
             return NativeOutput(structured, strict=self.strict)
-        if profile.get("supports_tools"):
+        if profile.get("supports_tools", True):
             return ToolOutput(structured, strict=self.strict)
         return PromptedOutput(structured)

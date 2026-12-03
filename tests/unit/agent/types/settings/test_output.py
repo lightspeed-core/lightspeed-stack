@@ -17,7 +17,7 @@ from pydantic_ai.profiles import ModelProfile
 
 from agent.types.settings import AgentSettings
 from agent.types.settings.output import OutputSettings
-from models.common.responses.responses_api_params import ResponsesApiParams
+from models.api.requests.responses import ResponsesRequest
 
 NATIVE = ModelProfile(supports_json_schema_output=True, supports_tools=True)
 TOOL_ONLY = ModelProfile(supports_json_schema_output=False, supports_tools=True)
@@ -29,18 +29,10 @@ PERSON = {
 }
 
 
-def _params(text: Optional[dict[str, Any]] = None, **fields: Any) -> ResponsesApiParams:
-    """Build params for a plain request with the given text configuration."""
-    return ResponsesApiParams.model_validate(
-        {
-            "model": "openai/gpt-x",
-            "input": "hi",
-            "conversation": "123e4567-e89b-12d3-a456-426614174000",
-            "stream": False,
-            "store": True,
-            "text": text,
-            **fields,
-        }
+def _params(text: Optional[dict[str, Any]] = None, **fields: Any) -> ResponsesRequest:
+    """Build a plain Responses request with the given text configuration."""
+    return ResponsesRequest.model_validate(
+        {"model": "openai/gpt-x", "input": "hi", "text": text, **fields}
     )
 
 
@@ -70,7 +62,7 @@ class TestFormatMapping:
     def test_json_object_is_a_free_form_object(self) -> None:
         """The structured type accepts any object."""
         output = _output_type({"format": {"type": "json_object"}}, NATIVE)
-        assert isinstance(output, NativeOutput)
+        assert isinstance(output, PromptedOutput)
         schema = _schema_of(output)
         assert schema["type"] == "object"
         assert schema.get("additionalProperties") is True
@@ -119,33 +111,33 @@ class TestFormatMapping:
         assert output.strict is True
 
 
+SCHEMA_FORMAT = {"format": {"type": "json_schema", "name": "p", "schema": PERSON}}
+
+
 class TestOutputModeFollowsTheProfile:
-    """The profile decides which structured output mode enforces the contract."""
+    """The profile decides which structured output mode enforces a json_schema contract."""
 
     def test_native_when_the_model_supports_json_schema_output(self) -> None:
         """Native structured output is preferred."""
-        assert isinstance(
-            _output_type({"format": {"type": "json_object"}}, NATIVE), NativeOutput
-        )
+        assert isinstance(_output_type(SCHEMA_FORMAT, NATIVE), NativeOutput)
 
     def test_tool_when_only_tools_are_supported(self) -> None:
         """Tool-based output comes next."""
-        assert isinstance(
-            _output_type({"format": {"type": "json_object"}}, TOOL_ONLY), ToolOutput
-        )
+        assert isinstance(_output_type(SCHEMA_FORMAT, TOOL_ONLY), ToolOutput)
 
     def test_prompted_as_the_fallback(self) -> None:
         """Prompted output is the last resort."""
-        assert isinstance(
-            _output_type({"format": {"type": "json_object"}}, PROMPTED_ONLY),
-            PromptedOutput,
-        )
+        assert isinstance(_output_type(SCHEMA_FORMAT, PROMPTED_ONLY), PromptedOutput)
 
-    def test_unknown_profile_uses_the_prompted_fallback(self) -> None:
-        """A profile that says nothing cannot promise native or tool output."""
+    def test_unknown_profile_follows_pydantic_ai_defaults(self) -> None:
+        """A silent profile means no native schema output but tools, so tool output."""
+        assert isinstance(_output_type(SCHEMA_FORMAT, ModelProfile()), ToolOutput)
+
+    @pytest.mark.parametrize("profile", [NATIVE, TOOL_ONLY, PROMPTED_ONLY])
+    def test_json_object_is_always_prompted(self, profile: ModelProfile) -> None:
+        """Arbitrary JSON needs no strict schema mode on any model."""
         assert isinstance(
-            _output_type({"format": {"type": "json_object"}}, ModelProfile()),
-            PromptedOutput,
+            _output_type({"format": {"type": "json_object"}}, profile), PromptedOutput
         )
 
 
@@ -194,7 +186,7 @@ class TestDeferredToolRequests:
             _params({"format": {"type": "json_object"}}, tools=[FUNCTION_TOOL])
         ).output_type_for(NATIVE)
         assert isinstance(output, list)
-        assert isinstance(output[0], NativeOutput)
+        assert isinstance(output[0], PromptedOutput)
         assert output[1] is DeferredToolRequests
 
     def test_server_tools_do_not_add_deferred_requests(self) -> None:

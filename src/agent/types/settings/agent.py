@@ -123,6 +123,7 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             provider=provider or configuration.inference.default_provider,
             model=model or configuration.inference.default_model,
             model_settings=AgentModelSettings.from_responses_request(responses_request),
+            output=OutputSettings.from_responses_request(responses_request),
             instructions=get_system_prompt(
                 responses_request.instructions, field_name="instructions"
             ),
