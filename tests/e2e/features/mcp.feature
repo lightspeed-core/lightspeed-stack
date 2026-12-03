@@ -9,7 +9,7 @@ Feature: MCP tests
 # Per-auth single-server configs (@cfg_mcp). Cannot share one multi-server YAML:
 # check_mcp_auth probes every configured MCP server. lightspeed-stack-mcp.yaml is for mcp_servers_api.
 
-  @MCPFileAuthConfig @cfg_mcp
+  @MCPFileAuthConfig @cfg_mcp @vllm-matrix
   Scenario: Check if tools endpoint succeeds when MCP file-based auth token is passed
     Given MCP configuration is reset for a new scenario
       And The service uses the lightspeed-stack-mcp-file-auth.yaml configuration
@@ -516,7 +516,7 @@ Feature: MCP tests
     And The headers of the response contains the following header "www-authenticate"
 
 
-  @cfg_mcp
+  @cfg_mcp @vllm-matrix
   Scenario: Check if MCP client auth options endpoint is working
       Given MCP configuration is reset for a new scenario
       And The service uses the lightspeed-stack-mcp-client-auth.yaml configuration
@@ -531,7 +531,7 @@ Feature: MCP tests
 # the model had answered. The single-server configs above never reach that path; both
 # servers below are the one mock-mcp process, with /second serving distinct tool names.
 
-  @MCPTwoServersConfig @cfg_mcp
+  @MCPTwoServersConfig @cfg_mcp @vllm-matrix
   Scenario: Check if tools endpoint lists tools of both MCP servers when two servers are configured
     Given MCP configuration is reset for a new scenario
       And The service uses the lightspeed-stack-mcp-two-servers.yaml configuration
