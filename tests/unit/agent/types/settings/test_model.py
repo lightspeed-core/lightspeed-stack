@@ -1,13 +1,21 @@
 """Unit tests for model settings built from a query or Responses request."""
 
+import logging
 from types import SimpleNamespace
 from typing import cast
 
-from pydantic_ai.settings import ToolOrOutput
+import pytest
+from pydantic_ai.profiles import ModelProfile
+from pydantic_ai.profiles.openai import OpenAIModelProfile
+from pydantic_ai.settings import ModelSettings, ToolOrOutput
 from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
-from agent.types.settings.model import AgentModelSettings
+from agent.types.settings.model import (
+    AgentModelSettings,
+    resolve_against_profile,
+    resolve_model_settings_for,
+)
 from configuration import configuration
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
@@ -325,3 +333,114 @@ def test_forcing_tool_choice_keeps_other_settings_on_later_requests() -> None:
 def test_to_usage_limits_returns_none_when_empty() -> None:
     """No loop limits yields None."""
     assert AgentModelSettings(temperature=0.1).to_usage_limits() is None
+
+
+def _requested(**fields: object) -> ModelSettings:
+    """Build converted model settings for a request with the given fields."""
+    settings = AgentModelSettings(**fields).to_model_settings()  # type: ignore[arg-type]
+    assert isinstance(settings, dict)
+    return cast(ModelSettings, settings)
+
+
+class TestResolveAgainstProfile:
+    """The selected model's profile decides which requested settings survive (LCORE-4716)."""
+
+    def test_unknown_profile_keeps_everything(self) -> None:
+        """A profile that says nothing about a knob leaves it alone."""
+        requested = _requested(
+            temperature=0.3, parallel_tool_calls=True, thinking="low"
+        )
+        assert (
+            resolve_against_profile(requested, ModelProfile(), "openai/gpt-x")
+            == requested
+        )
+
+    def test_thinking_is_dropped_when_the_model_cannot_think(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Reasoning effort and summary go together when thinking is unsupported."""
+        requested = _requested(
+            temperature=0.3, thinking="high", reasoning_summary="auto"
+        )
+        with caplog.at_level(logging.WARNING):
+            resolved = resolve_against_profile(
+                requested, ModelProfile(supports_thinking=False), "openai/gpt-x"
+            )
+        assert resolved == {"temperature": 0.3}
+        assert "thinking" in caplog.text
+        assert "openai/gpt-x" in caplog.text
+
+    def test_turning_thinking_off_on_an_always_on_model_is_dropped(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """effort 'none' cannot be honored by a model that always reasons."""
+        requested = _requested(thinking=False)
+        with caplog.at_level(logging.WARNING):
+            resolved = resolve_against_profile(
+                requested,
+                ModelProfile(supports_thinking=True, thinking_always_enabled=True),
+                "openai/o-x",
+            )
+        assert not resolved
+        assert "always" in caplog.text
+
+    def test_parallel_tool_calls_dropped_without_tools(self) -> None:
+        """A model without tool support has no parallel tool calls to configure."""
+        requested = _requested(parallel_tool_calls=False, temperature=0.1)
+        resolved = resolve_against_profile(
+            requested, ModelProfile(supports_tools=False), "openai/gpt-x"
+        )
+        assert resolved == {"temperature": 0.1}
+
+    def test_profile_unsupported_settings_are_dropped(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Knobs the OpenAI-family profile lists as unsupported go, one warning each."""
+        requested = _requested(
+            temperature=0.3, max_output_tokens=100, parallel_tool_calls=True
+        )
+        profile = OpenAIModelProfile(
+            openai_unsupported_model_settings=("temperature", "parallel_tool_calls")
+        )
+        with caplog.at_level(logging.WARNING):
+            resolved = resolve_against_profile(requested, profile, "cerebras/llama")
+        assert resolved == {"max_tokens": 100}
+        assert caplog.text.count("cerebras/llama") == 2
+
+    def test_requested_settings_are_not_mutated(self) -> None:
+        """Resolution returns a new mapping."""
+        requested = _requested(thinking="low")
+        resolve_against_profile(requested, ModelProfile(supports_thinking=False), "m")
+        assert requested == {"thinking": "low"}
+
+
+class TestResolveModelSettingsFor:
+    """The factory-facing helper handles every shape to_model_settings returns."""
+
+    def test_none_stays_none(self) -> None:
+        """No requested settings, nothing to resolve."""
+        assert resolve_model_settings_for(None, ModelProfile(), "m") is None
+
+    def test_mapping_is_resolved(self) -> None:
+        """A plain mapping is resolved in place of itself."""
+        resolved = resolve_model_settings_for(
+            _requested(thinking="low", temperature=0.2),
+            ModelProfile(supports_thinking=False),
+            "m",
+        )
+        assert resolved == {"temperature": 0.2}
+
+    def test_chooser_is_resolved_per_request(self) -> None:
+        """A forced tool choice returns a chooser; its result is resolved too."""
+        chooser = AgentModelSettings(
+            tool_choice="required", thinking="low", temperature=0.2
+        ).to_model_settings()
+        assert callable(chooser)
+        resolved = resolve_model_settings_for(
+            chooser, ModelProfile(supports_thinking=False), "m"
+        )
+        assert callable(resolved)
+        first = resolved(cast(RunContext[object], SimpleNamespace(run_step=1)))
+        assert first == {"temperature": 0.2, "tool_choice": "required"}
+        later = resolved(cast(RunContext[object], SimpleNamespace(run_step=2)))
+        assert "thinking" not in later

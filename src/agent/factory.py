@@ -20,6 +20,7 @@ from agent.capabilities.shields.factory import ShieldFactory
 from agent.capabilities.skills.factory import SkillFactory
 from agent.capabilities.step_persistence.factory import StepPersistenceFactory
 from agent.types.settings import AgentSettings
+from agent.types.settings.model import resolve_model_settings_for
 from models.common.agents import AgentRunDeps
 from providers.inference.registry import ProviderRegistry
 
@@ -69,7 +70,13 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             .get_provider(settings.provider)
             .get_model_instance(settings.model, "llm")
         )
-        model_settings = settings.model_settings.to_model_settings()
+        # The selected model's profile decides which requested settings it
+        # can honor (LCORE-4716); the rest is dropped with a warning.
+        model_settings = resolve_model_settings_for(
+            settings.model_settings.to_model_settings(),
+            model.profile,
+            f"{settings.provider}/{settings.model}",
+        )
         # text.format decides the output contract (LCORE-4717); client function
         # tools add deferred tool requests to it so a call can end the run.
         output_type = settings.output.output_type_for(
