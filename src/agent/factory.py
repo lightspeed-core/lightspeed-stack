@@ -17,6 +17,7 @@ from agent.capabilities.shields.factory import ShieldFactory
 from agent.capabilities.skills.factory import SkillFactory
 from agent.capabilities.step_persistence.factory import StepPersistenceFactory
 from agent.types.settings import AgentSettings
+from agent.types.settings.model import resolve_model_settings_for
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
@@ -79,7 +80,13 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             capability for capability in raw_capabilities if capability is not None
         ]
 
-        model_settings = settings.model_settings.to_model_settings()
+        # The selected model's profile decides which requested settings it
+        # can honor (LCORE-4716); the rest is dropped with a warning.
+        model_settings = resolve_model_settings_for(
+            settings.model_settings.to_model_settings(),
+            model.profile,
+            f"{settings.provider}/{settings.model}",
+        )
 
         return Agent[object, str](
             model=model,
