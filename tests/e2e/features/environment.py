@@ -388,7 +388,7 @@ def after_feature(context: Context, feature: Feature) -> None:
     if getattr(context, "feedback_e2e_conversation_cleanup", False):
         token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpva"
         for conversation_id in getattr(context, "feedback_conversations", []):
-            url = f"http://{context.hostname}:{context.port}/v1/conversations/{conversation_id}"
+            url = f"http://{context.hostname}:{context.port}/v2/conversations/{conversation_id}"
             headers = {"Authorization": f"Bearer {token}"}
             response = requests.delete(url, headers=headers, timeout=10)
             assert response.status_code == 200, f"{url} returned {response.status_code}"

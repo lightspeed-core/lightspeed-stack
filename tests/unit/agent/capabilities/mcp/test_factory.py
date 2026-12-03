@@ -17,15 +17,16 @@ from agent.capabilities.mcp.factory import (
     _classify_mcp_failure,
     _flatten_exceptions,
     _process_headers,
+    _reject_duplicate_capability_ids,
     _validate_mcp_capability,
 )
 from agent.types.errors.mcp import (
     MCPAuthError,
     MCPConnectionError,
+    MCPDuplicateError,
     MCPHealthError,
 )
 from agent.types.settings import MCPSettings
-from models.config import ModelContextProtocolServer
 
 
 class _ProbeToolset:
@@ -89,22 +90,8 @@ def _http_error(
     )
 
 
-def _server(name: str, url: str | None = None) -> ModelContextProtocolServer:
-    """Build an MCP server configuration entry."""
-    return ModelContextProtocolServer(
-        name=name,
-        url=url or f"https://mcp.example/{name}",
-    )
-
-
-def _install_servers(
-    mocker: MockerFixture, *servers: ModelContextProtocolServer
-) -> list[dict[str, object]]:
-    """Patch configuration and record the MCP capability constructor arguments."""
-    mocker.patch(
-        "agent.capabilities.mcp.factory.configuration",
-        SimpleNamespace(mcp_servers=list(servers)),
-    )
+def _install_capability_builder(mocker: MockerFixture) -> list[dict[str, object]]:
+    """Record the arguments used to construct each MCP capability."""
     mocker.patch("agent.capabilities.mcp.factory.MCPToolset", _ProbeToolset)
     captured: list[dict[str, object]] = []
 
@@ -378,10 +365,12 @@ class TestMCPFactory:
     @pytest.mark.asyncio
     async def test_disabled_server_is_skipped(self, mocker: MockerFixture) -> None:
         """A disabled setting does not construct a capability."""
-        captured = _install_servers(mocker, _server("docs"))
+        captured = _install_capability_builder(mocker)
 
         assert (
-            await MCPFactory.build_capability(MCPSettings(id="docs", enabled=False))
+            await MCPFactory.build_capability(
+                MCPSettings(id="docs", url="https://mcp.example/docs", enabled=False)
+            )
             is None
         )
         assert captured == []
@@ -391,28 +380,43 @@ class TestMCPFactory:
         self, mocker: MockerFixture
     ) -> None:
         """An empty tool list is treated as disabled."""
-        captured = _install_servers(mocker, _server("docs"))
+        captured = _install_capability_builder(mocker)
 
         assert (
-            await MCPFactory.build_capability(MCPSettings(id="docs", enabled=[]))
+            await MCPFactory.build_capability(
+                MCPSettings(id="docs", url="https://mcp.example/docs", enabled=[])
+            )
             is None
         )
         assert captured == []
 
     @pytest.mark.asyncio
-    async def test_unknown_server_is_skipped(self, mocker: MockerFixture) -> None:
-        """A setting whose id is not configured produces no capability."""
-        captured = _install_servers(mocker, _server("other"))
+    async def test_setting_url_is_used(self, mocker: MockerFixture) -> None:
+        """The capability is built from the URL on the setting."""
+        captured = _install_capability_builder(mocker)
 
-        assert await MCPFactory.build_capability(MCPSettings(id="docs")) is None
-        assert captured == []
+        capability = await MCPFactory.build_capability(
+            MCPSettings(id="docs", url="https://mcp.example/docs")
+        )
+
+        assert capability is not None
+        assert captured == [
+            {
+                "id": "docs",
+                "url": "https://mcp.example/docs",
+                "authorization_token": None,
+                "headers": None,
+                "allowed_tools": None,
+            }
+        ]
 
     @pytest.mark.asyncio
     async def test_builds_a_probed_capability(self, mocker: MockerFixture) -> None:
         """An enabled server is built from its URL and probed before it is returned."""
-        captured = _install_servers(mocker, _server("docs", "https://mcp.example/sse"))
+        captured = _install_capability_builder(mocker)
         setting = MCPSettings(
             id="docs",
+            url="https://mcp.example/sse",
             enabled=["search", "read"],
             headers={"Authorization": "Bearer secret", "X-Trace": "trace"},
         )
@@ -434,10 +438,6 @@ class TestMCPFactory:
     @pytest.mark.asyncio
     async def test_probe_failure_propagates(self, mocker: MockerFixture) -> None:
         """A failed health check is raised to the caller."""
-        mocker.patch(
-            "agent.capabilities.mcp.factory.configuration",
-            SimpleNamespace(mcp_servers=[_server("docs")]),
-        )
         mocker.patch("agent.capabilities.mcp.factory.MCPToolset", _ProbeToolset)
         cause = httpx.ConnectError("refused")
 
@@ -451,28 +451,29 @@ class TestMCPFactory:
         mocker.patch("agent.capabilities.mcp.factory.MCP", side_effect=fake_mcp)
 
         with pytest.raises(MCPConnectionError) as raised:
-            await MCPFactory.build_capability(MCPSettings(id="docs"))
+            await MCPFactory.build_capability(
+                MCPSettings(id="docs", url="https://mcp.example/docs")
+            )
 
         assert raised.value.capability_id == "docs"
         assert raised.value.__cause__ is cause
 
     @pytest.mark.asyncio
-    async def test_build_capabilities_skips_disabled_and_unknown_servers(
+    async def test_build_capabilities_skips_disabled_servers(
         self, mocker: MockerFixture
     ) -> None:
-        """Only enabled, configured servers are returned, in settings order."""
-        captured = _install_servers(
-            mocker,
-            _server("one", "https://mcp.example/one"),
-            _server("two", "https://mcp.example/two"),
-        )
+        """Only enabled servers are returned, in settings order."""
+        captured = _install_capability_builder(mocker)
 
         capabilities = await MCPFactory.build_capabilities(
             [
-                MCPSettings(id="one"),
-                MCPSettings(id="missing"),
-                MCPSettings(id="two", enabled=False),
-                MCPSettings(id="two", headers={"X-Trace": "two"}),
+                MCPSettings(id="one", url="https://mcp.example/one"),
+                MCPSettings(id="two", url="https://mcp.example/two", enabled=False),
+                MCPSettings(
+                    id="two",
+                    url="https://mcp.example/two",
+                    headers={"X-Trace": "two"},
+                ),
             ]
         )
 
@@ -492,7 +493,7 @@ class TestMCPFactory:
         self, mocker: MockerFixture
     ) -> None:
         """Missing or empty settings produce no capabilities."""
-        captured = _install_servers(mocker, _server("docs"))
+        captured = _install_capability_builder(mocker)
 
         assert await MCPFactory.build_capabilities(None) == []
         assert await MCPFactory.build_capabilities([]) == []
@@ -503,15 +504,6 @@ class TestMCPFactory:
         self, mocker: MockerFixture
     ) -> None:
         """A failed probe aborts the remaining servers."""
-        mocker.patch(
-            "agent.capabilities.mcp.factory.configuration",
-            SimpleNamespace(
-                mcp_servers=[
-                    _server("one", "https://mcp.example/one"),
-                    _server("two", "https://mcp.example/two"),
-                ]
-            ),
-        )
         mocker.patch("agent.capabilities.mcp.factory.MCPToolset", _ProbeToolset)
         calls: list[str] = []
 
@@ -529,8 +521,43 @@ class TestMCPFactory:
 
         with pytest.raises(MCPConnectionError) as raised:
             await MCPFactory.build_capabilities(
-                [MCPSettings(id="one"), MCPSettings(id="two")]
+                [
+                    MCPSettings(id="one", url="https://mcp.example/one"),
+                    MCPSettings(id="two", url="https://mcp.example/two"),
+                ]
             )
 
         assert raised.value.capability_id == "one"
         assert calls == ["https://mcp.example/one"]
+
+    @pytest.mark.asyncio
+    async def test_build_capabilities_rejects_duplicate_ids(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Two enabled servers with the same id are rejected before probing."""
+        captured = _install_capability_builder(mocker)
+
+        with pytest.raises(MCPDuplicateError) as raised:
+            await MCPFactory.build_capabilities(
+                [
+                    MCPSettings(id="docs", url="https://mcp.example/one"),
+                    MCPSettings(id="other", url="https://mcp.example/other"),
+                    MCPSettings(id="docs", url="https://mcp.example/two"),
+                ]
+            )
+
+        assert raised.value.capability_id == "docs"
+        assert raised.value.url == "https://mcp.example/two"
+        assert raised.value.message == "Duplicate MCP server id 'docs'"
+        assert captured == []
+
+    def test_disabled_servers_do_not_count_as_duplicate_ids(self) -> None:
+        """A disabled server can reuse an id that an enabled server uses."""
+        _reject_duplicate_capability_ids(
+            [
+                MCPSettings(id="docs", url="https://mcp.example/one", enabled=False),
+                MCPSettings(id="docs", url="https://mcp.example/two"),
+                MCPSettings(id="other", url="https://mcp.example/other", enabled=[]),
+                MCPSettings(id="other", url="https://mcp.example/other"),
+            ]
+        )

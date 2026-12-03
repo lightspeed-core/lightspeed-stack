@@ -249,6 +249,12 @@ class TestRenderTemplate:
         with pytest.raises(PromptRenderError, match="Missing variables"):
             render_template(version, {"name": "Alice"})
 
+    def test_extra_variables_are_ignored(self) -> None:
+        """Extra keys in the variables map do not affect rendering."""
+        version = _make_prompt_version("Hello {{name}}!", ["name"])
+        result = render_template(version, {"name": "Alice", "age": "30"})
+        assert result == "Hello Alice!"
+
     def test_does_not_modify_stored_version(self) -> None:
         """Rendering does not mutate the PromptVersion object."""
         version = _make_prompt_version("Hello {{name}}!", ["name"])

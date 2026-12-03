@@ -19,7 +19,9 @@ configuration, see the [RAG Configuration Guide](rag_guide.md).
 * [Prerequisites](#prerequisites)
 * [Step 1: Launch OKP](#step-1-launch-okp)
 * [Step 2: Install Dependencies and Set Environment Variables](#step-2-install-dependencies-and-set-environment-variables)
+  * [EnMaaS (OpenAI-compatible remote LLM)](#enmaas-openai-compatible-remote-llm)
 * [Step 3: Configure Lightspeed Stack](#step-3-configure-lightspeed-stack)
+  * [Offline vs online document URLs](#offline-vs-online-document-urls)
 * [Step 4: Launch Lightspeed Stack](#step-4-launch-lightspeed-stack)
 * [Step 5: Verify the Stack](#step-5-verify-the-stack)
 
@@ -45,7 +47,8 @@ validating that queries return referenced chunks.
   If you already cloned without `--recursive`, run: `git submodule update --init`
 * [Podman](https://podman.io/) (or Docker) to run the OKP image
 * [uv](https://docs.astral.sh/uv/) for Python dependency management
-* An OpenAI API key (for inference when using OpenAI in your run config)
+* An API key for your LLM backend (OpenAI or an OpenAI-compatible gateway such as
+  EnMaaS)
 
 ---
 
@@ -105,6 +108,44 @@ export RH_SERVER_OKP=http://host.containers.internal:8081
 # export RH_SERVER_OKP=http://host.docker.internal:8081
 ```
 
+### EnMaaS (OpenAI-compatible remote LLM)
+
+Export the EnMaaS token, gateway URL, and model id. Wire the same values into
+`inference` on your Lightspeed YAML (synthesis does **not** infer EnMaaS from
+env vars alone):
+
+```bash
+export ENMAAS_KEY=<token>
+export OPENAI_BASE_URL=https://api.enmaas.devshift.net/v1
+export E2E_OPENAI_MODEL=rits/zai-org/glm-5-3
+```
+
+```yaml
+inference:
+  default_provider: openai
+  default_model: "rits/zai-org/glm-5-3"
+  providers:
+    - type: openai
+      id: openai
+      api_key_env: ENMAAS_KEY
+      config:
+        base_url: ${env.OPENAI_BASE_URL}
+      extra:
+        base_url: ${env.OPENAI_BASE_URL}
+      allowed_models:
+        - ${env.E2E_OPENAI_MODEL:=rits/zai-org/glm-5-3}
+```
+
+Set **`extra.base_url`** to the EnMaaS gateway. Unified synthesis copies
+`extra` into the OGX inference provider `config`, which OGX uses for generation
+(including `/v1/responses`). Without it, generation falls back to the public
+OpenAI endpoint and rejects the EnMaaS key—even when OKP RAG retrieval already
+succeeded. Keep **`config.base_url`** in sync with the same URL on the typed
+OpenAI provider entry.
+
+In **library mode**, restart Lightspeed Stack after changing these fields so
+synthesis rebuilds `run.yaml`.
+
 ---
 
 ## Step 3: Configure Lightspeed Stack
@@ -148,7 +189,10 @@ rag:
 ```
 
 * **`rag.retrieval.inline`** and **`rag.retrieval.tool`**: Enable OKP as the RAG source for inline context injection and for the RAG tool. Tool RAG means the LLM will be provided a search tool it can choose to invoke to find relevant content and augment the user prompt. The tool may or may not be invoked. Inline RAG means a RAG search and prompt augmentation will always occur.
-* **`okp.offline`**: When `true`, source URLs use `parent_id` (offline/Mimir-style). When `false`, use `reference_url` (online).
+* **`okp.offline`**: When `true`, `doc_url` uses Solr `source_path` joined with
+  `okp.rhokp_url` (or `RH_SERVER_OKP`). When `false`, `doc_url` uses Solr
+  `reference_url` (for example `docs.redhat.com`). See
+  [Offline vs online document URLs](#offline-vs-online-document-urls).
 * **`okp.search_mode`**: Default Solr search strategy for OKP queries. Controls *how* Solr ranks chunks, not *which* documents are eligible (that is `chunk_filter_query` and per-request `solr.filters`). Allowed values:
   - **`hybrid`** (default when the field is omitted): combines vector similarity with keyword (BM25) text search. Requires an embedding model. This is the global default.
   - **`semantic`**: pure vector search against Solr embeddings. Requires an embedding model. Best when the query is conceptual rather than matching document wording.
@@ -168,10 +212,27 @@ okp:
 
 A per-request `solr.mode` on `/v1/query` (or streaming/responses) overrides this YAML default for that call. Per-request `lexical` is treated as `keyword`.
 
-> **Important:** When running OGX in **Server mode**, changes to static OKP settings such as `chunk_filter_query` and `search_mode` require an OGX restart to take effect. They are applied when Lightspeed Stack enriches OGX configuration at startup and will not propagate automatically during runtime.
+> **Important:** Changes to static OKP settings such as `chunk_filter_query`
+> and `search_mode` require a Lightspeed Stack restart so synthesis picks up
+> YAML changes.
 
-When you launch Lightspeed Stack it will augment the OGX configuration (the synthesized run.yaml in unified mode, or your external run.yaml in the deprecated legacy mode) with
-configuration for OKP.
+When you launch Lightspeed Stack it augments the OGX run configuration with OKP
+Solr vector store settings when `okp` is listed under `rag.retrieval.inline.sources`
+and/or `rag.retrieval.tool.sources`.
+
+### Offline vs online document URLs
+
+`rhokp_url` (from `${env.RH_SERVER_OKP}` or the YAML default) is both the Solr
+/MCP endpoint **and** the base host for **offline** citations. Examples:
+
+| Deployment | Typical `RH_SERVER_OKP` | Offline `doc_url` host |
+|------------|-------------------------|-------------------------|
+| Local Docker OKP | `http://localhost:8081/solr` | `localhost:8081` |
+| Konflux / in-cluster OKP | `http://okp-solr-service-svc:8080/solr` | `okp-solr-service-svc` |
+
+Online mode (`offline: false`) returns public `reference_url` values and does not
+use `rhokp_url` for the citation host. Offline URLs are meant for clients that can
+reach your OKP mirror; they are not required to be public internet links.
 
 ### Dynamic Metadata Filtering
 
@@ -294,16 +355,27 @@ curl -sX POST http://localhost:8080/v1/query \
 
 ## Step 4: Launch Lightspeed Stack
 
-Then launch Lightspeed Stack using your Lightspeed Stack
-config(`lightspeed-stack.yaml`) which references the provided default
-Effective OGX config (the synthesized `run.yaml` — in legacy mode, your external `run.yaml`):
+Run Lightspeed Stack in **library mode** (embedded OGX, single process on port
+**8080**). Configuration is synthesized at startup—no separate `ogx stack run`.
+Set `ogx.use_as_library_client: true`, OKP under `rag`, and `inference` as in
+earlier steps. OKP Solr enrichment is applied when `okp` is listed under
+`rag.retrieval.inline.sources` and/or `rag.retrieval.tool.sources`.
 
 ```bash
-make run
+git submodule update --init providers
+export PYTHONPATH="$(pwd)/providers${PYTHONPATH:+:$PYTHONPATH}"
+export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
+export RH_SERVER_OKP=http://localhost:8081/solr
+# Plus ENMAAS_KEY / OPENAI_BASE_URL (EnMaaS) or OPENAI_API_KEY from Step 2
+
+make run-ogx CONFIG=lightspeed-stack.yaml
 ```
 
-Lightspeed Stack has launched successfully and is available when you see this
-log output:
+For OKP Behave fixtures, use the same pattern with
+`tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml`—see
+[Running OKP RAG tests locally](../testing/e2e_testing.md#running-okp-rag-tests-locally).
+
+Lightspeed Stack has launched successfully when you see this log output:
 
 ```log
 INFO     2026-03-17 11:20:31,347 uvicorn.error:62 uncategorized: Application startup complete.
@@ -348,9 +420,12 @@ Example response excerpt:
 
 If you see no RAG context, verify:
 
-1. OKP is up at http://localhost:8081
-2. `lightspeed-stack.yaml` has `okp` under `rag.inline` and/or `rag.tool` as in Step 4
+1. OKP is up at http://localhost:8081 (or your `RH_SERVER_OKP` base)
+2. `lightspeed-stack.yaml` lists `okp` under `rag.retrieval.inline.sources`
+   and/or `rag.retrieval.tool.sources` as in Step 3
 
-The Behave suite `okp_rag.feature` (`@cfg_okp`) runs in Konflux in CI. To stand up OKP + OGX + LCS on a laptop and run a matching scenario, see [Running OKP RAG tests locally](../testing/e2e_testing.md#running-okp-rag-tests-locally).
+The Behave suite `okp_rag.feature` (`@cfg_okp`, `@konflux-only`) runs in
+Konflux in CI. For local runs, see
+[Running OKP RAG tests locally](../testing/e2e_testing.md#running-okp-rag-tests-locally).
 
 ---
