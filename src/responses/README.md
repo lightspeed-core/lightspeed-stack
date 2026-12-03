@@ -8,6 +8,10 @@ Responses API contract models owned by Lightspeed Core Stack.
 
 Responses API item, tool, envelope, and streaming event models.
 
+## [prompt/](prompt/README.md)
+
+Map OpenResponses input onto a Pydantic AI user prompt.
+
 ## [projector/](projector/README.md)
 
 Project agent runs into OpenResponses stream events and response bodies.
