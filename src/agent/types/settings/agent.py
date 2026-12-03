@@ -11,6 +11,7 @@ from agent.types.settings.compaction import CompactionSettings
 from agent.types.settings.knowledge import KnowledgeSettings
 from agent.types.settings.mcp import MCPSettings
 from agent.types.settings.model import AgentModelSettings
+from agent.types.settings.output import OutputSettings
 from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
@@ -30,6 +31,7 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
     model_settings: AgentModelSettings = field(default_factory=AgentModelSettings)
     instructions: Optional[str] = None
 
+    output: OutputSettings = field(default_factory=OutputSettings)
     compaction: CompactionSettings = field(default_factory=CompactionSettings)
     step_persistence: StepPersistenceSettings = field(
         default_factory=StepPersistenceSettings
@@ -54,7 +56,9 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
         enabled; a provided list disables the rest. ``no_tools`` disables
         every MCP server. Skills, compaction, and step persistence come from
         configuration. The query does not select step persistence, so it stays
-        enabled and the history service decides whether a store exists.
+        enabled and the history service decides whether a store exists. A
+        query answers in plain text, so the output settings stay at their
+        default; the Responses request maps text.format (LCORE-4717).
         MCP headers are taken from the HTTP request and the auth token.
 
         Parameters:
@@ -119,6 +123,7 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             provider=provider or configuration.inference.default_provider,
             model=model or configuration.inference.default_model,
             model_settings=AgentModelSettings.from_responses_request(responses_request),
+            output=OutputSettings.from_responses_request(responses_request),
             instructions=get_system_prompt(
                 responses_request.instructions, field_name="instructions"
             ),
