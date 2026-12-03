@@ -9,6 +9,7 @@ from fastapi import Request
 from pytest_mock import MockerFixture, MockType
 
 from agent.types.settings.agent import AgentSettings
+from agent.types.settings.client_function import ClientFunctionToolSettings
 from agent.types.settings.compaction import CompactionSettings
 from agent.types.settings.knowledge import (
     KnowledgeSourceSettings,
@@ -36,6 +37,7 @@ from models.config import (
 from responses.models import (
     InputTool,
     InputToolFileSearch,
+    InputToolFunction,
     InputToolMCP,
     ToolChoiceMode,
 )
@@ -170,6 +172,7 @@ def test_query_fields_select_the_agent(mocker: MockerFixture) -> None:
     assert settings.mcp_servers == [
         MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
     ]
+    assert settings.client_function_tools == []
 
 
 def test_omitted_query_fields_use_configuration_defaults(
@@ -232,6 +235,11 @@ def test_responses_fields_select_the_agent(mocker: MockerFixture) -> None:
         shield_ids=["pii"],
         tools=[
             InputToolFileSearch(vector_store_ids=[OKP_RAG_ID]),
+            InputToolFunction(
+                name="lookup",
+                description="Look something up",
+                parameters=None,
+            ),
             InputToolMCP(server_label="docs", server_url="https://mcp.example/docs"),
         ],
     )
@@ -263,6 +271,9 @@ def test_responses_fields_select_the_agent(mocker: MockerFixture) -> None:
     assert settings.mcp_servers == [
         MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
     ]
+    assert settings.client_function_tools == [
+        ClientFunctionToolSettings(name="lookup", description="Look something up")
+    ]
 
 
 def test_omitted_responses_fields_use_configuration_defaults(
@@ -288,6 +299,7 @@ def test_omitted_responses_fields_use_configuration_defaults(
     assert [shield.enabled for shield in settings.shields] == [True, True]
     assert [source.enabled for source in settings.knowledge.sources] == [True, True]
     assert settings.mcp_servers == []
+    assert settings.client_function_tools == []
 
 
 def test_responses_model_without_provider_uses_the_default_provider(
@@ -336,6 +348,7 @@ def test_responses_empty_selections_disable_optional_capabilities(
     assert [shield.enabled for shield in settings.shields] == [False, False]
     assert [source.enabled for source in settings.knowledge.sources] == [False, False]
     assert settings.mcp_servers == []
+    assert settings.client_function_tools == []
 
 
 def test_responses_generation_fields_become_model_settings(

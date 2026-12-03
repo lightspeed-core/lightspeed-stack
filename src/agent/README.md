@@ -2,5 +2,5 @@
 
 ## [factory.py](factory.py)
 
-Build pydantic-ai agents from the process-wide :class:`ProviderRegistry`.
+Build pydantic-ai agents from the process-wide ProviderRegistry.
 

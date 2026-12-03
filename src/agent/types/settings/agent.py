@@ -7,6 +7,7 @@ from typing import Optional
 
 from fastapi import Request
 
+from agent.types.settings.client_function import ClientFunctionToolSettings
 from agent.types.settings.compaction import CompactionSettings
 from agent.types.settings.knowledge import KnowledgeSettings
 from agent.types.settings.mcp import MCPSettings
@@ -39,6 +40,9 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
     shields: list[ShieldSettings] = field(default_factory=list)
     knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)
     mcp_servers: list[MCPSettings] = field(default_factory=list)
+    client_function_tools: list[ClientFunctionToolSettings] = field(
+        default_factory=list
+    )
 
     @classmethod
     def from_query_request(
@@ -93,8 +97,10 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
         model settings. Shields and knowledge sources include every
         configured entry. Omitted shield ids leave those shields enabled; a
         provided list disables the rest. Omitted tools leave every knowledge
-        source enabled; file search tools select source ids. Client MCP
-        tools become MCP settings. Omitted tools add no MCP servers.
+        source enabled; file search tools select source ids.         Client MCP
+        tools become MCP settings. Client function tools become deferred
+        tools the model can call and the client runs. Omitted tools add no
+        MCP servers or client function tools.
         ``X-LCS-Merge-Server-Tools: true`` also enables every configured
         server. ``tool_choice`` does not change MCP or knowledge selection.
         Skills come from configuration. Compaction uses the same provider
@@ -131,5 +137,8 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             knowledge=KnowledgeSettings.from_responses_request(responses_request),
             mcp_servers=MCPSettings.from_responses_request(
                 request, responses_request, token
+            ),
+            client_function_tools=ClientFunctionToolSettings.from_responses_request(
+                responses_request
             ),
         )

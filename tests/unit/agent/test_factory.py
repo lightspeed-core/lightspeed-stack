@@ -1,10 +1,12 @@
 """Unit tests for assembling a pydantic-ai agent from request settings."""
 
 import pytest
+from pydantic_ai.tools import DeferredToolRequests
 from pytest_mock import MockerFixture, MockType
 
 from agent.factory import AgentFactory
 from agent.types.settings import AgentModelSettings, AgentSettings
+from agent.types.settings.client_function import ClientFunctionToolSettings
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
@@ -13,10 +15,8 @@ from providers.inference.errors import (
 
 
 def _patch_agent(mocker: MockerFixture) -> MockType:
-    """Replace ``Agent`` so ``Agent[object, str](...)`` records the constructor call."""
-    agent_cls = mocker.patch("agent.factory.Agent")
-    agent_cls.__getitem__.return_value = agent_cls
-    return agent_cls
+    """Replace Agent so the constructor call can be asserted."""
+    return mocker.patch("agent.factory.Agent")
 
 
 def _patch_factories(  # pylint: disable=too-many-arguments
@@ -26,6 +26,7 @@ def _patch_factories(  # pylint: disable=too-many-arguments
     shields: list[object] | None = None,
     skills: object | None = None,
     knowledge: object | None = None,
+    client_function: object | None = None,
     compaction: object | None = None,
     persistence: object | None = None,
 ) -> dict[str, MockType]:
@@ -47,6 +48,10 @@ def _patch_factories(  # pylint: disable=too-many-arguments
         "knowledge": mocker.patch(
             "agent.factory.KnowledgeFactory.build_capabilities",
             return_value=knowledge,
+        ),
+        "client_function": mocker.patch(
+            "agent.factory.ClientFunctionToolFactory.build_capability",
+            return_value=client_function,
         ),
         "compaction": mocker.patch(
             "agent.factory.CompactionFactory.build_capability",
@@ -73,6 +78,7 @@ async def test_create_agent_assembles_resolved_capabilities(
     shield_capability = mocker.Mock()
     skill_capability = mocker.Mock()
     knowledge_capability = mocker.Mock()
+    client_function_capability = mocker.Mock()
     compaction_capability = mocker.Mock()
     persistence_capability = mocker.Mock()
     factories = _patch_factories(
@@ -81,6 +87,7 @@ async def test_create_agent_assembles_resolved_capabilities(
         shields=[shield_capability],
         skills=skill_capability,
         knowledge=knowledge_capability,
+        client_function=client_function_capability,
         compaction=compaction_capability,
         persistence=persistence_capability,
     )
@@ -98,18 +105,20 @@ async def test_create_agent_assembles_resolved_capabilities(
     factories["shields"].assert_called_once_with(settings.shields)
     factories["skills"].assert_called_once_with(settings.skills)
     factories["knowledge"].assert_called_once_with(settings.knowledge)
+    factories["client_function"].assert_called_once_with(settings.client_function_tools)
     factories["compaction"].assert_called_once_with(settings.compaction)
     factories["persistence"].assert_called_once_with(settings.step_persistence)
-    agent_cls.__getitem__.assert_called_once_with((object, str))
     agent_cls.assert_called_once_with(
         model=model,
         model_settings=None,
         instructions="Be helpful",
+        output_type=str,
         capabilities=[
             mcp_capability,
             shield_capability,
             skill_capability,
             knowledge_capability,
+            client_function_capability,
             compaction_capability,
             persistence_capability,
         ],
@@ -134,6 +143,7 @@ async def test_create_agent_omits_capabilities_that_were_not_built(
         model=registry.resolve_model_instance.return_value,
         model_settings=None,
         instructions=None,
+        output_type=str,
         capabilities=[],
     )
 
@@ -177,7 +187,34 @@ async def test_create_agent_passes_converted_model_settings(
             "openai_text_verbosity": "low",
         },
         instructions=None,
+        output_type=str,
         capabilities=[],
+    )
+
+
+@pytest.mark.asyncio
+async def test_create_agent_defers_client_function_tools(
+    mocker: MockerFixture,
+) -> None:
+    """Client function tools become a capability and allow deferred output."""
+    registry = mocker.Mock()
+    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    agent_cls = _patch_agent(mocker)
+    client_function_capability = mocker.Mock()
+    factories = _patch_factories(mocker, client_function=client_function_capability)
+    settings = AgentSettings(
+        client_function_tools=[ClientFunctionToolSettings(name="lookup")]
+    )
+
+    await AgentFactory.create_agent(settings)
+
+    factories["client_function"].assert_called_once_with(settings.client_function_tools)
+    agent_cls.assert_called_once_with(
+        model=registry.resolve_model_instance.return_value,
+        model_settings=None,
+        instructions=None,
+        output_type=[str, DeferredToolRequests],
+        capabilities=[client_function_capability],
     )
 
 
