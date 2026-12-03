@@ -97,6 +97,7 @@ def _patch_lifespan_foreign_dependencies(mocker: MockerFixture) -> None:
     mocker.patch("app.main.setup_model_metrics", new=mocker.AsyncMock())
     mocker.patch("app.main.initialize_database")
     mocker.patch("app.main.create_tables")
+    mocker.patch("app.main.get_engine")
     mocker.patch(
         "app.main.shutdown_background_topic_summary_tasks",
         new=mocker.AsyncMock(),
