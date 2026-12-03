@@ -207,6 +207,22 @@ async def test_sends_event_with_shell_history_redacted(
             id="unclosed_block",
         ),
         pytest.param(
+            "<shell_history>echo <shell_history>x</shell_history>\n"
+            "export TOKEN=s3cret</shell_history> after",
+            "<shell_history>[REDACTED]</shell_history> after",
+            id="nested_tags",
+        ),
+        pytest.param(
+            "a <shell_history>echo <shell_history>x</shell_history>\nexport TOKEN=s3cret",
+            "a <shell_history>[REDACTED]</shell_history>",
+            id="nested_tags_unclosed",
+        ),
+        pytest.param(
+            "a </shell_history> b <shell_history>x</shell_history> c",
+            "a </shell_history> b <shell_history>[REDACTED]</shell_history> c",
+            id="stray_closing_tag",
+        ),
+        pytest.param(
             {"tool_results": [{"content": "<shell_history>x</shell_history>"}], "n": 1},
             {
                 "tool_results": [
