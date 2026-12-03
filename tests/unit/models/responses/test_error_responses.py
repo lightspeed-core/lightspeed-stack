@@ -541,7 +541,7 @@ class TestNotFoundResponse:
 
         # Verify example count matches schema examples count
         assert len(examples) == expected_count
-        assert expected_count == 10
+        assert expected_count == 11
 
         # Verify all labeled examples are present
         assert "conversation" in examples
@@ -553,6 +553,7 @@ class TestNotFoundResponse:
         assert "vector store" in examples
         assert "file" in examples
         assert "prompt" in examples
+        assert "prompt version" in examples
         assert "mcp server" in examples
 
         # Verify example structure for one example

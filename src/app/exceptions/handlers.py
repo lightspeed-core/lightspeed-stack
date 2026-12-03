@@ -2,8 +2,12 @@
 
 from fastapi import FastAPI
 
-from app.exceptions.mappings import conversation_exception_handler
+from app.exceptions.mappings import (
+    conversation_exception_handler,
+    prompt_exception_handler,
+)
 from conversations.display_history.errors import ConversationHistoryError
+from prompts.exceptions import PromptError
 
 
 def register_application_exception_handlers(app: FastAPI) -> None:
@@ -16,4 +20,8 @@ def register_application_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         ConversationHistoryError,
         conversation_exception_handler,
+    )
+    app.add_exception_handler(
+        PromptError,
+        prompt_exception_handler,
     )

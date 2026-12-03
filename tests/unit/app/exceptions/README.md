@@ -14,5 +14,5 @@ Tests for application exception handler registration and serialization.
 
 ## [test_mappings.py](test_mappings.py)
 
-Tests for conversation HTTP exception mappings.
+Tests for conversation and prompt HTTP exception mappings.
 
