@@ -3,8 +3,9 @@
 This module implements a guardrail that classifies user questions as
 Kubernetes/OpenShift-related or not (It can be customized to any
 topic as well), using an LLM-based check before the main agent
-processes the request. Invalid questions are rejected with a
-predefined response, bypassing the primary agent entirely.
+processes the request. Invalid questions skip the main model call
+with a predefined response via ``SkipModelRequest``, so streaming
+still receives part events for the refusal.
 """
 
 from __future__ import annotations
@@ -15,20 +16,21 @@ from string import Template
 from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
 
-from pydantic_ai import AgentRunResult, RunContext
-from pydantic_ai._agent_graph import GraphAgentState
-from pydantic_ai.capabilities import WrapRunHandler
+from pydantic_ai import RunContext
+from pydantic_ai.capabilities import WrapModelRequestHandler
 from pydantic_ai.direct import model_request
+from pydantic_ai.exceptions import SkipModelRequest
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     TextPart,
     UserContent,
 )
-from pydantic_ai.models import Model
+from pydantic_ai.models import Model, ModelRequestContext
 from pydantic_ai.models.openai import OpenAIResponsesModelSettings
 
 from client.ogx import AsyncOgxClientHolder
+from constants import DEFAULT_INVALID_QUESTION_RESPONSE
 from log import get_logger
 from models.common.moderation import (
     ShieldModerationBlocked,
@@ -100,57 +102,36 @@ class QuestionValidity(AbstractSafetyCapability):
             rejected=SUBJECT_REJECTED,
         )
 
-    async def wrap_run(
-        self, ctx: RunContext, *, handler: WrapRunHandler
-    ) -> AgentRunResult:
-        """Run the question validity check before delegating to the main agent.
+    def _is_allowed(self, result: ModelResponse) -> bool:
+        """Return whether a classifier response allows the question through."""
+        return result.text is not None and result.text.strip() == SUBJECT_ALLOWED
 
-        Sends the user prompt to the validity model for classification.
-        If the question is allowed, the handler proceeds normally.
-        Otherwise, a rejection response is returned and the main agent
-        is bypassed.
+    def _invalid_question_response_text(self) -> str:
+        """Return the configured refusal text, falling back when it is blank."""
+        response = self.config.invalid_question_response
+        if not response.strip():
+            return DEFAULT_INVALID_QUESTION_RESPONSE
+        return response
 
-        Parameters:
-            ctx: The run context containing the user prompt and usage tracker.
-            handler: The handler that invokes the main agent run.
-
-        Returns:
-            The agent run result, either from the main agent or a rejection.
-
-        """
-        prompt = self._build_prompt(ctx.prompt)
-
-        result = await model_request(
+    async def _classify(
+        self, message: Optional[str | Sequence[UserContent]]
+    ) -> ModelResponse:
+        """Ask the validity model whether the user message is in topic."""
+        return await model_request(
             model=self._model,
-            messages=[ModelRequest.user_text_prompt(prompt)],
+            messages=[ModelRequest.user_text_prompt(self._build_prompt(message))],
         )
 
-        # Include token usage from the question validity request
-        ctx.usage.incr(result.usage)
-
-        if result.text is not None and result.text.strip() == SUBJECT_ALLOWED:
-            return await handler()  # proceed with the real run
-
-        # short-circuit: return the rejection message with shield usage tracked
+    async def _persist_rejection(self, ctx: RunContext) -> None:
+        """Append the rejected user question and refusal to the conversation."""
         user_message = message_to_str(ctx.prompt)
-        state = GraphAgentState(
-            usage=ctx.usage,
-            message_history=[
-                ModelRequest.user_text_prompt(user_message),
-                ModelResponse(
-                    [TextPart(self.config.invalid_question_response)],
-                    finish_reason="stop",
-                ),
-            ],
-        )
-
         conversation_id = extract_conversation_id(ctx.model)
         if conversation_id is not None:
             await append_turn_to_conversation(
                 AsyncOgxClientHolder().get_client(),
                 conversation_id,
                 user_message,
-                self.config.invalid_question_response,
+                self._invalid_question_response_text(),
             )
         else:
             logger.warning(
@@ -158,21 +139,64 @@ class QuestionValidity(AbstractSafetyCapability):
                 "skipping v1/conversation persistence for rejected question."
             )
 
-        return AgentRunResult(
-            output=self.config.invalid_question_response, _state=state
+    def _refusal_response(self) -> ModelResponse:
+        """Return the synthetic main-model response used for a rejected question."""
+        return ModelResponse(
+            [TextPart(self._invalid_question_response_text())],
+            finish_reason="stop",
         )
+
+    async def wrap_model_request(
+        self,
+        ctx: RunContext,
+        *,
+        request_context: ModelRequestContext,
+        handler: WrapModelRequestHandler,
+    ) -> ModelResponse:
+        """Classify the user prompt before the main model request.
+
+        On the first model step, the validity model classifies the prompt.
+        Allowed questions call ``handler`` so the main model runs. Rejected
+        questions persist the turn and raise ``SkipModelRequest`` with the
+        configured refusal, which pydantic-ai replays as stream part events
+        without calling the main model.
+
+        Later model steps (tool loops) skip classification.
+
+        Parameters:
+            ctx: The run context containing the user prompt and usage tracker.
+            request_context: Prepared main-model request context.
+            handler: The handler that invokes the main model.
+
+        Returns:
+            The main model response, or the refusal when the question is
+            rejected (via ``SkipModelRequest``).
+
+        Raises:
+            SkipModelRequest: When the question is off-topic. The exception
+                carries the refusal ``ModelResponse``.
+
+        """
+        if ctx.run_step != 1:
+            return await handler(request_context)
+
+        result = await self._classify(ctx.prompt)
+        ctx.usage.incr(result.usage)
+
+        if self._is_allowed(result):
+            return await handler(request_context)
+
+        await self._persist_rejection(ctx)
+        raise SkipModelRequest(self._refusal_response())
 
     async def run(self, input_text: str) -> ShieldModerationResult:
         """Run question-validity check and return a moderation result."""
-        prompt = self._build_prompt(input_text)
-        result = await model_request(
-            model=self._model, messages=[ModelRequest.user_text_prompt(prompt)]
-        )
+        result = await self._classify(input_text)
 
-        if result.text is not None and result.text.strip() == SUBJECT_ALLOWED:
+        if self._is_allowed(result):
             return ShieldModerationPassed()
 
         return ShieldModerationBlocked(
-            message=self.config.invalid_question_response,
+            message=self._invalid_question_response_text(),
             moderation_id=f"modr-{uuid4()}",
         )
