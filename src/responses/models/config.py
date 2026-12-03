@@ -2,7 +2,11 @@
 
 from typing import Any, Literal, Optional, TypedDict
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from log import get_logger
+
+logger = get_logger(__name__)
 
 
 class ResponseError(BaseModel):
@@ -17,7 +21,30 @@ class ResponsePrompt(BaseModel):
 
     id: str
     variables: Optional[dict[str, str]] = None
-    version: Optional[str] = None
+    version: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Catalog prompt version (positive integer). Omitted values select "
+            "the prompt's default version."
+        ),
+    )
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _coerce_string_version(cls, value: Any) -> Any:
+        """Accept deprecated string integers; invalid strings become None."""
+        if not isinstance(value, str):
+            return value
+        try:
+            parsed = int(value)
+        except ValueError:
+            logger.warning(
+                "Ignoring invalid prompt.version %r; using default version", value
+            )
+            return None
+        logger.warning("prompt.version as string is deprecated; use an integer instead")
+        return parsed
 
 
 class ResponseTextFormat(TypedDict, total=False):

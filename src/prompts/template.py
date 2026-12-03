@@ -98,21 +98,17 @@ def validate_template(template: str, variables: list[str]) -> None:
 
 
 def render_template(prompt_version: PromptVersion, variables: dict[str, str]) -> str:
-    """Render a prompt version by substituting placeholder values.
-
-    Requires a value for every declared variable and rejects any extra keys.
-    The stored PromptVersion is not modified.
+    """Substitute variables into a prompt version template.
 
     Parameters:
-        prompt_version: The validated prompt version to render.
-        variables: Mapping of variable names to their text substitution values.
+        prompt_version: Prompt version to render.
+        variables: Substitution values; undeclared keys are ignored.
 
     Returns:
-        The rendered plain-text string.
+        Rendered plain-text string.
 
     Raises:
-        PromptRenderError: If required variables are missing or unexpected
-            variables are provided.
+        PromptRenderError: If a declared variable is missing.
 
     """
     declared = set(prompt_version.variables)
