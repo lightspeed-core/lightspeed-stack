@@ -1,6 +1,6 @@
 """Prow/OpenShift-specific utility functions for E2E tests.
 
-This module contains all functions that interact with OpenShift via the `oc` CLI
+This one module contains all functions that interact with OpenShift via the `oc` CLI
 and are only used when running tests in the Prow CI environment.
 """
 
