@@ -60,6 +60,10 @@ Handler for REST API call to list available models.
 
 Handler for REST API calls to manage OGX stored prompt templates.
 
+## [local_prompts.py](local_prompts.py)
+
+Handler for locally stored prompt templates (replaces OGX ``prompts`` when mounted).
+
 ## [query.py](query.py)
 
 Handler for REST API call to provide answer to query using Response API.

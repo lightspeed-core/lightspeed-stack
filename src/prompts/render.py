@@ -16,7 +16,8 @@ def render_prompt(prompt: ResponsePrompt) -> str:
         The rendered instruction string.
 
     Raises:
-        PromptNotFoundError: If the prompt or requested version does not exist.
+        PromptNotFoundError: If the prompt does not exist.
+        PromptVersionNotFoundError: If the requested version does not exist.
         PromptRenderError: If required variables are missing.
 
     """

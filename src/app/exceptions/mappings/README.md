@@ -8,3 +8,7 @@ HTTP mappings for application exceptions, one module per API domain.
 
 Map conversation history domain errors to OpenAPI HTTP error bodies.
 
+## [prompts.py](prompts.py)
+
+Map prompt domain errors to OpenAPI HTTP error bodies.
+
