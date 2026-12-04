@@ -11,6 +11,8 @@ When enabled, the service sends telemetry events for:
 
 Events are sent asynchronously in the background and never block or affect the main request flow.
 
+Any `<shell_history>...</shell_history>` block in an event is replaced with `<shell_history>[REDACTED]</shell_history>` before it is sent.
+
 ## Configuration
 
 Add the `splunk` section to your `lightspeed-stack.yaml`:
