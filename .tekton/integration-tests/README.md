@@ -11,6 +11,33 @@ Standard e2e test pipeline using OpenAI as the inference provider. Deploys a sin
 
 E2e test pipeline using a RHEL AI instance (vLLM) as the inference provider.
 
+### RHOAI E2E (`lightspeed-stack-rhoai-test.yaml`)
+
+Library-mode E2E on an ephemeral OpenShift cluster with **in-cluster** KServe vLLM (RHOAI
+operators/DSC), not an external MAPT host.
+
+| Stage | Script / config |
+|-------|-----------------|
+| GPU HyperShift cluster | `provision-cluster` (`compute-node-type` default `g5.2xlarge`) |
+| Full RHOAI E2E | `tests/e2e-prow/rhoai/pipeline.sh` → `pipeline-konflux.sh` (library mode) |
+| OGX profile | `tests/e2e/configs/run-rhoai.yaml` (set inside `pipeline.sh`) |
+| LCS config | `tests/e2e/configuration/library-mode/lightspeed-stack-rhoai.yaml` |
+
+**Konflux registration:** create an `IntegrationTestScenario` (e.g. test name
+`lightspeed-stack-0-8-rhoai-tests`) pointing at
+`.tekton/integration-tests/pipeline/lightspeed-stack-rhoai-test.yaml`.
+
+**Secrets (build cluster namespace):**
+
+- `aws-mapt-credentials` — `HUGGING_FACE_HUB_TOKEN` (same as RHEL AI), **or** optional
+  `huggingface-hub-token` mounted at `/var/run/huggingface`
+- `openai-api-key`, `quay-aipcc-name`, `quay-aipcc-password` — same as OpenAI integration test
+  (`pipeline-konflux.sh` still requires an OpenAI key for unrelated scenarios)
+- vLLM bearer token is **generated per run** inside `pipeline.sh` when not mounted
+
+`pipeline.sh` drops legacy Prow-only steps (OGX image build, second pod, port-forward to `:8321`).
+Optional `RHOAI_PIPELINE_PHASE` (`bootstrap` / `e2e` / `all`) is for local re-runs only.
+
 ## RHEL AI Pipeline — MAPT
 
 [MAPT](https://github.com/redhat-developer/mapt) (Multi-Architecture Provisioning Tool) provisions bare-metal-like cloud instances with GPU support. We use it to spin up RHEL AI instances on AWS with vLLM pre-configured, since the e2e tests need a real GPU-backed inference endpoint that OpenShift ephemeral clusters don't provide.
