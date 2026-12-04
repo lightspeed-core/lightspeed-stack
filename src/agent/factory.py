@@ -16,10 +16,12 @@ from agent.capabilities.mcp.factory import MCPFactory
 from agent.capabilities.shields.factory import ShieldFactory
 from agent.capabilities.skills.factory import SkillFactory
 from agent.capabilities.step_persistence.factory import StepPersistenceFactory
+from agent.metadata import build_resolved_model_metadata
 from agent.types.settings import AgentSettings
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
+    NoModelConfiguredError,
     ProviderNotFoundError,
 )
 from providers.inference.registry import ProviderRegistry
@@ -34,11 +36,15 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
     ) -> Agent[None, str]:
         """Build an agent from the given settings.
 
-        The model is resolved from the process-wide provider registry using
-        ``settings.provider`` and ``settings.model``. MCP servers, shields,
-        skills, knowledge sources, compaction, and step persistence are
-        attached as capabilities from the same settings. A factory result of
-        ``None`` is omitted. Configuration must already be loaded.
+        The provider and model ids are picked by
+        :meth:`ProviderRegistry.resolve_llm_ids` from ``settings.provider`` and
+        ``settings.model`` (either may be ``None``; the registry applies the
+        fallback chain). The resolved ids are attached to the agent as run
+        metadata, readable via :func:`agent.metadata.get_resolved_model` from
+        ``RunContext.metadata`` or ``AgentRunResult.metadata``. MCP servers,
+        shields, skills, knowledge sources, compaction, and step persistence
+        are attached as capabilities from the same settings. A factory result
+        of ``None`` is omitted. Configuration must already be loaded.
 
         Parameters:
             settings: Provider, model, instructions, and capability settings
@@ -51,16 +57,17 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             RuntimeError: If the provider or model cannot be resolved.
 
         """
+        registry = ProviderRegistry()
         try:
-            model = ProviderRegistry().resolve_model_instance(
-                "llm",
-                settings.provider,
-                settings.model,
+            provider_id, model_id = registry.resolve_llm_ids(
+                settings.provider, settings.model
             )
+            model = registry.resolve_model_instance("llm", provider_id, model_id)
         except (
             ProviderNotFoundError,
             ModelNotAvailableError,
             ModelTypeNotSupportedError,
+            NoModelConfiguredError,
         ) as exc:
             raise RuntimeError(
                 "Could not resolve model for agent "
@@ -80,5 +87,8 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
         ]
 
         return Agent(
-            model=model, instructions=settings.instructions, capabilities=capabilities
+            model=model,
+            instructions=settings.instructions,
+            capabilities=capabilities,
+            metadata=build_resolved_model_metadata(provider_id, model_id),
         )
