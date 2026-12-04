@@ -21,11 +21,7 @@ from agent.capabilities.shields.factory import ShieldFactory
 from agent.capabilities.skills.factory import SkillFactory
 from agent.capabilities.step_persistence.factory import StepPersistenceFactory
 from agent.types.settings import AgentSettings
-from providers.inference.errors import (
-    ModelNotAvailableError,
-    ModelTypeNotSupportedError,
-    ProviderNotFoundError,
-)
+from models.common.agents import AgentRunDeps
 from providers.inference.registry import ProviderRegistry
 
 
@@ -35,7 +31,7 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
     @staticmethod
     async def create_agent(
         settings: AgentSettings,
-    ) -> Agent[None, Any]:
+    ) -> Agent[AgentRunDeps, Any]:
         """Build an agent from the given settings.
 
         The model is resolved from the process-wide provider registry using
@@ -54,26 +50,7 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
         Returns:
             An agent bound to the resolved model and assembled capabilities.
 
-        Raises:
-            RuntimeError: If the provider or model cannot be resolved.
-
         """
-        try:
-            model = ProviderRegistry().resolve_model_instance(
-                "llm",
-                settings.provider,
-                settings.model,
-            )
-        except (
-            ProviderNotFoundError,
-            ModelNotAvailableError,
-            ModelTypeNotSupportedError,
-        ) as exc:
-            raise RuntimeError(
-                "Could not resolve model for agent "
-                f"(provider={settings.provider} model={settings.model})"
-            ) from exc
-
         raw_capabilities = (
             *(await MCPFactory.build_capabilities(settings.mcp_servers)),
             *ShieldFactory.build_capabilities(settings.shields),
@@ -87,6 +64,11 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             capability for capability in raw_capabilities if capability is not None
         ]
 
+        model = (
+            ProviderRegistry()
+            .get_provider(settings.provider)
+            .get_model_instance(settings.model, "llm")
+        )
         model_settings = settings.model_settings.to_model_settings()
         output_type: Any = (
             [str, DeferredToolRequests] if settings.client_function_tools else str
@@ -97,5 +79,6 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             model_settings=model_settings,
             instructions=settings.instructions,
             output_type=output_type,
+            deps_type=AgentRunDeps,
             capabilities=capabilities,
         )

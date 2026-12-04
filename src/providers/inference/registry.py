@@ -12,6 +12,7 @@ from providers.inference.azure.provider import AzureInferenceProvider
 from providers.inference.bedrock.provider import BedrockInferenceProvider
 from providers.inference.errors import (
     DefaultModelNotAvailableError,
+    ModelNotAvailableError,
     NoModelConfiguredError,
     ProviderNotFoundError,
 )
@@ -143,6 +144,57 @@ class ProviderRegistry(metaclass=Singleton):
             models.extend(provider.list_catalog_models(model_type=model_type))
         return models
 
+    def resolve_catalog_model_ids(
+        self,
+        model_type: ModelType,
+        provider_id: Optional[ProviderId] = None,
+        model_id: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> tuple[str, str]:
+        """Resolve user-facing catalog provider and model ids.
+
+        Embedding and rerank require both ``provider_id`` and ``model_id``.
+        For llm those ids may be omitted; resolution then falls through
+        conversation last-used, configured defaults, then the first available llm.
+
+        Args:
+            model_type: Required model capability to resolve.
+            provider_id: Local provider id; required for embedding and rerank.
+            model_id: Local catalog model name; required for embedding and rerank.
+            conversation_id: Optional conversation used for llm last-used fallback.
+
+        Returns:
+            The chosen ``(provider_id, catalog_model_name)`` pair.
+
+        Raises:
+            ProviderNotFoundError: Explicit provider id is not registered.
+            ModelNotAvailableError: Explicit model is missing from the catalog.
+            NoModelConfiguredError: No llm remains after soft fallbacks.
+
+        """
+        if provider_id is not None and model_id is not None:
+            provider = self.find_provider(provider_id)
+            if provider is None:
+                raise ProviderNotFoundError(provider_id)
+            if provider.get_catalog_model(model_id, model_type) is None:
+                raise ModelNotAvailableError(model_id, model_type, provider_id)
+            return provider_id, model_id
+
+        if last_used := conversation_last_used(conversation_id):
+            last_provider_id, last_model_id = last_used
+            if self._is_llm_available(last_provider_id, last_model_id):
+                return last_provider_id, last_model_id
+
+        if defaults := configured_defaults():
+            default_provider_id, default_model_id = defaults
+            if self._is_llm_available(default_provider_id, default_model_id):
+                return default_provider_id, default_model_id
+
+        if catalog_pair := self._first_available_llm_catalog_pair():
+            return catalog_pair
+
+        raise NoModelConfiguredError("llm")
+
     @overload
     def resolve_model_instance(
         self,
@@ -196,49 +248,12 @@ class ProviderRegistry(metaclass=Singleton):
             NoModelConfiguredError: No llm remains after soft fallbacks.
 
         """
-        if provider_id is not None and model_id is not None:
-            return self._get_model_instance(provider_id, model_id, model_type)
-
-        # Soft fallbacks (llm only): conversation last-used → defaults → first llm.
-        if last_used := conversation_last_used(conversation_id):
-            last_provider_id, last_model_id = last_used
-            if self._is_llm_available(last_provider_id, last_model_id):
-                return self._get_model_instance(last_provider_id, last_model_id, "llm")
-
-        if defaults := configured_defaults():
-            default_provider_id, default_model_id = defaults
-            if self._is_llm_available(default_provider_id, default_model_id):
-                return self._get_model_instance(
-                    default_provider_id, default_model_id, "llm"
-                )
-
-        if instance := self._first_available_llm():
-            return instance
-
-        raise NoModelConfiguredError("llm")
-
-    def _get_model_instance(
-        self,
-        provider_id: ProviderId,
-        model_id: str,
-        model_type: ModelType,
-    ) -> Model | EmbeddingModel | CrossEncoder:
-        """Get a typed model instance from a registered provider.
-
-        Args:
-            provider_id: Local provider id.
-            model_id: Local catalog model name.
-            model_type: Required model capability.
-
-        Returns:
-            The instantiated model for the requested type.
-
-        Raises:
-            ProviderNotFoundError: Provider id is not registered.
-            ModelNotAvailableError: Model id is not in the catalog.
-
-        """
-        return self.get_provider(provider_id).get_model_instance(model_id, model_type)
+        resolved_provider_id, resolved_model_id = self.resolve_catalog_model_ids(
+            model_type, provider_id, model_id, conversation_id
+        )
+        return self.get_provider(resolved_provider_id).get_model_instance(
+            resolved_model_id, model_type
+        )
 
     def _is_llm_available(self, provider_id: ProviderId, model_id: str) -> bool:
         """Return whether an llm catalog pair exists for the provider.
@@ -255,15 +270,16 @@ class ProviderRegistry(metaclass=Singleton):
             return provider.get_catalog_model(model_id, "llm") is not None
         return False
 
-    def _first_available_llm(self) -> Optional[Model]:
-        """Return the first llm instance from registration order.
+    def _first_available_llm_catalog_pair(self) -> Optional[tuple[str, str]]:
+        """Return the first llm catalog pair from registration order.
 
         Returns:
-            The first available llm instance, or None when the catalog has none.
+            ``(provider_id, catalog_model_name)``, or None when the catalog has
+            no llm.
 
         """
         for provider in self.list_providers():
             models = provider.list_catalog_models(model_type="llm")
             if models:
-                return provider.get_model_instance(models[0].name, "llm")
+                return provider.provider_id, models[0].name
         return None

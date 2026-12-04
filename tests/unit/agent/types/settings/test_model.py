@@ -8,6 +8,7 @@ from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
 from agent.types.settings.model import AgentModelSettings
+from configuration import configuration
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from responses.models import (
@@ -34,9 +35,12 @@ def test_from_responses_request_minimal_request() -> None:
         ResponsesRequest(input="hello")
     )
 
-    assert settings == AgentModelSettings()
+    assert settings == AgentModelSettings(
+        max_tool_calls=configuration.inference.max_tool_calls,
+        max_infer_iters=configuration.inference.max_infer_iters,
+    )
     assert settings.to_model_settings() is None
-    assert settings.to_usage_limits() is None
+    assert settings.to_usage_limits() is not None
 
 
 def test_from_responses_request_maps_generation_fields() -> None:

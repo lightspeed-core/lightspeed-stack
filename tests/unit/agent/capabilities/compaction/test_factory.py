@@ -22,7 +22,7 @@ def _install(
     compaction: CompactionConfiguration | None = None,
 ) -> tuple[MockType, MockType]:
     """Patch configuration, model resolution, and the tiered compaction builder."""
-    config = compaction or CompactionConfiguration(enabled=True)
+    config = compaction or CompactionConfiguration.model_construct(enabled=True)
     mocker.patch(
         "agent.capabilities.compaction.factory.configuration",
         SimpleNamespace(compaction=config, inference=INFERENCE),
@@ -86,7 +86,7 @@ def test_resolved_model_is_passed_to_the_tiered_builder(
     The window is resolved for the summarizer model (LCORE-4764) and the
     factory returns whatever the builder produces.
     """
-    compaction = CompactionConfiguration(
+    compaction = CompactionConfiguration.model_construct(
         enabled=True,
         threshold_ratio=0.8,
         buffer_turns=2,
