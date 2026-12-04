@@ -130,41 +130,25 @@ def patch_recording_metrics_fixture(mocker: MockerFixture) -> None:
 class TestGetAgentFinishReason:
     """Tests for get_agent_finish_reason."""
 
-    def test_returns_success_for_stop(self) -> None:
-        """Test a normal stop finish reason maps to SUCCESS."""
+    @pytest.mark.parametrize(
+        ("finish_reason", "expected"),
+        [
+            ("stop", AgentFinishReason.SUCCESS),
+            ("tool_call", AgentFinishReason.SUCCESS),
+            ("length", AgentFinishReason.LENGTH),
+            ("content_filter", AgentFinishReason.CONTENT_FILTER),
+            (None, AgentFinishReason.ERROR),
+        ],
+    )
+    def test_maps_model_finish_reason(
+        self, finish_reason: Optional[FinishReason], expected: AgentFinishReason
+    ) -> None:
+        """Model finish reasons map onto AgentFinishReason, including tool_call."""
         response = ModelResponse(
             parts=[TextPart(content="done")],
-            finish_reason="stop",
+            finish_reason=finish_reason,
         )
-
-        assert get_agent_finish_reason(response) == AgentFinishReason.SUCCESS
-
-    def test_returns_length_finish_reason(self) -> None:
-        """Test length finish reason is preserved."""
-        response = ModelResponse(
-            parts=[TextPart(content="truncated")],
-            finish_reason="length",
-        )
-
-        assert get_agent_finish_reason(response) == AgentFinishReason.LENGTH
-
-    def test_returns_content_filter_finish_reason(self) -> None:
-        """Test content_filter finish reason is preserved."""
-        response = ModelResponse(
-            parts=[TextPart(content="")],
-            finish_reason="content_filter",
-        )
-
-        assert get_agent_finish_reason(response) == AgentFinishReason.CONTENT_FILTER
-
-    def test_returns_error_when_finish_reason_missing(self) -> None:
-        """Test missing finish reason maps to ERROR."""
-        response = ModelResponse(
-            parts=[TextPart(content="partial")],
-            finish_reason=None,
-        )
-
-        assert get_agent_finish_reason(response) == AgentFinishReason.ERROR
+        assert get_agent_finish_reason(response) == expected
 
     def test_returns_cancelled_from_provider_details(self) -> None:
         """Test provider_details cancelled overrides the model finish reason."""
@@ -240,6 +224,18 @@ class TestExtractAgentTokenUsage:
         )
 
 
+def _turn_summary(run_result: Any, **kwargs: Any) -> Any:
+    """Build a turn summary with shared defaults for this module's tests."""
+    params = {
+        "model_id": "provider1/model1",
+        "endpoint_path": ENDPOINT_PATH_QUERY,
+        "vector_store_ids": [],
+        "rag_id_mapping": {},
+    }
+    params.update(kwargs)
+    return build_turn_summary_from_agent_run(run_result, **params)
+
+
 class TestBuildTurnSummaryFromAgentRun:
     """Tests for build_turn_summary_from_agent_run."""
 
@@ -287,13 +283,7 @@ class TestBuildTurnSummaryFromAgentRun:
             new_messages=[model_response, ModelRequest(parts=[function_return])],
         )
 
-        summary = build_turn_summary_from_agent_run(
-            run_result,
-            model_id="provider1/model1",
-            endpoint_path=ENDPOINT_PATH_QUERY,
-            vector_store_ids=[],
-            rag_id_mapping={},
-        )
+        summary = _turn_summary(run_result)
 
         assert summary.llm_response == llm_text
         assert summary.id == "resp-agent-1"
@@ -311,22 +301,33 @@ class TestBuildTurnSummaryFromAgentRun:
             "function_call_output",
         }
 
+    @pytest.mark.usefixtures("patch_recording_metrics")
+    def test_length_finish_returns_summary_when_raise_on_failure_is_false(
+        self,
+        make_agent_run_result: Callable[..., Any],
+    ) -> None:
+        """raise_on_failure=False keeps the summary for non-success finish reasons."""
+        run_result = make_agent_run_result(
+            content="truncated answer",
+            finish_reason="length",
+            input_tokens=8,
+            output_tokens=4,
+        )
+
+        summary = _turn_summary(run_result, raise_on_failure=False)
+
+        assert summary.llm_response == "truncated answer"
+        assert summary.token_usage.input_tokens == 8
+        assert summary.token_usage.output_tokens == 4
+        assert summary.token_usage.llm_calls == 1
+
     def test_raises_http_exception_on_length_finish_reason(
         self,
         make_agent_run_result: Callable[..., Any],
     ) -> None:
         """Test non-success finish reason raises HTTPException."""
-        run_result = make_agent_run_result(finish_reason="length")
-
         with pytest.raises(HTTPException) as exc_info:
-            build_turn_summary_from_agent_run(
-                run_result,
-                model_id="provider1/model1",
-                endpoint_path=ENDPOINT_PATH_QUERY,
-                vector_store_ids=[],
-                rag_id_mapping={},
-            )
-
+            _turn_summary(make_agent_run_result(finish_reason="length"))
         assert exc_info.value.status_code == 413
 
     def test_raises_http_exception_on_missing_finish_reason(
@@ -341,14 +342,7 @@ class TestBuildTurnSummaryFromAgentRun:
         )
 
         with pytest.raises(HTTPException) as exc_info:
-            build_turn_summary_from_agent_run(
-                run_result,
-                model_id="provider1/model1",
-                endpoint_path=ENDPOINT_PATH_QUERY,
-                vector_store_ids=[],
-                rag_id_mapping={},
-            )
-
+            _turn_summary(run_result)
         assert exc_info.value.status_code == 500
 
 

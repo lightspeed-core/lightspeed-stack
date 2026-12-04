@@ -7,8 +7,9 @@ from ogx_api.openai_responses import OpenAIResponseMessage
 from ogx_client.models.open_ai_response_message11_variants import (
     OpenAIResponseMessage11Variants as ConversationItem,
 )
+from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import ModelResponse, TextPart
-from pytest_mock import MockerFixture
+from pydantic_ai.run import AgentRunResult
 
 from utils.blocked_turns import (
     BLOCKED_ITEM_ID_PREFIX,
@@ -103,16 +104,32 @@ def test_mark_blocked_gives_every_message_a_new_blocked_id() -> None:
     assert "id" not in items[2]
 
 
-def test_shield_refusal_of_reads_the_flag_a_shield_sets(mocker: MockerFixture) -> None:
+def _run_with_response(response: ModelResponse) -> AgentRunResult[str]:
+    """Build an agent run whose last model response is ``response``."""
+    run = AgentRunResult(output="")  # type: ignore[arg-type]
+    run._state.message_history = [response]  # pylint: disable=protected-access
+    return run
+
+
+def test_shield_refusal_of_reads_the_flag_a_shield_sets() -> None:
     """Only a run whose last response carries the flag was rejected by a shield."""
     refusal = ModelResponse(
         [TextPart("refused")], metadata={SHIELD_BLOCKED_METADATA_KEY: True}
     )
 
-    assert shield_refusal_of(mocker.Mock(response=refusal)) == "refused"
+    assert shield_refusal_of(_run_with_response(refusal)) == "refused"
     assert (
-        shield_refusal_of(mocker.Mock(response=ModelResponse([TextPart("answer")])))
+        shield_refusal_of(_run_with_response(ModelResponse([TextPart("answer")])))
         is None
     )
-    # a test double that answers every attribute is not a rejected run
-    assert shield_refusal_of(mocker.MagicMock()) is None
+    assert shield_refusal_of(RunCancelled("cancelled", run_id="run-1")) is None
+    assert shield_refusal_of(None) is None
+
+
+def test_shield_refusal_of_reads_cancelled_run_message_history() -> None:
+    """Cancelled runs expose the same last-response metadata as completed runs."""
+    refusal = ModelResponse(
+        [TextPart("refused")], metadata={SHIELD_BLOCKED_METADATA_KEY: True}
+    )
+    cancelled = RunCancelled("stopped", messages=[refusal], run_id="run-1")
+    assert shield_refusal_of(cancelled) == "refused"

@@ -333,7 +333,6 @@ async def _handle_query_with_tracing(
         attachments=query_request.attachments,
         skip_userid_check=_skip_userid_check,
         topic_summary=topic_summary,
-        artifacts=agent_artifacts,
     )
     # Emit turn persisted event immediately after storing
     add_span_event(root_span, SpanEvents.TURN_PERSISTED)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from enum import StrEnum
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from fastapi import HTTPException
 from ogx_client import ApiException, AsyncOgxClient
@@ -86,6 +86,8 @@ def get_agent_finish_reason(response: ModelResponse) -> AgentFinishReason:
         return AgentFinishReason.CANCELLED
     if response.finish_reason is None:
         return AgentFinishReason.ERROR
+    if response.finish_reason == "tool_call":
+        return AgentFinishReason.SUCCESS
     return AgentFinishReason(response.finish_reason)
 
 
@@ -160,12 +162,13 @@ def extract_agent_token_usage(
 
 
 def build_turn_summary_from_agent_run(
-    run_result: AgentRunResult[str],
+    run_result: AgentRunResult[Any],
     *,
     model_id: str,
     endpoint_path: str,
     vector_store_ids: list[str],
     rag_id_mapping: dict[str, str],
+    raise_on_failure: bool = True,
 ) -> TurnSummary:
     """Build a turn summary from a completed agent run.
 
@@ -175,16 +178,19 @@ def build_turn_summary_from_agent_run(
         endpoint_path: Endpoint path used for metric labeling.
         vector_store_ids: Vector store IDs used for source mapping.
         rag_id_mapping: Mapping from vector store IDs to user-facing source labels.
+        raise_on_failure: When True, non-success finish reasons become HTTP errors.
+            Responses keeps the summary and lets the projector emit the terminal
+            event.
 
     Returns:
         Turn summary with text, tools, RAG metadata, and token usage.
 
     Raises:
-        HTTPException: When the run failed.
+        HTTPException: When the run failed and ``raise_on_failure`` is True.
 
     """
     finish_reason = get_agent_finish_reason(run_result.response)
-    if finish_reason != AgentFinishReason.SUCCESS:
+    if raise_on_failure and finish_reason != AgentFinishReason.SUCCESS:
         error_response = get_finish_reason_error(finish_reason, model_id)
         raise HTTPException(**error_response.model_dump())
 

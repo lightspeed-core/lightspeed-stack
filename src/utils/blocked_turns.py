@@ -25,6 +25,10 @@ import secrets
 from collections.abc import Sequence
 from typing import Any, Final, Optional
 
+from pydantic_ai.messages import ModelResponse
+
+from conversations.display_history.agentic.projection import AgentRunOutcome
+
 BLOCKED_ITEM_ID_PREFIX: Final[str] = "msg_blocked_"
 """Start of the id of every message that belongs to a blocked turn."""
 
@@ -108,25 +112,30 @@ def mark_blocked(items: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def shield_refusal_of(run_result: Any) -> Optional[str]:
-    """Return the refusal of an agent run, when a shield rejected the run.
-
-    The flag is read from the metadata of the last response of the run.
-    pydantic-ai keeps that metadata for the application and does not send it
-    to a model.
-
-    Parameters:
-        run_result: The result of the agent run.
-
-    Returns:
-        The refusal text when the last response carries
-        ``SHIELD_BLOCKED_METADATA_KEY``, else ``None``.
-
-    """
-    response: Any = getattr(run_result, "response", None)
-    metadata = getattr(response, "metadata", None)
+def _shield_refusal_from_response(response: ModelResponse) -> Optional[str]:
+    """Read shield refusal text from a model response when the blocked flag is set."""
+    metadata = response.metadata
     if not isinstance(metadata, dict):
         return None
     if metadata.get(SHIELD_BLOCKED_METADATA_KEY) is not True:
         return None
     return response.text or ""
+
+
+def shield_refusal_of(run_result: AgentRunOutcome | None) -> Optional[str]:
+    """Return shield refusal text from the last model response of an agent run.
+
+    Args:
+        run_result: Completed run, cancelled run with history, or None.
+
+    Returns:
+        Refusal text when the shield blocked flag is set, else None.
+
+    """
+    if run_result is None:
+        return None
+    try:
+        response = run_result.response
+    except ValueError:
+        return None
+    return _shield_refusal_from_response(response)
