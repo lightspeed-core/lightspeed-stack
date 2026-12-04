@@ -8,8 +8,12 @@ request.
 
 from __future__ import annotations
 
-from pydantic_ai import Agent
+from typing import Any
 
+from pydantic_ai import Agent
+from pydantic_ai.tools import DeferredToolRequests
+
+from agent.capabilities.client_function.factory import ClientFunctionToolFactory
 from agent.capabilities.compaction.factory import CompactionFactory
 from agent.capabilities.knowledge.factory import KnowledgeFactory
 from agent.capabilities.mcp.factory import MCPFactory
@@ -31,14 +35,17 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
     @staticmethod
     async def create_agent(
         settings: AgentSettings,
-    ) -> Agent[None, str]:
+    ) -> Agent[None, Any]:
         """Build an agent from the given settings.
 
         The model is resolved from the process-wide provider registry using
         ``settings.provider`` and ``settings.model``. MCP servers, shields,
-        skills, knowledge sources, compaction, and step persistence are
-        attached as capabilities from the same settings. A factory result of
-        ``None`` is omitted. Configuration must already be loaded.
+        skills, knowledge sources, client function tools, compaction, and
+        step persistence are attached as capabilities from the same
+        settings. A factory result of ``None`` is omitted. Client function
+        tools are deferred for the client to run, so the output type includes
+        DeferredToolRequests when any are present. Configuration must
+        already be loaded.
 
         Parameters:
             settings: Provider, model, instructions, and capability settings
@@ -72,6 +79,7 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
             *ShieldFactory.build_capabilities(settings.shields),
             SkillFactory.build_capabilities(settings.skills),
             KnowledgeFactory.build_capabilities(settings.knowledge),
+            ClientFunctionToolFactory.build_capability(settings.client_function_tools),
             CompactionFactory.build_capability(settings.compaction),
             StepPersistenceFactory.build_capability(settings.step_persistence),
         )
@@ -80,10 +88,14 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
         ]
 
         model_settings = settings.model_settings.to_model_settings()
+        output_type: Any = (
+            [str, DeferredToolRequests] if settings.client_function_tools else str
+        )
 
-        return Agent[object, str](
+        return Agent(
             model=model,
             model_settings=model_settings,
             instructions=settings.instructions,
+            output_type=output_type,
             capabilities=capabilities,
         )
