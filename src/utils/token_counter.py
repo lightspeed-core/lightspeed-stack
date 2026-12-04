@@ -1,6 +1,10 @@
 """Helper classes to count tokens sent and received by the LLM."""
 
+from __future__ import annotations as _annotations
+
 from dataclasses import dataclass
+
+from pydantic_ai import RunUsage
 
 from log import get_logger
 
@@ -24,7 +28,7 @@ class TokenCounter:
     input_tokens_counted: int = 0
     llm_calls: int = 0
 
-    def __add__(self, other: "TokenCounter") -> "TokenCounter":
+    def __add__(self, other: TokenCounter) -> TokenCounter:
         """Return the usage of two sets of LLM calls taken together.
 
         Parameters:
@@ -56,4 +60,22 @@ class TokenCounter:
             f"output_tokens: {self.output_tokens} "
             f"counted: {self.input_tokens_counted} "
             f"LLM calls: {self.llm_calls}"
+        )
+
+    @staticmethod
+    def from_run_usage(usage: RunUsage) -> TokenCounter:
+        """Build a token counter from a pydantic-ai run's usage.
+
+        Parameters:
+            usage: Token usage reported by a pydantic-ai agent run.
+
+        Returns:
+            TokenCounter with the run's input and output tokens. ``llm_calls``
+            is the run's request count, but at least 1.
+
+        """
+        return TokenCounter(
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            llm_calls=max(usage.requests, 1),
         )
