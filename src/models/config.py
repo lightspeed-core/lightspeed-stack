@@ -3211,11 +3211,149 @@ class OkpConfiguration(ConfigurationBase):
     )
 
 
+class DynamicRagConfiguration(ConfigurationBase):
+    """Writable database shared by every runtime vector store.
+
+    One object, not a list. Stores created through the vector-store API live
+    in this database and use this embedding model. The block is omitted when
+    runtime stores are not used.
+
+    Attributes:
+        backend: ``faiss`` (one sqlite file) or ``pgvector`` (one PostgreSQL
+            database).
+        embedding_model: Model used to ingest documents and embed queries.
+        embedding_dimension: Dimensionality of those embedding vectors.
+        relevance_cutoff_score: Minimum raw similarity score returned from a
+            runtime store.
+        score_multiplier: Weight applied after merged matches are ranked.
+        db_path: Sqlite file for the FAISS backend.
+        host: PostgreSQL host for the pgvector backend.
+        port: PostgreSQL port for the pgvector backend.
+        db: PostgreSQL database name for the pgvector backend.
+        user: PostgreSQL user for the pgvector backend.
+        password: PostgreSQL password for the pgvector backend.
+
+    """
+
+    backend: Literal["faiss", "pgvector"] = Field(
+        ...,
+        title="Backend",
+        description=(
+            "Vector database that holds every runtime store. "
+            "'faiss' uses one sqlite file. 'pgvector' uses one PostgreSQL database."
+        ),
+    )
+
+    embedding_model: str = Field(
+        constants.DEFAULT_EMBEDDING_MODEL,
+        min_length=1,
+        title="Embedding model",
+        description=(
+            "Embedding model used to ingest documents and search every runtime store."
+        ),
+    )
+
+    embedding_dimension: PositiveInt = Field(
+        constants.DEFAULT_EMBEDDING_DIMENSION,
+        title="Embedding dimension",
+        description="Dimensionality of embedding vectors for every runtime store.",
+    )
+
+    relevance_cutoff_score: float = Field(
+        constants.DEFAULT_BYOK_RAG_RELEVANCE_CUTOFF_SCORE,
+        gt=0,
+        title="Relevance cutoff score",
+        description="Minimum raw similarity score to return from a runtime store.",
+    )
+
+    score_multiplier: float = Field(
+        constants.DEFAULT_SCORE_MULTIPLIER,
+        gt=0,
+        title="Score multiplier",
+        description=(
+            "Weight applied to runtime-store scores after merged matches are ranked."
+        ),
+    )
+
+    db_path: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        title="DB path",
+        description=(
+            "Sqlite file that holds every runtime store. Required when backend is faiss."
+        ),
+    )
+
+    host: Optional[str] = Field(
+        default=None,
+        title="PostgreSQL host",
+        description="PostgreSQL host. Defaults to ${env.POSTGRES_HOST} for pgvector.",
+    )
+
+    port: Optional[str | int] = Field(
+        default=None,
+        title="PostgreSQL port",
+        description=(
+            "PostgreSQL port. Defaults to ${env.POSTGRES_PORT} for pgvector. "
+            "Accepts string placeholders and integer values."
+        ),
+    )
+
+    db: Optional[str] = Field(
+        default=None,
+        title="PostgreSQL database",
+        description=(
+            "PostgreSQL database name. Defaults to ${env.POSTGRES_DATABASE} for pgvector."
+        ),
+    )
+
+    user: Optional[str] = Field(
+        default=None,
+        title="PostgreSQL user",
+        description="PostgreSQL user. Defaults to ${env.POSTGRES_USER} for pgvector.",
+    )
+
+    password: Optional[SecretStr] = Field(
+        default=None,
+        title="PostgreSQL password",
+        description=(
+            "PostgreSQL password. Defaults to ${env.POSTGRES_PASSWORD} for pgvector."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def validate_backend_fields(self) -> Self:
+        """Require a FAISS path, or fill pgvector connection defaults.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ValueError: If the FAISS backend has no ``db_path``.
+
+        """
+        if self.backend == "faiss":
+            if not self.db_path:
+                raise ValueError("db_path is required when backend is 'faiss'")
+            return self
+        pgvector_defaults: dict[str, str | SecretStr] = {
+            "host": "${env.POSTGRES_HOST}",
+            "port": "${env.POSTGRES_PORT}",
+            "db": "${env.POSTGRES_DATABASE}",
+            "user": "${env.POSTGRES_USER}",
+            "password": SecretStr("${env.POSTGRES_PASSWORD}"),
+        }
+        for field_name, default_value in pgvector_defaults.items():
+            if getattr(self, field_name) is None:
+                object.__setattr__(self, field_name, default_value)
+        return self
+
+
 class RagConfiguration(ConfigurationBase):
     """Unified RAG configuration.
 
-    Groups all RAG-related settings: BYOK stores, OKP provider, and
-    retrieval strategies (inline and tool).
+    Groups all RAG-related settings: BYOK stores, OKP provider, retrieval
+    strategies (inline and tool), and the optional dynamic store database.
     """
 
     byok: ByokConfiguration = Field(
@@ -3236,6 +3374,38 @@ class RagConfiguration(ConfigurationBase):
         title="Retrieval configuration",
         description="Inline and tool retrieval strategy settings.",
     )
+
+    dynamic: Optional[DynamicRagConfiguration] = Field(
+        default=None,
+        title="Dynamic RAG configuration",
+        description=(
+            "Optional writable database for runtime vector stores. "
+            "When omitted, creating vector stores at runtime is unavailable. "
+            "Runtime store names are not retrieval source ids."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def validate_dynamic_db_path(self) -> Self:
+        """Reject a dynamic FAISS file that is also a static BYOK corpus.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ValueError: If ``rag.dynamic.db_path`` equals a BYOK ``db_path``.
+
+        """
+        dynamic = self.dynamic
+        if dynamic is None or dynamic.backend != "faiss" or not dynamic.db_path:
+            return self
+        byok_paths = {store.db_path for store in self.byok.stores if store.db_path}
+        if dynamic.db_path in byok_paths:
+            raise ValueError(
+                "rag.dynamic.db_path must not equal a rag.byok.stores db_path; "
+                f"got {dynamic.db_path!r}"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_retrieval_sources(self) -> Self:

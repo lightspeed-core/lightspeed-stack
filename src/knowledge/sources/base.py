@@ -6,7 +6,8 @@ from typing import Literal, Optional
 
 from pydantic_ai.embeddings import Embedder, EmbeddingSettings
 
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.errors import VectorStoreReadOnlyError
+from knowledge.types import KnowledgeDocument, KnowledgeMatch, KnowledgeReadiness
 
 
 @dataclass
@@ -47,8 +48,12 @@ class KnowledgeSource(ABC):
         """Check the readiness of the knowledge source."""
 
 
-class VectorStore(ABC):  # pylint: disable=too-few-public-methods
-    """Vector store to search by embedding vector."""
+class VectorStore(ABC):
+    """Vector store to search by embedding vector.
+
+    ``add_document`` and ``remove_document`` write one store. A read-only
+    store raises :class:`~knowledge.errors.VectorStoreReadOnlyError`.
+    """
 
     @abstractmethod
     async def search(
@@ -65,6 +70,34 @@ class VectorStore(ABC):  # pylint: disable=too-few-public-methods
             threshold: The minimum similarity score to return.
 
         """
+
+    async def add_document(self, document: KnowledgeDocument) -> None:
+        """Add one document to this store.
+
+        Args:
+            document: Document text to chunk, embed, and store.
+
+        Raises:
+            VectorStoreReadOnlyError: This store does not accept writes.
+
+        """
+        raise VectorStoreReadOnlyError(type(self).__name__)
+
+    async def remove_document(self, document_id: str) -> bool:
+        """Remove one document and its chunks from this store.
+
+        Args:
+            document_id: Document id passed to ``add_document``.
+
+        Returns:
+            True when the document was stored here.
+
+        Raises:
+            VectorStoreReadOnlyError: This store does not accept writes.
+
+        """
+        del document_id
+        raise VectorStoreReadOnlyError(type(self).__name__)
 
 
 @dataclass
@@ -101,6 +134,27 @@ class VectorStoreKnowledgeSource(KnowledgeSource):
             limit=self.max_matches,
             threshold=self.score_threshold,
         )
+
+    async def add_document(self, document: KnowledgeDocument) -> None:
+        """Add one document through this source's vector store.
+
+        Args:
+            document: Document text to chunk, embed, and store.
+
+        """
+        await self.store.add_document(document)
+
+    async def remove_document(self, document_id: str) -> bool:
+        """Remove one document through this source's vector store.
+
+        Args:
+            document_id: Document id passed to ``add_document``.
+
+        Returns:
+            True when the document was stored in this source.
+
+        """
+        return await self.store.remove_document(document_id)
 
     @abstractmethod
     async def readiness(self) -> KnowledgeReadiness:
