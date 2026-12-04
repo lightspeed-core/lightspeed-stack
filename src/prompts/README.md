@@ -8,6 +8,10 @@ Prompts module for the versioned prompt catalog.
 
 Domain exceptions for the prompts module.
 
+## [render.py](render.py)
+
+Public helper that loads a stored prompt reference and returns the rendered instruction string.
+
 ## [store.py](store.py)
 
 Store operations for the versioned prompt catalog.

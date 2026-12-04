@@ -12,7 +12,7 @@ This guide describes how to run, extend, and understand the Lightspeed Core Stac
 4. [Granite Guardian: mock (CI) vs real model (local)](#granite-guardian-mock-ci-vs-real-model-local)
 5. [Running OKP RAG tests locally](#running-okp-rag-tests-locally)
 6. [Environment Variables](#environment-variables)
-7. [Deployment Modes: Server vs Library](#deployment-modes-server-vs-library)
+7. [Deployment mode (library only)](#deployment-mode-library-only)
 8. [Tags and Hooks](#tags-and-hooks)
 9. [Configuration Files](#configuration-files)
 10. [Feature Files and Steps](#feature-files-and-steps)
@@ -38,7 +38,7 @@ This guide describes how to run, extend, and understand the Lightspeed Core Stac
 
 ```
 tests/e2e/
-├── README.md                    # Short pointer to this guide (docs/e2e_testing.md)
+├── README.md                    # Short pointer to this guide (docs/testing/e2e_testing.md)
 ├── test_list.txt                # List of feature files (run order)
 ├── features/
 │   ├── environment.py           # Hooks: before_all, before_feature, before_scenario, after_scenario, after_feature
@@ -72,8 +72,8 @@ tests/e2e/
 tests/e2e-prow/
 └── rhoai/                       # RHOAI / OpenShift E2E
     ├── run-tests.sh             # Entry to run E2E in Prow
-    ├── pipeline.sh              # UNMAINTAINED: classic two-pod vLLM + behave
-    ├── pipeline-konflux.sh      # Konflux: library-mode LCS pod + run-ci.yaml + behave
+    ├── pipeline.sh              # Konflux RHOAI entry: vLLM on cluster + library-mode E2E
+    ├── pipeline-konflux.sh      # Library-mode LCS deploy + behave (called from pipeline.sh / OpenAI Tekton)
     ├── pipeline-services.sh     # Services for Prow (vLLM OGX image + LCS)
     ├── pipeline-services-konflux.sh  # Konflux: library-mode lightspeed-stack pod only
     ├── pipeline-vllm.sh         # vLLM cluster setup (called from pipeline.sh)
@@ -100,7 +100,7 @@ tests/e2e-prow/
 
 ### Prerequisites
 
-- **Local**: Docker Compose stack up (e.g. `docker compose up -d`). The app and OGX must be reachable at the host/ports you configure (see [Environment Variables](#environment-variables)).
+- **Local**: Start the library-mode stack (embedded OGX, single service on port 8080), e.g. `docker compose -f docker-compose-library.yaml up -d`. Point tests at it with `E2E_LSC_HOSTNAME` / `E2E_LSC_PORT` if needed (see [Environment Variables](#environment-variables)). For two-container **server mode** (OGX on 8321), use `docker-compose.yaml` and [deploy/ogx/README.md](../../deploy/ogx/README.md).
 - **Prow**: Pipeline runs in OpenShift; `RUNNING_PROW` is set and Prow-specific paths/configs are used.
 
 ### Commands
@@ -169,8 +169,7 @@ config (or export it in your shell if you use `${env.GUARDIAN_API_KEY}`).
 In the shields config for your deployment mode, replace the mock `url`
 with the APIcast Guardian endpoint and add the key:
 
-- Shields: `tests/e2e/configuration/library-mode/lightspeed-stack-shields.yaml`
-- Library mode: `tests/e2e/configuration/library-mode/lightspeed-stack-shields.yaml`
+- Config: `tests/e2e/configuration/library-mode/lightspeed-stack-shields.yaml`
 
 ```yaml
   - name: granite-guardian
@@ -217,9 +216,15 @@ Run that file only with the mock config, not with the real-model override.
 
 ## Running OKP RAG tests locally
 
-`okp_rag.feature` is `@konflux-only`. CI deploys OKP as a pod; `make test-e2e` skips the feature. Do not set `E2E_KONFLUX_E2E=1` locally (that path is Kubernetes). On a laptop, start OKP in Docker, enrich and run OGX and LCS as host processes, then run **one scenario that matches the YAML you started**.
+`okp_rag.feature` is tagged `@konflux-only` and `@cfg_okp`. **Konflux** (`E2E_KONFLUX_E2E=1`) deploys OKP Solr as a pod, runs Lightspeed in **library mode**, and loads `tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml` when those fixtures are present. **`make test-e2e` on a laptop skips the feature** unless you comment `@konflux-only` for a one-off local run. Do **not** set `E2E_KONFLUX_E2E=1` on a laptop (that hook expects Kubernetes and `e2e-ops`).
 
-Needs `registry.redhat.io` login, `OPENAI_API_KEY`, `uv sync --locked --group ogxlibdev`, and an initialized `providers` submodule (`git submodule update --init providers`).
+OKP Behave fixtures live under `tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml` (embedded OGX, `E2E_DEPLOYMENT_MODE=library`). Konflux loads the same files in CI (LCORE-5676).
+
+**Offline `referenced_document.doc_url`:** When `okp.offline` is `true`, URLs are `rhokp_url` + Solr `source_path`. Local runs with `RH_SERVER_OKP=http://localhost:8081/solr` show `localhost:8081`. Konflux sets `RH_SERVER_OKP` on the LCS pod to the in-cluster OKP Service (`okp-solr-service-svc:8080`); offline citations use that host (not reachable from a browser on your laptop). The suite step `Each referenced_document offline doc_url uses the OKP base host` accepts the host for the environment.
+
+Needs `registry.redhat.io` login, `OPENAI_API_KEY`, `uv sync --locked --group ogxlibdev`, and `git submodule update --init providers`.
+
+Setup details: [OKP guide](../user_doc/okp_guide.md). For **EnMaaS**, export `ENMAAS_KEY`, `OPENAI_BASE_URL`, and `E2E_OPENAI_MODEL`, and set `inference.providers[]` with `api_key_env: ENMAAS_KEY`, `config.base_url`, and **`extra.base_url`** (both `${env.OPENAI_BASE_URL}`)—see [EnMaaS in the OKP guide](../user_doc/okp_guide.md#enmaas-openai-compatible-remote-llm). `extra.base_url` is required so OGX generation does not fall back to public OpenAI after OKP retrieval.
 
 ### Prerequisite: OKP in Docker
 
@@ -235,50 +240,46 @@ curl -sS -m 15 -o /dev/null -w "%{http_code}\n" \
   'http://localhost:8081/solr/portal-rag/select?q=*:*&rows=0'
 ```
 
-### 1. Create the enriched run file
+### Synthesis profile (`run.yaml`)
 
-Use the same Lightspeed YAML the scenario will load (`-c`). Example: offline inline RAG.
+`profile: run.yaml` resolves next to your `CONFIG` file. For `CONFIG=.../library-mode/...`, copy the baseline once:
 
 ```bash
+cp tests/e2e/configs/run-ci.yaml tests/e2e/configuration/library-mode/run.yaml
+```
+
+### Start Lightspeed Stack (library mode)
+
+One process on port **8080**; OGX run config is synthesized at startup (no separate `ogx stack run`). See [OKP guide — Launch](../user_doc/okp_guide.md#step-4-launch-lightspeed-stack).
+
+For **EnMaaS**, patch the library-mode OKP YAML with the provider block from the [OKP guide](../user_doc/okp_guide.md#enmaas-openai-compatible-remote-llm) (`ENMAAS_KEY`, `config.base_url`, `extra.base_url`, model id) before starting the stack.
+
+The **providers** submodule loads `solr_vector_io`; you still need OKP Docker on `RH_SERVER_OKP` (see curl above). Export `PYTHONPATH`, `EXTERNAL_PROVIDERS_DIR`, and `RH_SERVER_OKP` in the same shell before `make run-ogx`.
+
+```bash
+git submodule update --init providers
+cp tests/e2e/configs/run-ci.yaml tests/e2e/configuration/library-mode/run.yaml
 export PYTHONPATH="$(pwd)/providers${PYTHONPATH:+:$PYTHONPATH}"
 export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
 export RH_SERVER_OKP=http://localhost:8081/solr
+export OPENAI_API_KEY=<your-key>
+export E2E_DEPLOYMENT_MODE=library
 
-uv run python src/ogx_configuration.py \
-  -c tests/e2e/configuration/library-mode/lightspeed-stack-okp-offline.yaml \
-  -i run.yaml \
-  -o run_enriched.yaml
-```
-
-### 2. Start OGX
-
-```bash
-export PYTHONPATH="$(pwd)/providers${PYTHONPATH:+:$PYTHONPATH}"
-export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
-
-uv run ogx stack run run_enriched.yaml --port 8321
-```
-
-### 3. Start LCS
-
-Same `CONFIG` as `-c` in step 1. `make run-ogx` starts LCS only (`CONFIG=`, not `make -c`).
-
-```bash
-export RH_SERVER_OKP=http://localhost:8081/solr
-export E2E_LLAMA_HOSTNAME=localhost
 LIGHTSPEED_STACK_LOG_LEVEL=DEBUG make run-ogx \
   CONFIG=tests/e2e/configuration/library-mode/lightspeed-stack-okp-offline.yaml
 ```
 
-### 4. Run the matching Behave scenario
+(`make run-ogx` runs Lightspeed Core Stack only; the target name is historical.)
 
-`okp_rag.feature:24` is the offline inline scenario (`lightspeed-stack-okp-offline.yaml`). Comment `@konflux-only` on the Feature, `OKP(Solr) server is running` in Background, and `The service is restarted` on that scenario (OGX and LCS are already up). Do not commit those comments.
+### Run Behave
+
+Comment `@konflux-only` on the Feature, leave `OKP(Solr) server is running` in Background, and **do not** use `The service is restarted` if the stack is already running with that `CONFIG` (Konflux/Prow restart via ConfigMap is separate). Example for offline inline RAG:
 
 ```bash
-uv run behave tests/e2e/features/okp_rag.feature:24
+E2E_DEPLOYMENT_MODE=library uv run behave tests/e2e/features/okp_rag.feature:18
 ```
 
-For another YAML (`lightspeed-stack-okp-online.yaml`, tool RAG, and so on), repeat steps 1–3 with that file, then run the scenario line that uses it. Product setup: [OKP guide](../user_doc/okp_guide.md).
+Use the matching `lightspeed-stack-okp-*.yaml` for other scenarios (`-online`, tool RAG, and so on).
 
 ---
 
@@ -318,10 +319,14 @@ Configs live under `tests/e2e/configuration/library-mode/`.
 `llama-stack-config` still holds the synthesis profile `run.yaml` mounted into
 the LCS pod.
 
+**Konflux RHOAI** (`.tekton/integration-tests/pipeline/lightspeed-stack-rhoai-test.yaml`)
+provisions a GPU HyperShift cluster and runs **`pipeline.sh`** (operators, KServe vLLM,
+then `pipeline-konflux.sh` with `run-rhoai.yaml` and
+`library-mode/lightspeed-stack-rhoai.yaml`).
+
 `before_all` sets `context.deployment_mode` and `context.is_library_mode` from
 `E2E_DEPLOYMENT_MODE` (default `library`). Scenario YAML on the runner uses
-`library-mode/` when `RUNNING_PROW` is set. Classic `pipeline.sh` (two-pod vLLM)
-is **unmaintained** until follow-up work removes or rewires it.
+`library-mode/` when `RUNNING_PROW` is set. RHOAI Konflux uses `pipeline.sh` (library mode only).
 
 ---
 

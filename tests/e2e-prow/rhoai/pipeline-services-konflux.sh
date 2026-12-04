@@ -5,6 +5,8 @@ BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$BASE_DIR/../../.." && pwd)"
 NAMESPACE="${NAMESPACE:-e2e-rhoai-dsc}"
 export NAMESPACE
+# shellcheck source=scripts/lcs-pod-diagnostics.sh
+source "$BASE_DIR/scripts/lcs-pod-diagnostics.sh"
 
 if [ -f "$REPO_ROOT/tests/e2e/secrets/mcp-token" ]; then
   oc create secret generic mcp-file-auth-token -n "$NAMESPACE" \
@@ -32,5 +34,9 @@ else
     oc apply -n "$NAMESPACE" -f -
 fi
 
-oc wait pod/lightspeed-stack-service -n "$NAMESPACE" --for=condition=Ready --timeout=900s
+if ! oc wait pod/lightspeed-stack-service -n "$NAMESPACE" --for=condition=Ready --timeout=900s; then
+  echo "[e2e] ❌ oc wait: lightspeed-stack-service did not become Ready within 900s"
+  lcs_pod_diagnostics lightspeed-stack-service 300
+  exit 1
+fi
 oc label pod lightspeed-stack-service pod=lightspeed-stack-service -n "$NAMESPACE" --overwrite

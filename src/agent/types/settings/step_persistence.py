@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from models.api.requests import QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 @dataclass
@@ -31,3 +32,20 @@ class StepPersistenceSettings:
 
         """
         return cls()
+
+    @classmethod
+    def from_responses_request(
+        cls, request: ResponsesRequest
+    ) -> StepPersistenceSettings:
+        """Build step persistence settings for a Responses request.
+
+        ``enabled`` follows the request ``store`` flag.
+
+        Parameters:
+            request: Incoming Responses request.
+
+        Returns:
+            Step persistence settings with ``enabled`` set to ``store``.
+
+        """
+        return cls(enabled=request.store)

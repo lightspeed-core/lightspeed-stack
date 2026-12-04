@@ -24,6 +24,9 @@ inference:
     - type: vllm
       id: vllm
       skip_model_discovery: true
+      config:
+        base_url: ${env.VLLM_URL}/v1
+        api_key: ${env.VLLM_API_KEY}
       allowed_models:
         - name: ${env.VLLM_MODEL}
           provider_model_id: ${env.VLLM_MODEL}
