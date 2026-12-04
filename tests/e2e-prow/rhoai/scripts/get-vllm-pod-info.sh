@@ -8,31 +8,35 @@ get_vllm_pod_info() {
 
   KSVC_NAME="${ISVC_NAME}-predictor"
 
-  echo "--> Finding the pod for InferenceService '$ISVC_NAME'..."
+  echo "--> Finding the pod for InferenceService '$ISVC_NAME' in namespace '$NAMESPACE'..."
+
+  # Wait for KServe to create the predictor Deployment (model pull can take several minutes).
+  PREDICTOR_DEPLOY="${ISVC_NAME}-predictor"
+  echo "--> Waiting for Deployment/$PREDICTOR_DEPLOY (up to 900s)..."
+  oc wait --for=condition=Available "deployment/$PREDICTOR_DEPLOY" -n "$NAMESPACE" --timeout=900s 2>/dev/null \
+    || echo "  (Deployment not Available yet; continuing to poll pods)"
 
   # Find the running pod for the InferenceService
   POD_NAME=""
   CURRENT_POD=""
   CURRENT_STATUS=""
-  TIMEOUT=580
+  TIMEOUT=900
   INTERVAL=20
   ELAPSED=0
 
   until [ -n "$POD_NAME" ] || [ $ELAPSED -ge $TIMEOUT ]; do
-    # Get the pod name regardless of status for visibility
+    # oc returns non-zero when no resources match; pipeline.sh uses set -e, so use || true.
     CURRENT_POD=$(oc get pods -n "$NAMESPACE" \
       -l "serving.kserve.io/inferenceservice=$ISVC_NAME" \
-      -o jsonpath="{.items[0].metadata.name}" 2>/dev/null)
+      -o jsonpath="{.items[0].metadata.name}" 2>/dev/null) || true
 
-    # Get the pod status
     CURRENT_STATUS=$(oc get pods -n "$NAMESPACE" \
       -l "serving.kserve.io/inferenceservice=$ISVC_NAME" \
-      -o jsonpath="{.items[0].status.phase}" 2>/dev/null)
+      -o jsonpath="{.items[0].status.phase}" 2>/dev/null) || true
 
-    # Check if a running pod exists
     POD_NAME=$(oc get pods -n "$NAMESPACE" \
       -l "serving.kserve.io/inferenceservice=$ISVC_NAME" \
-      -o jsonpath="{.items[?(@.status.phase=='Running')].metadata.name}" 2>/dev/null)
+      -o jsonpath="{.items[?(@.status.phase=='Running')].metadata.name}" 2>/dev/null) || true
 
     if [ -n "$CURRENT_POD" ]; then
       echo "Waiting for pod $CURRENT_POD in namespace $NAMESPACE (current status: ${CURRENT_STATUS:-Unknown})"
@@ -85,7 +89,7 @@ get_vllm_pod_info() {
   oc logs "$POD_NAME" -n "$NAMESPACE" --tail=50 || true
 
   # Get the 'app' label for Service selector
-  APP_LABEL=$(oc get pod "$POD_NAME" -n "$NAMESPACE" -o jsonpath='{.metadata.labels.app}')
+  APP_LABEL=$(oc get pod "$POD_NAME" -n "$NAMESPACE" -o jsonpath='{.metadata.labels.app}' 2>/dev/null) || true
   if [ -z "$APP_LABEL" ]; then
     echo "Error: Could not find 'app' label on pod $POD_NAME"
     return 1
