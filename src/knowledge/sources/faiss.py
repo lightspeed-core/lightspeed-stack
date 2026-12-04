@@ -10,7 +10,7 @@ import time
 import uuid
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Final, Literal, Optional, Self
+from typing import Any, Final, Literal, Optional, Self, cast
 
 # Docling and sentence-transformers load torch's libomp. faiss-cpu ships
 # another copy, and the second runtime aborts the process on the first search.
@@ -30,6 +30,7 @@ from knowledge.types import (
     KnowledgeDocument,
     KnowledgeMatch,
     KnowledgeReadiness,
+    VectorStoreDetails,
 )
 from models.config import RagConfiguration, RagStore
 
@@ -217,6 +218,63 @@ class FaissVectorStore(VectorStore):  # pylint: disable=too-many-instance-attrib
     def metadata(self) -> dict[str, Any]:
         """Return a copy of the metadata stored beside this index."""
         return dict(self._record.metadata)
+
+    def details(self) -> VectorStoreDetails:
+        """Return the record stored beside this index."""
+        record = self._record
+        return VectorStoreDetails(
+            id=record.id,
+            name=record.name,
+            created_at=record.created_at,
+            last_active_at=record.last_active_at,
+            expires_at=record.expires_at,
+            usage_bytes=record.usage_bytes,
+            metadata=dict(record.metadata),
+        )
+
+    async def update_details(
+        self,
+        *,
+        expires_at: Optional[int] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        update_expires: bool = False,
+    ) -> VectorStoreDetails:
+        """Update expiry or metadata without rebuilding the index.
+
+        Args:
+            expires_at: New expiry timestamp. Used when ``update_expires``
+                is true.
+            metadata: Metadata that replaces the stored dictionary.
+            update_expires: When true, store ``expires_at`` even if it is
+                None.
+
+        Returns:
+            The record after the update.
+
+        Raises:
+            VectorStoreReadOnlyError: This store was opened read-only.
+
+        """
+        self._require_writable()
+        async with self._lock:
+            if update_expires:
+                self._record.expires_at = expires_at
+            if metadata is not None:
+                self._record.metadata = dict(metadata)
+            self._record.last_active_at = int(time.time())
+            async with _file_lock(self._db_path):
+                _persist_faiss_store(self)
+        return self.details()
+
+    def delete_index(self) -> None:
+        """Remove this vector id's index. The sqlite file stays.
+
+        Raises:
+            VectorStoreReadOnlyError: This store was opened read-only.
+
+        """
+        self._require_writable()
+        _delete_index(self._db_path, self._vector_store_id)
 
     async def rename(self, vector_store_id: str, name: str) -> None:
         """Move this index to another vector id without re-embedding.
@@ -467,6 +525,40 @@ class FaissKnowledgeSource(VectorStoreKnowledgeSource):
     def metadata(self) -> dict[str, Any]:
         """Return metadata stored with this source's index."""
         return self._index_store.metadata
+
+    async def details(self) -> VectorStoreDetails:
+        """Return the record stored beside this source's index."""
+        return self._index_store.details()
+
+    async def update_details(
+        self,
+        *,
+        expires_at: Optional[int] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        update_expires: bool = False,
+    ) -> VectorStoreDetails:
+        """Update expiry or metadata without rebuilding the index.
+
+        Args:
+            expires_at: New expiry timestamp. Used when ``update_expires``
+                is true.
+            metadata: Metadata that replaces the stored dictionary.
+            update_expires: When true, store ``expires_at`` even if it is
+                None.
+
+        Returns:
+            The record after the update.
+
+        """
+        return await self._index_store.update_details(
+            expires_at=expires_at,
+            metadata=metadata,
+            update_expires=update_expires,
+        )
+
+    async def delete_store(self) -> None:
+        """Remove this source's index. The sqlite file stays."""
+        self._index_store.delete_index()
 
     async def rename(self, store_name: str) -> None:
         """Rename this source to ``dynamic-<store_name>`` without re-embedding.
@@ -826,7 +918,10 @@ def _drop_chunk_ids(store: FaissVectorStore, chunk_ids: set[str]) -> None:
             continue
         kept.append(chunks[row])
         vectors.append(
-            index.reconstruct(int(row))  # pylint: disable=no-value-for-parameter
+            cast(
+                np.ndarray,
+                index.reconstruct(int(row)),  # pylint: disable=no-value-for-parameter
+            )
         )
     rebuilt = faiss.IndexFlatL2(int(index.d))
     if vectors:

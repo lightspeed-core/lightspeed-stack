@@ -9,7 +9,7 @@ from knowledge.processing.embedding import embed_chunk, embed_chunks
 from knowledge.types import KnowledgeChunk, KnowledgeDocument
 
 
-class _Conversion:
+class _Conversion:  # pylint: disable=too-few-public-methods
     """Stand-in for a Docling conversion result."""
 
     def __init__(self, document: str) -> None:
@@ -17,21 +17,23 @@ class _Conversion:
         self.document = document
 
 
-class _FakeConverter:
+class _FakeConverter:  # pylint: disable=too-few-public-methods
     """Records Markdown conversion without loading Docling models."""
 
     def __init__(self) -> None:
         """Start with no recorded conversion."""
         self.calls: list[tuple[str, str]] = []
 
-    def convert_string(self, content: str, *, format: Any, name: str) -> _Conversion:
+    def convert_string(  # pylint: disable=redefined-builtin
+        self, content: str, *, format: Any, name: str
+    ) -> _Conversion:
         """Record the Markdown input and return a fixed document."""
         self.calls.append((content, name))
         assert format is not None
         return _Conversion("converted")
 
 
-class _FakeChunker:
+class _FakeChunker:  # pylint: disable=too-few-public-methods
     """Returns contextualized text for two synthetic chunks."""
 
     def chunk(self, *, dl_doc: Any) -> list[str]:
@@ -44,7 +46,7 @@ class _FakeChunker:
         return f"context: {chunk}"
 
 
-class _FakeEmbedder:
+class _FakeEmbedder:  # pylint: disable=too-few-public-methods
     """Returns one vector per document and records the call."""
 
     def __init__(self) -> None:
@@ -62,7 +64,7 @@ class _FakeEmbedder:
         self.documents.append(documents)
         texts = [documents] if isinstance(documents, str) else documents
 
-        class _Result:
+        class _Result:  # pylint: disable=too-few-public-methods
             embeddings = [[float(index), 0.5] for index, _text in enumerate(texts)]
 
         return _Result()
@@ -76,8 +78,8 @@ def test_blank_document_returns_no_chunks() -> None:
         converter=converter,
         chunker=_FakeChunker(),
     )
-    assert chunks == []
-    assert converter.calls == []
+    assert not chunks
+    assert not converter.calls
 
 
 def test_chunk_document_uses_contextualized_markdown() -> None:
@@ -130,4 +132,4 @@ async def test_embed_chunks_skips_the_model_when_empty() -> None:
     """An empty chunk list does not call the embedder."""
     embedder = _FakeEmbedder()
     assert await embed_chunks([], embedder) == []  # type: ignore[arg-type]
-    assert embedder.documents == []
+    assert not embedder.documents

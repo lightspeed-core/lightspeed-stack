@@ -19,6 +19,8 @@ Writable runtime stores share one database. Each vector id has one
 static store. The store record lives in that table's comment.
 """
 
+# pylint: disable=too-many-lines
+
 import asyncio
 import json
 import re
@@ -40,6 +42,7 @@ from knowledge.types import (
     KnowledgeDocument,
     KnowledgeMatch,
     KnowledgeReadiness,
+    VectorStoreDetails,
 )
 from log import get_logger
 from models.config import RagConfiguration, RagStore
@@ -337,6 +340,66 @@ class PgVectorVectorStore(
         documents = record.get("documents") or {}
         return sorted(str(document_id) for document_id in documents)
 
+    async def details(self) -> VectorStoreDetails:
+        """Return the record stored in this table's comment."""
+        pool = await self._ensure_pool()
+        async with pool.acquire() as connection:
+            record = await _read_record(connection, self.table_name)
+        return _details_from_record(record, self.vector_store_id)
+
+    async def update_details(
+        self,
+        *,
+        expires_at: Optional[int] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        update_expires: bool = False,
+    ) -> VectorStoreDetails:
+        """Update expiry or metadata without rewriting embeddings.
+
+        Args:
+            expires_at: New expiry timestamp. Used when ``update_expires``
+                is true.
+            metadata: Metadata that replaces the stored dictionary.
+            update_expires: When true, store ``expires_at`` even if it is
+                None.
+
+        Returns:
+            The record after the update.
+
+        Raises:
+            VectorStoreReadOnlyError: This store was opened read-only.
+
+        """
+        if not self._writable:
+            raise VectorStoreReadOnlyError(self.vector_store_id)
+        pool = await self._ensure_pool()
+        async with pool.acquire() as connection:
+            async with connection.transaction():
+                record = await _read_record(connection, self.table_name)
+                if update_expires:
+                    record["expires_at"] = expires_at
+                if metadata is not None:
+                    record["metadata"] = dict(metadata)
+                    self.metadata = dict(metadata)
+                record["last_active_at"] = int(time.time())
+                await _write_record(connection, self.table_name, record)
+        return await self.details()
+
+    async def delete_table(self) -> None:
+        """Drop this vector id's table. The database stays.
+
+        Raises:
+            VectorStoreReadOnlyError: This store was opened read-only.
+
+        """
+        if not self._writable:
+            raise VectorStoreReadOnlyError(self.vector_store_id)
+        pool = await self._ensure_pool()
+        async with pool.acquire() as connection:
+            await connection.execute(
+                f"DROP TABLE IF EXISTS {_quote_ident(self.table_name)}"
+            )
+
     async def rename(self, vector_store_id: str, name: str) -> None:
         """Rename this vector id's table.
 
@@ -576,6 +639,40 @@ class PgVectorKnowledgeSource(VectorStoreKnowledgeSource):
         """Return metadata stored with this source."""
         return dict(self._pgvector.metadata)
 
+    async def details(self) -> VectorStoreDetails:
+        """Return the record stored in this source's table comment."""
+        return await self._pgvector.details()
+
+    async def update_details(
+        self,
+        *,
+        expires_at: Optional[int] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        update_expires: bool = False,
+    ) -> VectorStoreDetails:
+        """Update expiry or metadata without rewriting embeddings.
+
+        Args:
+            expires_at: New expiry timestamp. Used when ``update_expires``
+                is true.
+            metadata: Metadata that replaces the stored dictionary.
+            update_expires: When true, store ``expires_at`` even if it is
+                None.
+
+        Returns:
+            The record after the update.
+
+        """
+        return await self._pgvector.update_details(
+            expires_at=expires_at,
+            metadata=metadata,
+            update_expires=update_expires,
+        )
+
+    async def delete_store(self) -> None:
+        """Drop this source's table. The database stays."""
+        await self._pgvector.delete_table()
+
     async def rename(self, store_name: str) -> None:
         """Rename this source to ``dynamic-<store_name>`` without re-embedding.
 
@@ -792,6 +889,26 @@ async def _insert_empty_table(
                 "content_text TEXT, tokenized_content TSVECTOR)"
             )
             await _write_record(connection, table_name, record)
+
+
+def _details_from_record(
+    record: Mapping[str, Any], fallback_id: str
+) -> VectorStoreDetails:
+    """Map a table comment onto the public store record."""
+    raw_metadata = record.get("metadata") or {}
+    metadata = dict(raw_metadata) if isinstance(raw_metadata, Mapping) else {}
+    created_at = record.get("created_at")
+    last_active_at = record.get("last_active_at")
+    expires_at = record.get("expires_at")
+    return VectorStoreDetails(
+        id=str(record.get("id") or fallback_id),
+        name=str(record.get("name") or fallback_id),
+        created_at=int(created_at) if created_at is not None else int(time.time()),
+        last_active_at=int(last_active_at) if last_active_at is not None else None,
+        expires_at=int(expires_at) if expires_at is not None else None,
+        usage_bytes=int(record.get("usage_bytes") or 0),
+        metadata=metadata,
+    )
 
 
 def _table_name(vector_store_id: str) -> str:
