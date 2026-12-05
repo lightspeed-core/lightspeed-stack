@@ -11,7 +11,7 @@ from fastapi import Request
 import constants
 from configuration import configuration
 from log import get_logger
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 
 logger = get_logger(__name__)
 
@@ -65,6 +65,73 @@ class MCPSettings:
         Returns:
             One MCP setting per configured server, including that server's
             resolved headers. ``enabled`` is false when the query disables
+            tools, when a client authorization header is missing, or when a
+            secret file cannot be read. A missing oauth header leaves the
+            server enabled.
+
+        """
+        request_mcp_headers = _get_mcp_headers_from_request(request)
+
+        settings: list[MCPSettings] = []
+        for server in configuration.mcp_servers:
+            headers: dict[str, str] = {}
+            enabled = not query_request.no_tools
+
+            for name, value in server.authorization_headers.items():
+                match value:
+                    case constants.MCP_AUTH_KUBERNETES:
+                        headers[name] = f"Bearer {token}"
+                    case constants.MCP_AUTH_CLIENT | constants.MCP_AUTH_OAUTH:
+                        try:
+                            headers[name] = request_mcp_headers[server.name][name]
+                        except KeyError:
+                            enabled = enabled and value != constants.MCP_AUTH_CLIENT
+                    case _:
+                        try:
+                            headers[name] = (
+                                Path(value)
+                                .expanduser()
+                                .read_text(encoding="utf-8")
+                                .strip()
+                            )
+                        except (OSError, UnicodeDecodeError) as error:
+                            logger.warning(
+                                "Secret file for server %s header %s could not be read: %s",
+                                server.name,
+                                name,
+                                error,
+                            )
+                            enabled = False
+
+            for propagated_header in server.headers:
+                if not headers.get(propagated_header) and (
+                    value := request.headers.get(propagated_header)
+                ):
+                    headers[propagated_header] = value
+
+            settings.append(
+                MCPSettings(id=server.name, headers=headers, enabled=enabled)
+            )
+
+        return settings
+
+    @classmethod
+    def from_agui_request(
+        cls, request: Request, query_request: AGUIForwardedProps, token: str
+    ) -> list[MCPSettings]:
+        """Build MCP settings for every configured MCP server for an AG-UI request.
+
+        Parameters:
+            request: Incoming HTTP request. Supplies client MCP headers and
+                allowlisted headers to propagate.
+            query_request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. ``no_tools`` disables every server.
+            token: Authenticated user token. Used for ``kubernetes``
+                authorization headers.
+
+        Returns:
+            One MCP setting per configured server, including that server's
+            resolved headers. ``enabled`` is false when the request disables
             tools, when a client authorization header is missing, or when a
             secret file cannot be read. A missing oauth header leaves the
             server enabled.
