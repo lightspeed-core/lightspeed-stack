@@ -162,22 +162,24 @@ def test_quota_handlers_configuration_improper_values(subtests: SubTests) -> Non
                 enable_token_history=False,
             )
 
-    with subtests.test(msg="None limiters settings"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="None limiters settings"),
+        pytest.raises(
             ValidationError,
             match="Input should be a valid list",
-        ):
-            QuotaHandlersConfiguration(
-                sqlite=None,
-                postgres=None,
-                limiters=None,  # pyright: ignore[reportArgumentType]
-                scheduler=QuotaSchedulerConfiguration(
-                    database_reconnection_count=10,
-                    database_reconnection_delay=60,
-                    period=10,
-                ),
-                enable_token_history=False,
-            )
+        ),
+    ):
+        QuotaHandlersConfiguration(
+            sqlite=None,
+            postgres=None,
+            limiters=None,  # pyright: ignore[reportArgumentType]
+            scheduler=QuotaSchedulerConfiguration(
+                database_reconnection_count=10,
+                database_reconnection_delay=60,
+                period=10,
+            ),
+            enable_token_history=False,
+        )
 
     with subtests.test(msg="Improper limiters settings"):
         with pytest.raises(
@@ -196,22 +198,24 @@ def test_quota_handlers_configuration_improper_values(subtests: SubTests) -> Non
                 enable_token_history=False,
             )
 
-    with subtests.test(msg="Improper enable_token_history"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="Improper enable_token_history"),
+        pytest.raises(
             ValidationError,
             match="Input should be a valid boolean",
-        ):
-            QuotaHandlersConfiguration(
-                sqlite=None,
-                postgres=None,
-                limiters=[],
-                scheduler=QuotaSchedulerConfiguration(
-                    database_reconnection_count=10,
-                    database_reconnection_delay=60,
-                    period=10,
-                ),
-                enable_token_history="enabled",  # pyright: ignore[reportArgumentType]
-            )
+        ),
+    ):
+        QuotaHandlersConfiguration(
+            sqlite=None,
+            postgres=None,
+            limiters=[],
+            scheduler=QuotaSchedulerConfiguration(
+                database_reconnection_count=10,
+                database_reconnection_delay=60,
+                period=10,
+            ),
+            enable_token_history="enabled",  # pyright: ignore[reportArgumentType]
+        )
 
     with subtests.test(msg="Improper scheduler"):
         with pytest.raises(

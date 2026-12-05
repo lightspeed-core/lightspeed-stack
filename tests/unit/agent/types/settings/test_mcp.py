@@ -12,7 +12,16 @@ from pytest_mock import MockerFixture
 import constants
 from agent.types.settings.mcp import MCPSettings
 from models.api.requests import AGUIForwardedProps, QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import ModelContextProtocolServer
+from responses.models import (
+    AllowedToolsFilter,
+    InputTool,
+    InputToolFileSearch,
+    InputToolMCP,
+    ToolChoiceAllowedTools,
+    ToolChoiceMode,
+)
 
 
 def _uninterned(value: str) -> str:
@@ -69,7 +78,9 @@ def test_server_without_headers_stays_enabled(mocker: MockerFixture) -> None:
     """A server with no auth configuration is enabled with empty headers."""
     settings = _build(mocker, [_server("docs")], headers={"MCP-HEADERS": "{}"})
 
-    assert settings == [MCPSettings(id="docs", headers={}, enabled=True)]
+    assert settings == [
+        MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
+    ]
 
 
 def test_no_tools_disables_servers_after_headers_are_resolved(
@@ -92,6 +103,7 @@ def test_no_tools_disables_servers_after_headers_are_resolved(
     assert settings == [
         MCPSettings(
             id="docs",
+            url="https://mcp.example/docs",
             headers={"Authorization": "Bearer cluster-token"},
             enabled=False,
         )
@@ -425,6 +437,19 @@ class TestMCPRequestHeaders:
         assert settings[0].headers == {}
 
 
+def _responses(
+    *,
+    tools: list[InputTool] | None = None,
+    tool_choice: ToolChoiceMode | ToolChoiceAllowedTools | None = None,
+) -> ResponsesRequest:
+    """Build a Responses request. Omitted tools stay omitted."""
+    return ResponsesRequest(
+        input="What is Kubernetes?",
+        tools=tools,
+        tool_choice=tool_choice,
+    )
+
+
 def _build_agui(
     mocker: MockerFixture,
     servers: list[ModelContextProtocolServer],
@@ -447,6 +472,369 @@ def _build_agui(
     )
 
 
+def _build_responses(
+    mocker: MockerFixture,
+    servers: list[ModelContextProtocolServer],
+    responses_request: ResponsesRequest,
+    *,
+    token: str = "user-token",
+    headers: dict[str, str] | None = None,
+) -> list[MCPSettings]:
+    """Build MCP settings for ``servers`` from a Responses request."""
+    mocker.patch(
+        "agent.types.settings.mcp.configuration",
+        mocker.Mock(mcp_servers=servers),
+    )
+    request = mocker.Mock(spec=Request)
+    request.headers = {} if headers is None else headers
+    return MCPSettings.from_responses_request(
+        cast(Request, request),
+        responses_request,
+        token,
+    )
+
+
+def test_responses_without_tools_enables_every_server(mocker: MockerFixture) -> None:
+    """Omitted tools without the merge header produce no settings."""
+    settings = _build_responses(mocker, [_server("docs")], _responses())
+
+    assert settings == []
+
+
+def test_responses_tool_list_enables_only_named_servers(
+    mocker: MockerFixture,
+) -> None:
+    """An explicit tools list contributes one setting per client MCP tool."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs"), _server("search")],
+        _responses(
+            tools=[
+                InputToolFileSearch(vector_store_ids=["alpha"]),
+                InputToolMCP(server_label="search", server_url="https://client/search"),
+            ]
+        ),
+    )
+
+    assert settings == [
+        MCPSettings(id="search", url="https://client/search", headers={}, enabled=True)
+    ]
+
+
+def test_responses_allowed_tool_names_limit_the_server(
+    mocker: MockerFixture,
+) -> None:
+    """A client allowed-tools list enables only those tool names."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    allowed_tools=["search", "read"],
+                )
+            ]
+        ),
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs",
+            url="https://mcp.example/docs",
+            headers={},
+            enabled=["search", "read"],
+        )
+    ]
+
+
+def test_responses_allowed_tools_filter_limits_the_server(
+    mocker: MockerFixture,
+) -> None:
+    """An allowed-tools filter enables only the named tools."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    allowed_tools=AllowedToolsFilter(tool_names=["search"]),
+                )
+            ]
+        ),
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs",
+            url="https://mcp.example/docs",
+            headers={},
+            enabled=["search"],
+        )
+    ]
+
+
+def test_responses_empty_allowed_tools_disables_the_server(
+    mocker: MockerFixture,
+) -> None:
+    """An empty allowed-tools list disables that client tool."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    allowed_tools=[],
+                )
+            ]
+        ),
+    )
+
+    assert settings[0].enabled is False
+
+
+def test_responses_empty_tool_list_disables_every_server(
+    mocker: MockerFixture,
+) -> None:
+    """An empty tools list without the merge header produces no settings."""
+    settings = _build_responses(mocker, [_server("docs")], _responses(tools=[]))
+
+    assert settings == []
+
+
+def test_responses_tool_choice_none_disables_servers_after_headers(
+    mocker: MockerFixture,
+) -> None:
+    """``tool_choice`` none does not change the client MCP tool setting."""
+    settings = _build_responses(
+        mocker,
+        [
+            _server(
+                "docs",
+                authorization_headers={"Authorization": constants.MCP_AUTH_KUBERNETES},
+            )
+        ],
+        _responses(
+            tools=[
+                InputToolMCP(server_label="docs", server_url="https://mcp.example/docs")
+            ],
+            tool_choice=ToolChoiceMode.NONE,
+        ),
+        token="cluster-token",
+        headers={"MCP-HEADERS": "{}"},
+    )
+
+    assert settings == [
+        MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
+    ]
+
+
+def test_responses_merge_header_keeps_configured_servers(
+    mocker: MockerFixture,
+) -> None:
+    """The merge header enables every configured server alongside client tools."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(tools=[InputToolFileSearch(vector_store_ids=["alpha"])]),
+        headers={"X-LCS-Merge-Server-Tools": "true"},
+    )
+
+    assert settings[0].enabled is True
+
+
+def test_responses_merge_header_with_no_tools_uses_configured_servers(
+    mocker: MockerFixture,
+) -> None:
+    """An empty tools list still uses configured servers when merging."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(tools=[]),
+        headers={"X-LCS-Merge-Server-Tools": "TRUE"},
+    )
+
+    assert settings[0].enabled is True
+
+
+def test_responses_merge_ignores_client_servers_that_are_not_configured(
+    mocker: MockerFixture,
+) -> None:
+    """Merging keeps configured servers and also appends the client MCP tool."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(server_label="other", server_url="https://client/other")
+            ]
+        ),
+        headers={"X-LCS-Merge-Server-Tools": "true"},
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs", url="https://mcp.example/docs", headers={}, enabled=True
+        ),
+        MCPSettings(id="other", url="https://client/other", headers={}, enabled=True),
+    ]
+
+
+def test_responses_merge_rejects_a_client_tool_for_a_configured_server(
+    mocker: MockerFixture,
+) -> None:
+    """Merging appends a client MCP tool even when its label is already configured."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[InputToolMCP(server_label="docs", server_url="https://client/docs")]
+        ),
+        headers={"X-LCS-Merge-Server-Tools": "true"},
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs", url="https://mcp.example/docs", headers={}, enabled=True
+        ),
+        MCPSettings(id="docs", url="https://client/docs", headers={}, enabled=True),
+    ]
+
+
+def test_responses_allowed_tools_choice_narrows_configured_servers(
+    mocker: MockerFixture,
+) -> None:
+    """An allowed-tools choice without client tools or the merge header adds nothing."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs"), _server("search")],
+        _responses(
+            tool_choice=ToolChoiceAllowedTools(
+                tools=[
+                    {"type": "mcp", "server_label": "docs", "name": "read"},
+                    {"type": "mcp", "server_label": "search"},
+                ]
+            )
+        ),
+    )
+
+    assert settings == []
+
+
+def test_responses_allowed_tools_choice_intersects_client_names(
+    mocker: MockerFixture,
+) -> None:
+    """Tool choice does not narrow the client MCP tool."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    allowed_tools=["read", "write"],
+                )
+            ],
+            tool_choice=ToolChoiceAllowedTools(
+                tools=[{"type": "mcp", "server_label": "docs", "name": "write"}]
+            ),
+        ),
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs",
+            url="https://mcp.example/docs",
+            headers={},
+            enabled=["read", "write"],
+        )
+    ]
+
+
+def test_responses_client_tool_authorization_is_sent_as_a_header(
+    mocker: MockerFixture,
+) -> None:
+    """A client MCP authorization token is included as an Authorization header."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    headers={"X-Trace": "trace"},
+                    authorization="secret",
+                )
+            ]
+        ),
+    )
+
+    assert settings == [
+        MCPSettings(
+            id="docs",
+            url="https://mcp.example/docs",
+            headers={"X-Trace": "trace", "Authorization": "Bearer secret"},
+            enabled=True,
+        )
+    ]
+
+
+def test_responses_client_tool_authorization_keeps_an_existing_bearer_scheme(
+    mocker: MockerFixture,
+) -> None:
+    """An authorization value that already has the Bearer scheme is not doubled."""
+    settings = _build_responses(
+        mocker,
+        [_server("docs")],
+        _responses(
+            tools=[
+                InputToolMCP(
+                    server_label="docs",
+                    server_url="https://mcp.example/docs",
+                    headers={"authorization": "stale"},
+                    authorization="Bearer secret",
+                )
+            ]
+        ),
+    )
+
+    assert settings[0].headers == {"Authorization": "Bearer secret"}
+
+
+def test_responses_missing_client_header_disables_a_selected_server(
+    mocker: MockerFixture,
+) -> None:
+    """Without the merge header, a missing client auth header is not applied."""
+    settings = _build_responses(
+        mocker,
+        [
+            _server(
+                "docs",
+                authorization_headers={
+                    "Authorization": _uninterned(constants.MCP_AUTH_CLIENT)
+                },
+            )
+        ],
+        _responses(
+            tools=[
+                InputToolMCP(server_label="docs", server_url="https://mcp.example/docs")
+            ]
+        ),
+        headers={"MCP-HEADERS": "{}"},
+    )
+
+    assert settings == [
+        MCPSettings(id="docs", url="https://mcp.example/docs", headers={}, enabled=True)
+    ]
+
+
 class TestMCPSettingsFromAGUIRequest:
     """MCP settings built from AG-UI forwarded props."""
 
@@ -460,7 +848,11 @@ class TestMCPSettingsFromAGUIRequest:
         """A server with no auth configuration is enabled with empty headers."""
         settings = _build_agui(mocker, [_server("docs")], headers={"MCP-HEADERS": "{}"})
 
-        assert settings == [MCPSettings(id="docs", headers={}, enabled=True)]
+        assert settings == [
+            MCPSettings(
+                id="docs", url="https://mcp.example/docs", headers={}, enabled=True
+            )
+        ]
 
     def test_no_tools_disables_servers_after_headers_are_resolved(
         self, mocker: MockerFixture
@@ -484,6 +876,7 @@ class TestMCPSettingsFromAGUIRequest:
         assert settings == [
             MCPSettings(
                 id="docs",
+                url="https://mcp.example/docs",
                 headers={"Authorization": "Bearer cluster-token"},
                 enabled=False,
             )

@@ -1,9 +1,13 @@
-# Responses package
+# List of source files stored in `src/responses` directory
 
-OpenResponses contract models owned by LCORE. Top-level HTTP request and
-response envelopes stay in `src/models/api`; structured items, tools, usage,
-and SSE events live here.
+## [__init__.py](__init__.py)
 
-## [models](models/)
+Responses API contract models owned by Lightspeed Core Stack.
 
-LCORE-owned OpenResponses item, tool, config, envelope, and stream-event types.
+## [models/](models/README.md)
+
+Responses API item, tool, envelope, and streaming event models.
+
+## [projector/](projector/README.md)
+
+Project agent runs into OpenResponses stream events and response bodies.

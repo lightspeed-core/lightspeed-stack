@@ -3,6 +3,7 @@
 from agent.types.errors.mcp import (
     MCPAuthError,
     MCPConnectionError,
+    MCPDuplicateError,
     MCPError,
     MCPHealthError,
 )
@@ -62,3 +63,17 @@ def test_connection_and_health_errors_are_mcp_errors() -> None:
     assert not isinstance(connection, MCPAuthError)
     assert connection.message == "refused"
     assert health.message == "no server info"
+
+
+def test_duplicate_error_is_an_mcp_error() -> None:
+    """A duplicate capability id is reported as an MCP error."""
+    error = MCPDuplicateError(
+        "docs",
+        "https://mcp.example/two",
+        "Duplicate MCP server id 'docs'",
+    )
+
+    assert isinstance(error, MCPError)
+    assert error.capability_id == "docs"
+    assert error.url == "https://mcp.example/two"
+    assert error.message == "Duplicate MCP server id 'docs'"

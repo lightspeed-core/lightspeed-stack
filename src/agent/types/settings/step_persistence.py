@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from models.api.requests import AGUIForwardedProps, QueryRequest
+from models.api.requests.responses import ResponsesRequest
 
 
 @dataclass
@@ -15,7 +16,8 @@ class StepPersistenceSettings:
 
     @classmethod
     def from_query_request(
-        cls, request: QueryRequest  # pylint: disable=unused-argument
+        cls,
+        request: QueryRequest,  # pylint: disable=unused-argument
     ) -> StepPersistenceSettings:
         """Build step persistence settings for a query.
 
@@ -50,3 +52,20 @@ class StepPersistenceSettings:
 
         """
         return cls(enabled=request.mode == "server")
+
+    @classmethod
+    def from_responses_request(
+        cls, request: ResponsesRequest
+    ) -> StepPersistenceSettings:
+        """Build step persistence settings for a Responses request.
+
+        ``enabled`` follows the request ``store`` flag.
+
+        Parameters:
+            request: Incoming Responses request.
+
+        Returns:
+            Step persistence settings with ``enabled`` set to ``store``.
+
+        """
+        return cls(enabled=request.store)

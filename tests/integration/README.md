@@ -193,7 +193,7 @@ from tests.integration.conftest import (
 Integration test files should be named `test_<component>_integration.py`:
 - `test_query_integration.py` - Tests for query endpoints
 - `test_streaming_query_integration.py` - Tests for streaming query
-- `test_conversations_v1_integration.py` - Tests for v1 conversation endpoints
+- `test_conversations_v2_integration.py` - Tests for v2 conversation endpoints
 
 ### Test Structure
 

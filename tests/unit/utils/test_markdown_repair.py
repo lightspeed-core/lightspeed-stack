@@ -1,5 +1,7 @@
 """Unit tests for markdown repair utilities."""
 
+import pytest
+
 from utils.markdown_repair import close_open_markdown
 
 
@@ -29,6 +31,15 @@ class TestCloseOpenMarkdownCodeFences:
         text = "Some text\n```\ncode\n```\nmore text"
         result = close_open_markdown(text)
         assert result == ""
+
+    @pytest.mark.xfail(
+        reason="The carriage return on the closing fence is treated as trailing text",
+        raises=AssertionError,
+        strict=True,
+    )
+    def test_closed_fence_with_crlf(self) -> None:
+        """A closed fence with CRLF line endings needs no repair."""
+        assert close_open_markdown("```\r\ncode\r\n```\r\n") == ""
 
     def test_multiple_fences_last_unclosed(self) -> None:
         """Multiple fences where only the last is unclosed."""
@@ -111,6 +122,19 @@ class TestCloseOpenMarkdownHtmlTags:
         text = "<div>\ncontent\n</div>"
         result = close_open_markdown(text)
         assert result == ""
+
+    def test_out_of_order_block_closer(self) -> None:
+        """An out-of-order closer leaves both block tags on the stack."""
+        assert close_open_markdown("<div><table></div>") == "\n</table>\n</div>"
+
+    @pytest.mark.xfail(
+        reason="A greater-than sign inside a quoted value ends the tag match early",
+        raises=AssertionError,
+        strict=True,
+    )
+    def test_tag_like_text_in_quoted_attribute(self) -> None:
+        """Tag-like text inside a quoted attribute is ignored."""
+        assert close_open_markdown('<div title="> <table>">') == "\n</div>"
 
     def test_self_closing_tag_no_repair(self) -> None:
         """Self-closing tags do not generate closing tags."""
@@ -362,6 +386,10 @@ class TestCloseOpenMarkdownRawTags:
         result = close_open_markdown(text)
         assert result == ""
 
+    def test_stray_raw_closer_before_block_tag(self) -> None:
+        """A stray raw closing tag leaves the following block tag visible."""
+        assert close_open_markdown("</script><div>") == "\n</div>"
+
     def test_tags_inside_closed_script_ignored(self) -> None:
         """Tag-like strings inside script are not tracked."""
         text = "<script>\nvar html = '<div>';\n</script>"
@@ -449,6 +477,35 @@ class TestCloseOpenMarkdownRawTags:
 
 class TestCloseOpenMarkdownRawTagCommentInteraction:
     """Tests for raw-tag and comment interaction on the same line."""
+
+    def test_mismatched_raw_closer_before_literal_comment(self) -> None:
+        """Only the matching raw closer exposes the following block tag."""
+        text = "<script></style><!-- literal</script><div>"
+        assert close_open_markdown(text) == "\n</div>"
+
+    def test_self_closing_raw_tag_before_unclosed_comment(self) -> None:
+        """A self-closing raw tag leaves the following comment visible."""
+        assert close_open_markdown("<script/><!-- pending") == "\n-->"
+
+    @pytest.mark.xfail(
+        reason="A literal comment opener prevents scanning past the raw closing tag",
+        raises=AssertionError,
+        strict=True,
+    )
+    def test_unclosed_comment_after_script_with_literal_comment_opener(self) -> None:
+        """A comment after the script closes needs repair."""
+        text = "<script><!-- literal</script><!-- pending"
+        assert close_open_markdown(text) == "\n-->"
+
+    @pytest.mark.xfail(
+        reason="A literal style opener replaces the active script in comment scanning",
+        raises=AssertionError,
+        strict=True,
+    )
+    def test_unclosed_comment_after_script_with_literal_raw_opener(self) -> None:
+        """A raw tag inside script content leaves the script as the active tag."""
+        text = '<script>const tag = "<style>";</script><!-- pending'
+        assert close_open_markdown(text) == "\n-->"
 
     def test_script_close_then_comment_then_tag_same_line(self) -> None:
         """Closed script then closed comment then open tag on one line."""
