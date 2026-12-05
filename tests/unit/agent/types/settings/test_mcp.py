@@ -11,7 +11,7 @@ from pytest_mock import MockerFixture
 
 import constants
 from agent.types.settings.mcp import MCPSettings
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.config import ModelContextProtocolServer
 
 
@@ -423,3 +423,210 @@ class TestMCPRequestHeaders:
         )
 
         assert settings[0].headers == {}
+
+
+def _build_agui(
+    mocker: MockerFixture,
+    servers: list[ModelContextProtocolServer],
+    *,
+    token: str = "user-token",
+    headers: dict[str, str] | None = None,
+    no_tools: bool | None = False,
+) -> list[MCPSettings]:
+    """Build MCP settings for ``servers`` from a synthetic AG-UI request."""
+    mocker.patch(
+        "agent.types.settings.mcp.configuration",
+        mocker.Mock(mcp_servers=servers),
+    )
+    request = mocker.Mock(spec=Request)
+    request.headers = {} if headers is None else headers
+    return MCPSettings.from_agui_request(
+        cast(Request, request),
+        AGUIForwardedProps(no_tools=no_tools),
+        token,
+    )
+
+
+class TestMCPSettingsFromAGUIRequest:
+    """MCP settings built from AG-UI forwarded props."""
+
+    def test_no_configured_servers_produce_no_settings(
+        self, mocker: MockerFixture
+    ) -> None:
+        """An empty MCP server list yields no settings."""
+        assert _build_agui(mocker, []) == []
+
+    def test_server_without_headers_stays_enabled(self, mocker: MockerFixture) -> None:
+        """A server with no auth configuration is enabled with empty headers."""
+        settings = _build_agui(mocker, [_server("docs")], headers={"MCP-HEADERS": "{}"})
+
+        assert settings == [MCPSettings(id="docs", headers={}, enabled=True)]
+
+    def test_no_tools_disables_servers_after_headers_are_resolved(
+        self, mocker: MockerFixture
+    ) -> None:
+        """``no_tools`` disables every server without dropping resolved headers."""
+        settings = _build_agui(
+            mocker,
+            [
+                _server(
+                    "docs",
+                    authorization_headers={
+                        "Authorization": constants.MCP_AUTH_KUBERNETES
+                    },
+                )
+            ],
+            token="cluster-token",
+            headers={"MCP-HEADERS": "{}"},
+            no_tools=True,
+        )
+
+        assert settings == [
+            MCPSettings(
+                id="docs",
+                headers={"Authorization": "Bearer cluster-token"},
+                enabled=False,
+            )
+        ]
+
+    def test_omitted_no_tools_leaves_the_server_enabled(
+        self, mocker: MockerFixture
+    ) -> None:
+        """``no_tools`` of ``None`` does not disable MCP servers."""
+        settings = _build_agui(mocker, [_server("docs")], no_tools=None)
+
+        assert settings[0].enabled is True
+
+    def test_client_header_is_copied_from_the_request(
+        self, mocker: MockerFixture
+    ) -> None:
+        """A client authorization header is taken from MCP-HEADERS."""
+        settings = _build_agui(
+            mocker,
+            [
+                _server(
+                    "docs",
+                    authorization_headers={
+                        "Authorization": _uninterned(constants.MCP_AUTH_CLIENT)
+                    },
+                )
+            ],
+            headers={
+                "MCP-HEADERS": json.dumps({"docs": {"Authorization": "client-token"}})
+            },
+        )
+
+        assert settings[0].enabled is True
+        assert settings[0].headers == {"Authorization": "client-token"}
+
+    def test_missing_client_header_disables_the_server(
+        self, mocker: MockerFixture
+    ) -> None:
+        """A missing client header disables that server."""
+        settings = _build_agui(
+            mocker,
+            [
+                _server(
+                    "docs",
+                    authorization_headers={
+                        "Authorization": _uninterned(constants.MCP_AUTH_CLIENT)
+                    },
+                )
+            ],
+            headers={"MCP-HEADERS": "{}"},
+        )
+
+        assert settings[0].enabled is False
+        assert settings[0].headers == {}
+
+    def test_missing_oauth_header_leaves_the_server_enabled(
+        self, mocker: MockerFixture
+    ) -> None:
+        """A missing oauth header does not disable the server."""
+        settings = _build_agui(
+            mocker,
+            [
+                _server(
+                    "docs",
+                    authorization_headers={
+                        "Authorization": _uninterned(constants.MCP_AUTH_OAUTH)
+                    },
+                )
+            ],
+            headers={"MCP-HEADERS": "{}"},
+        )
+
+        assert settings[0].enabled is True
+        assert settings[0].headers == {}
+
+    def test_secret_file_is_stripped(
+        self, mocker: MockerFixture, tmp_path: Path
+    ) -> None:
+        """A secret file is read, stripped, and sent as the header value."""
+        secret = tmp_path / "token.txt"
+        secret.write_text("  secret-value\n", encoding="utf-8")
+        settings = _build_agui(
+            mocker,
+            [_server("docs", authorization_headers={"X-Token": str(secret)})],
+            headers={"MCP-HEADERS": "{}"},
+        )
+
+        assert settings[0].enabled is True
+        assert settings[0].headers == {"X-Token": "secret-value"}
+
+    def test_unreadable_secret_disables_the_server(
+        self,
+        mocker: MockerFixture,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A secret that cannot be read disables the server."""
+        with caplog.at_level(logging.WARNING):
+            settings = _build_agui(
+                mocker,
+                [
+                    _server(
+                        "docs",
+                        authorization_headers={"X-Token": str(tmp_path / "missing")},
+                    )
+                ],
+                headers={"MCP-HEADERS": "{}"},
+            )
+
+        assert settings[0].enabled is False
+        assert settings[0].headers == {}
+        assert "could not be read" in caplog.text
+
+    def test_propagated_request_headers_are_added(self, mocker: MockerFixture) -> None:
+        """Allowlisted request headers are forwarded when not already set."""
+        settings = _build_agui(
+            mocker,
+            [_server("docs", headers=["X-Rh-Identity", "X-Missing"])],
+            headers={"MCP-HEADERS": "{}", "X-Rh-Identity": "identity-value"},
+        )
+
+        assert settings[0].headers == {"X-Rh-Identity": "identity-value"}
+
+    @pytest.mark.parametrize("no_tools", [True, False, None])
+    def test_matches_query_request_mapping(
+        self, mocker: MockerFixture, no_tools: bool | None
+    ) -> None:
+        """AG-UI and query requests produce the same MCP settings."""
+        servers = [
+            _server(
+                "docs",
+                authorization_headers={"Authorization": constants.MCP_AUTH_KUBERNETES},
+                headers=["X-Rh-Identity"],
+            ),
+            _server(
+                "search",
+                authorization_headers={
+                    "Authorization": _uninterned(constants.MCP_AUTH_CLIENT)
+                },
+            ),
+        ]
+        headers = {"MCP-HEADERS": "{}", "X-Rh-Identity": "identity-value"}
+
+        assert _build_agui(
+            mocker, servers, headers=headers, no_tools=no_tools
+        ) == _build(mocker, servers, headers=headers, no_tools=no_tools)

@@ -18,7 +18,7 @@ from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
 from constants import OKP_RAG_ID
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.config import (
     ByokConfiguration,
     CompactionConfiguration,
@@ -181,3 +181,114 @@ def test_empty_selections_disable_optional_capabilities(
     assert [shield.enabled for shield in settings.shields] == [False, False]
     assert [source.enabled for source in settings.knowledge.sources] == [False, False]
     assert settings.mcp_servers == [MCPSettings(id="docs", headers={}, enabled=False)]
+
+
+class TestAgentSettingsFromAGUIRequest:
+    """Agent settings assembled from AG-UI forwarded props."""
+
+    def test_forwarded_props_select_the_agent(self, mocker: MockerFixture) -> None:
+        """Forwarded props select the model, shields, knowledge, and persistence."""
+        prompt = _install(
+            mocker,
+            _configuration(skills=SkillsConfiguration(paths=[Path("skills/one")])),
+        )
+        props = AGUIForwardedProps(
+            provider="watsonx",
+            model="granite",
+            mode="server",
+            system_prompt="Be brief",
+            shield_ids=["pii"],
+            vector_store_ids=[OKP_RAG_ID],
+            no_tools=False,
+        )
+
+        settings = AgentSettings.from_agui_request(_request(mocker), props, "token")
+
+        prompt.assert_called_once_with("Be brief")
+        assert settings.provider == "watsonx"
+        assert settings.model == "granite"
+        assert settings.instructions == "resolved prompt"
+        assert settings.compaction == CompactionSettings(
+            provider="watsonx",
+            model="granite",
+            enabled=True,
+        )
+        assert settings.step_persistence == StepPersistenceSettings(enabled=True)
+        assert settings.skills == [SkillSettings(path="skills/one")]
+        assert settings.shields == [
+            ShieldSettings(id="topic", enabled=False),
+            ShieldSettings(id="pii", enabled=True),
+        ]
+        assert settings.knowledge.sources == [
+            KnowledgeSourceSettings(id="alpha", enabled=False),
+            OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
+        ]
+        assert settings.mcp_servers == [
+            MCPSettings(id="docs", headers={}, enabled=True)
+        ]
+
+    def test_omitted_forwarded_props_leave_model_unresolved(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Empty forwarded props leave provider and model for the registry.
+
+        Unlike a query request, the AG-UI path does not fill in inference
+        defaults. The default client mode disables step persistence.
+        """
+        prompt = _install(mocker, _configuration(skills=None))
+
+        settings = AgentSettings.from_agui_request(
+            _request(mocker), AGUIForwardedProps(), "token"
+        )
+
+        prompt.assert_called_once_with(None)
+        assert settings.provider is None
+        assert settings.model is None
+        assert settings.compaction == CompactionSettings(
+            provider=None, model=None, enabled=True
+        )
+        assert settings.step_persistence == StepPersistenceSettings(enabled=False)
+        assert settings.skills == []
+        assert [shield.enabled for shield in settings.shields] == [True, True]
+        assert [source.enabled for source in settings.knowledge.sources] == [
+            True,
+            True,
+        ]
+        assert settings.mcp_servers == [
+            MCPSettings(id="docs", headers={}, enabled=True)
+        ]
+
+    def test_blank_provider_and_model_become_none(self, mocker: MockerFixture) -> None:
+        """Blank provider and model strings are normalized to ``None``."""
+        _install(mocker, _configuration(skills=None))
+
+        settings = AgentSettings.from_agui_request(
+            _request(mocker), AGUIForwardedProps(provider="", model=""), "token"
+        )
+
+        assert settings.provider is None
+        assert settings.model is None
+
+    def test_empty_selections_disable_optional_capabilities(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Empty id lists, disabled tools, and disabled compaction turn those off."""
+        _install(mocker, _configuration(skills=None, compaction_enabled=False))
+        props = AGUIForwardedProps(
+            shield_ids=[],
+            vector_store_ids=[],
+            no_tools=True,
+        )
+
+        settings = AgentSettings.from_agui_request(_request(mocker), props, "token")
+
+        assert settings.compaction.enabled is False
+        assert settings.skills == []
+        assert [shield.enabled for shield in settings.shields] == [False, False]
+        assert [source.enabled for source in settings.knowledge.sources] == [
+            False,
+            False,
+        ]
+        assert settings.mcp_servers == [
+            MCPSettings(id="docs", headers={}, enabled=False)
+        ]

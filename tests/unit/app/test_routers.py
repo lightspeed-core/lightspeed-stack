@@ -10,6 +10,7 @@ from starlette.routing import BaseRoute
 
 from app.endpoints import (
     a2a,
+    agui,
     authorized,
     config,
     conversations_v2,
@@ -127,7 +128,7 @@ def test_include_routers() -> None:
     include_routers(app)
 
     # are all routers added?
-    assert len(app.routers) == 25
+    assert len(app.routers) == 26
     assert root.router in app.get_routers()
     assert info.router in app.get_routers()
     assert models.router in app.get_routers()
@@ -154,6 +155,7 @@ def test_include_routers() -> None:
     assert stream_interrupt.router in app.get_routers()
     assert responses.router in app.get_routers()
     assert vector_stores.router in app.get_routers()
+    assert agui.router in app.get_routers()
 
 
 def test_check_prefixes() -> None:
@@ -161,7 +163,7 @@ def test_check_prefixes() -> None:
 
     Verify that include_routers registers the expected routers with their configured URL prefixes.
 
-    Asserts that 25 routers are registered on a MockFastAPI instance and that
+    Asserts that 26 routers are registered on a MockFastAPI instance and that
     each router's prefix matches the expected value (e.g., root, health,
     authorized, metrics use an empty prefix; most API routers use "/v1";
     conversations_v2 uses "/v2"; conversations_v3 uses "/v3").
@@ -170,7 +172,7 @@ def test_check_prefixes() -> None:
     include_routers(app)
 
     # are all routers added?
-    assert len(app.routers) == 25
+    assert len(app.routers) == 26
     assert app.get_router_prefix(root.router) == ""
     assert app.get_router_prefix(info.router) == "/v1"
     assert app.get_router_prefix(models.router) == "/v1"
@@ -197,3 +199,4 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(stream_interrupt.router) == "/v1"
     assert app.get_router_prefix(responses.router) == "/v1"
     assert app.get_router_prefix(vector_stores.router) == "/v1"
+    assert app.get_router_prefix(agui.router) == "/v1"

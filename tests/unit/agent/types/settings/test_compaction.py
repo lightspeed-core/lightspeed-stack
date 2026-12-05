@@ -2,10 +2,11 @@
 
 from types import SimpleNamespace
 
+import pytest
 from pytest_mock import MockerFixture
 
 from agent.types.settings.compaction import CompactionSettings
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.config import CompactionConfiguration, InferenceConfiguration
 
 
@@ -68,3 +69,32 @@ def test_omitted_provider_and_model_use_inference_defaults(
     assert settings.provider == "openai"
     assert settings.model == "default-model"
     assert settings.enabled is False
+
+
+def test_agui_provider_and_model_are_used(mocker: MockerFixture) -> None:
+    """An explicit AG-UI provider and model select the summarizer."""
+    _install(mocker, enabled=True)
+
+    settings = CompactionSettings.from_agui_request(
+        AGUIForwardedProps(provider="watsonx", model="granite")
+    )
+
+    assert settings == CompactionSettings(
+        provider="watsonx",
+        model="granite",
+        enabled=True,
+    )
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_agui_omitted_or_blank_provider_and_model_stay_unresolved(
+    mocker: MockerFixture, value: str | None
+) -> None:
+    """Omitted or blank AG-UI values become None; the registry resolves them later."""
+    _install(mocker, enabled=False)
+
+    settings = CompactionSettings.from_agui_request(
+        AGUIForwardedProps(provider=value, model=value)
+    )
+
+    assert settings == CompactionSettings(provider=None, model=None, enabled=False)
