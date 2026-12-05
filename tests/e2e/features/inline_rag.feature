@@ -33,6 +33,7 @@ Feature: Inline RAG (BYOK) support tests
          | great work                |
      And The response contains non-empty rag_chunks
 
+  @vllm-matrix
   Scenario: Inline RAG query includes referenced documents
     When I use "query" to ask question with authorization header
     """

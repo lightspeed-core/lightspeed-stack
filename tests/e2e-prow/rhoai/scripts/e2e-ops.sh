@@ -254,13 +254,13 @@ verify_connectivity() {
 # Command implementations
 # ============================================================================
 
-# Fetch GET /v1/models for restart probes. ``noop`` configs need no header;
-# ``noop-with-token`` (e.g. lightspeed-stack-authorized.yaml) returns 401 without
-# Authorization — do not use curl -f here.
+# Fetch GET /v1/models for restart probes. ``noop`` needs no header;
+# ``noop-with-token`` needs a dummy bearer; ``jwk-token`` (a2a/rbac) needs
+# the mock-jwks admin JWT (dummy bearer is 401).
 _e2e_get_v1_models_json() {
     local local_port="${1:?port required}"
     local url="http://127.0.0.1:${local_port}/v1/models"
-    local tmp http_code auth_header
+    local tmp http_code auth_header token
 
     tmp=$(mktemp)
     # shellcheck disable=SC2064
@@ -278,7 +278,14 @@ _e2e_get_v1_models_json() {
         cat "$tmp"
         return 0
     fi
-    return 1
+
+    token=$(curl -sS --max-time 5 "http://127.0.0.1:${LOCAL_JWKS_PORT:-8000}/tokens" 2>/dev/null \
+        | sed -n 's/.*"admin":[[:space:]]*"\([^"]*\)".*/\1/p')
+    [[ -n "$token" ]] || return 1
+    http_code=$(curl -sS --max-time 15 -o "$tmp" -w '%{http_code}' \
+        -H "Authorization: Bearer ${token}" "$url" 2>/dev/null) || http_code="000"
+    [[ "$http_code" == "200" ]] || return 1
+    cat "$tmp"
 }
 
 # RHEL AI matrix: after LCS restart, wait until /v1/models lists the configured vLLM model.
