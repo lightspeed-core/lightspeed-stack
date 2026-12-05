@@ -52,6 +52,18 @@ wheels = [
 ]
 
 [[package]]
+name = "ag-ui-protocol"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/57/92/d88fdc7f4648dc38d3d54c595066bb3e63a4c091884ffb2f98272c33eef8/ag_ui_protocol-1.0.0.tar.gz", hash = "sha256:cfebecef2e7bc942cc8a52d908a4ea86a98f631d2ffdc6ec5812bb843eac74fb", size = 30759, upload-time = "2026-09-17T18:31:19.448Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/82/b0/850be4576e6443dc575daa54188d8136ae2b2eca3f19e098e7a088fc9ebc/ag_ui_protocol-1.0.0-py3-none-any.whl", hash = "sha256:0058eaf0522201089d444e430fc35180bc8ad0222cae39e8568b313e8105d9e6", size = 36842, upload-time = "2026-09-17T18:31:18.471Z" },
+]
+
+[[package]]
 name = "aiofile"
 version = "3.12.3"
 source = { registry = "https://pypi.org/simple" }
@@ -2509,7 +2521,7 @@ dependencies = [
     { name = "prometheus-client" },
     { name = "psycopg2-binary" },
     { name = "pyasn1" },
-    { name = "pydantic-ai" },
+    { name = "pydantic-ai", extra = ["ag-ui"] },
     { name = "pydantic-ai-harness" },
     { name = "pydantic-ai-skills" },
     { name = "pyjwt" },
@@ -2634,7 +2646,7 @@ requires-dist = [
     { name = "prometheus-client", specifier = ">=0.22.1" },
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
     { name = "pyasn1", specifier = ">=0.6.3" },
-    { name = "pydantic-ai", specifier = "==2.38.0" },
+    { name = "pydantic-ai", extras = ["ag-ui"], specifier = "==2.38.0" },
     { name = "pydantic-ai-harness", specifier = "==0.30.0" },
     { name = "pydantic-ai-skills", specifier = ">=0.11.0,<2.0.0" },
     { name = "pyjwt", specifier = ">=2.15.1" },
@@ -4498,6 +4510,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/69/3a/b552b097d57a45ecb2a0a972f830b77428ae900b41c86880303c66f59369/pydantic_ai-2.38.0-py3-none-any.whl", hash = "sha256:2dc423fefdaf04998889440404ec84ea9060f7bc9dfadbc94be1f5c8cbcc0324", size = 9454, upload-time = "2026-09-03T07:57:18.519Z" },
 ]
 
+[package.optional-dependencies]
+ag-ui = [
+    { name = "pydantic-ai-slim", extra = ["ag-ui"] },
+]
+
 [[package]]
 name = "pydantic-ai-harness"
 version = "0.30.0"
@@ -4546,6 +4563,10 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+ag-ui = [
+    { name = "ag-ui-protocol" },
+    { name = "starlette" },
+]
 anthropic = [
     { name = "anthropic" },
 ]

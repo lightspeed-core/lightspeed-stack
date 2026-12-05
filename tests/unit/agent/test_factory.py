@@ -1,13 +1,16 @@
 """Unit tests for assembling a pydantic-ai agent from request settings."""
 
 import pytest
+from pydantic_ai.models.test import TestModel
 from pytest_mock import MockerFixture, MockType
 
 from agent.factory import AgentFactory
+from agent.metadata import build_resolved_model_metadata, get_resolved_model
 from agent.types.settings import AgentModelSettings, AgentSettings
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
+    NoModelConfiguredError,
     ProviderNotFoundError,
 )
 
@@ -66,6 +69,7 @@ async def test_create_agent_assembles_resolved_capabilities(
     """The agent receives the resolved model and every capability that was built."""
     model = mocker.Mock()
     registry = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("openai", "gpt")
     registry.resolve_model_instance.return_value = model
     mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
     agent_cls = _patch_agent(mocker)
@@ -93,6 +97,7 @@ async def test_create_agent_assembles_resolved_capabilities(
     result = await AgentFactory.create_agent(settings)
 
     assert result is agent_cls.return_value
+    registry.resolve_llm_ids.assert_called_once_with("openai", "gpt")
     registry.resolve_model_instance.assert_called_once_with("llm", "openai", "gpt")
     factories["mcp"].assert_awaited_once_with(settings.mcp_servers)
     factories["shields"].assert_called_once_with(settings.shields)
@@ -113,6 +118,7 @@ async def test_create_agent_assembles_resolved_capabilities(
             compaction_capability,
             persistence_capability,
         ],
+        metadata=build_resolved_model_metadata("openai", "gpt"),
     )
 
 
@@ -122,6 +128,7 @@ async def test_create_agent_omits_capabilities_that_were_not_built(
 ) -> None:
     """Empty factory lists and ``None`` results are not passed to the agent."""
     registry = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("default-provider", "default-model")
     mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
     agent_cls = _patch_agent(mocker)
     _patch_factories(mocker)
@@ -129,7 +136,10 @@ async def test_create_agent_omits_capabilities_that_were_not_built(
     result = await AgentFactory.create_agent(AgentSettings())
 
     assert result is agent_cls.return_value
-    registry.resolve_model_instance.assert_called_once_with("llm", None, None)
+    registry.resolve_llm_ids.assert_called_once_with(None, None)
+    registry.resolve_model_instance.assert_called_once_with(
+        "llm", "default-provider", "default-model"
+    )
     agent_cls.assert_called_once_with(
         model=registry.resolve_model_instance.return_value,
         model_settings=None,
@@ -178,6 +188,7 @@ async def test_create_agent_passes_converted_model_settings(
         },
         instructions=None,
         capabilities=[],
+        metadata=build_resolved_model_metadata("default-provider", "default-model"),
     )
 
 
@@ -195,6 +206,7 @@ async def test_unresolved_model_raises_runtime_error(
 ) -> None:
     """Provider and model lookup failures become a RuntimeError and stop assembly."""
     registry = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("openai", "granite")
     registry.resolve_model_instance.side_effect = error
     mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
     factories = _patch_factories(mocker)
@@ -206,3 +218,38 @@ async def test_unresolved_model_raises_runtime_error(
     assert raised.value.__cause__ is error
     for factory in factories.values():
         factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_no_resolvable_llm_raises_runtime_error(mocker: MockerFixture) -> None:
+    """An exhausted registry fallback chain becomes a RuntimeError."""
+    error = NoModelConfiguredError("llm")
+    registry = mocker.Mock()
+    registry.resolve_llm_ids.side_effect = error
+    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    factories = _patch_factories(mocker)
+
+    with pytest.raises(RuntimeError, match=r"provider=None model=None") as raised:
+        await AgentFactory.create_agent(AgentSettings())
+
+    assert raised.value.__cause__ is error
+    registry.resolve_model_instance.assert_not_called()
+    for factory in factories.values():
+        factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_resolved_ids_are_readable_from_run_result(
+    mocker: MockerFixture,
+) -> None:
+    """A real agent run exposes the resolved ids via the run result metadata."""
+    registry = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("openai", "gpt")
+    registry.resolve_model_instance.return_value = TestModel()
+    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    _patch_factories(mocker)
+
+    agent = await AgentFactory.create_agent(AgentSettings())
+    result = await agent.run("hi")
+
+    assert get_resolved_model(result.metadata) == ("openai", "gpt")

@@ -543,3 +543,127 @@ async def test_resolve_model_instance_raises_when_nothing_resolvable(
         registry.resolve_model_instance("llm", conversation_id="conv-1")
 
     assert exc_info.value.model_type == "llm"
+
+
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_returns_explicit_ids_without_catalog_check(
+    mocker: Any,
+) -> None:
+    """Explicit ids are returned as-is, even when not in the catalog."""
+    registry = await _ready_registry(_openai_entry())
+    _patch_conversation(mocker, last_used_model="chat")
+    _patch_inference_defaults(mocker, default_model="chat", default_provider="openai")
+
+    assert registry.resolve_llm_ids("missing", "gone", conversation_id="conv-1") == (
+        "missing",
+        "gone",
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider_id", "model_id"),
+    [("openai", None), (None, "chat")],
+)
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_partial_ids_use_fallback(
+    mocker: Any,
+    provider_id: Optional[str],
+    model_id: Optional[str],
+) -> None:
+    """A single explicit id is not enough; the fallback chain is used."""
+    registry = await _ready_registry(
+        _openai_entry(allowed_models=[_llm_model("chat"), _llm_model("default-chat")])
+    )
+    _patch_inference_defaults(
+        mocker, default_model="default-chat", default_provider="openai"
+    )
+
+    assert registry.resolve_llm_ids(provider_id, model_id) == (
+        "openai",
+        "default-chat",
+    )
+
+
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_prefers_conversation_last_used(mocker: Any) -> None:
+    """Conversation last-used ids win over configured defaults."""
+    registry = await _ready_registry(
+        _openai_entry(
+            allowed_models=[_llm_model("conv-chat"), _llm_model("default-chat")]
+        )
+    )
+    _patch_conversation(mocker, last_used_model="conv-chat")
+    _patch_inference_defaults(
+        mocker, default_model="default-chat", default_provider="openai"
+    )
+
+    assert registry.resolve_llm_ids(conversation_id="conv-1") == (
+        "openai",
+        "conv-chat",
+    )
+
+
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_uses_defaults_when_conversation_unavailable(
+    mocker: Any,
+) -> None:
+    """An unavailable conversation model falls through to configured defaults."""
+    registry = await _ready_registry(
+        _openai_entry(allowed_models=[_llm_model("default-chat")])
+    )
+    _patch_conversation(mocker, last_used_model="gone-chat")
+    _patch_inference_defaults(
+        mocker, default_model="default-chat", default_provider="openai"
+    )
+
+    assert registry.resolve_llm_ids(conversation_id="conv-1") == (
+        "openai",
+        "default-chat",
+    )
+
+
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_returns_first_available_provider_id(
+    mocker: Any,
+) -> None:
+    """First-available fallback reports the provider id that owns the llm."""
+    registry = await _ready_registry(
+        _openai_entry("embed-provider", allowed_models=_embed_only_models()),
+        _openai_entry("llm-provider", allowed_models=[_llm_model("first-chat")]),
+        _openai_entry("later-provider", allowed_models=[_llm_model("later-chat")]),
+    )
+    _patch_inference_defaults(mocker, default_model=None, default_provider=None)
+
+    assert registry.resolve_llm_ids() == ("llm-provider", "first-chat")
+
+
+@pytest.mark.asyncio
+async def test_resolve_llm_ids_raises_when_nothing_resolvable(mocker: Any) -> None:
+    """Exhausted fallbacks raise NoModelConfiguredError for llm."""
+    registry = await _ready_registry(
+        _openai_entry("embed-provider", allowed_models=_embed_only_models()),
+    )
+    _patch_inference_defaults(
+        mocker, default_model="gone-default", default_provider="missing"
+    )
+
+    with pytest.raises(NoModelConfiguredError) as exc_info:
+        registry.resolve_llm_ids()
+
+    assert exc_info.value.model_type == "llm"
+
+
+@pytest.mark.parametrize("model_type", ["embedding", "rerank"])
+@pytest.mark.asyncio
+async def test_resolve_model_instance_non_llm_without_ids_raises(
+    mocker: Any,
+    model_type: ModelType,
+) -> None:
+    """Non-llm types never fall back to an llm when ids are omitted."""
+    registry = await _ready_registry(_openai_entry())
+    _patch_inference_defaults(mocker, default_model="chat", default_provider="openai")
+
+    with pytest.raises(NoModelConfiguredError) as exc_info:
+        registry.resolve_model_instance(model_type)  # type: ignore[call-overload]
+
+    assert exc_info.value.model_type == model_type

@@ -84,7 +84,7 @@ dependencies = [
     # Used for model context windows in conversation compaction (LCORE-4765)
     "genai-prices>=0.1.12",
     # Used for Pydantic AI
-    "pydantic-ai==2.38.0",
+    "pydantic-ai[ag-ui]==2.38.0",
     # Used for conversation compaction (TieredCompaction, LCORE-4692); 0.30.0 is the
     # newest release that supports pydantic-ai 2.38.x (0.31+ needs pydantic-ai-slim>=2.40)
     "pydantic-ai-harness==0.30.0",

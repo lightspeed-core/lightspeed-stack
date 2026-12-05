@@ -8,7 +8,7 @@ from typing import Optional
 from configuration import configuration
 from constants import OKP_RAG_ID
 from knowledge.sources.okp import OkpProductFilter
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from responses.models import InputToolFileSearch
 
@@ -86,6 +86,37 @@ class KnowledgeSettings:
 
         Parameters:
             request: Incoming query. ``vector_store_ids`` of ``None`` leaves
+                every source enabled. An empty list disables every source.
+                Otherwise only the named sources stay enabled.
+
+        Returns:
+            One knowledge source setting per configured source, with
+            ``enabled`` set from the request. The OKP setting also carries
+            ``request.okp_products``.
+
+        """
+        sources: list[KnowledgeSourceSettings] = []
+        for source_id in _configured_knowledge_ids():
+            enabled = _enabled_for_request(request.vector_store_ids, source_id)
+            if source_id == OKP_RAG_ID:
+                sources.append(
+                    OKPKnowledgeSourceSettings(
+                        id=source_id,
+                        enabled=enabled,
+                        products=request.okp_products,
+                    )
+                )
+            else:
+                sources.append(KnowledgeSourceSettings(id=source_id, enabled=enabled))
+        return cls(sources=sources)
+
+    @classmethod
+    def from_agui_request(cls, request: AGUIForwardedProps) -> KnowledgeSettings:
+        """Build knowledge source settings for an AG-UI request.
+
+        Parameters:
+            request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. ``vector_store_ids`` of ``None`` leaves
                 every source enabled. An empty list disables every source.
                 Otherwise only the named sources stay enabled.
 

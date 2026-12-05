@@ -5,7 +5,8 @@
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import AnyHttpUrl, AnyUrl, ConfigDict, ValidationError
+from ag_ui.core import Event, EventType
+from pydantic import AnyHttpUrl, AnyUrl, ConfigDict, TypeAdapter, ValidationError
 from pydantic_core import SchemaError
 
 from conversations.display_history.agentic.models.conversation import (
@@ -14,6 +15,7 @@ from conversations.display_history.agentic.models.conversation import (
 from models.api.responses.successful import (
     AgenticConversationGetResponse,
     AgenticConversationListResponse,
+    AGUIResponse,
     AuthorizedResponse,
     ConfigurationResponse,
     ConversationDeleteResponse,
@@ -1153,6 +1155,35 @@ class TestStreamingQueryResponse:
         assert "examples" in schema
         assert len(schema["examples"]) == 1
         assert isinstance(schema["examples"][0], str)
+
+
+class TestAGUIResponse:
+    """Test cases for AGUIResponse."""
+
+    def test_openapi_response_is_sse_only(self) -> None:
+        """The response is documented as a text/event-stream string, with no model."""
+        result = AGUIResponse.openapi_response()
+
+        assert result["description"] == "Successful response"
+        assert "model" not in result
+        assert list(result["content"]) == ["text/event-stream"]
+        content = result["content"]["text/event-stream"]
+        assert content["schema"] == {"type": "string"}
+        assert content["example"] == AGUIResponse.model_json_schema()["examples"][0]
+
+    def test_example_is_a_valid_agui_event_stream(self) -> None:
+        """Every SSE line of the example parses as an AG-UI event."""
+        example = AGUIResponse.model_json_schema()["examples"][0]
+        frames = [frame for frame in example.split("\n\n") if frame]
+
+        adapter: TypeAdapter[Event] = TypeAdapter(Event)
+        events = [
+            adapter.validate_json(frame.removeprefix("data: ")) for frame in frames
+        ]
+
+        assert all(frame.startswith("data: ") for frame in frames)
+        assert events[0].type == EventType.RUN_STARTED
+        assert events[-1].type == EventType.RUN_FINISHED
 
 
 class TestMCPClientAuthOptionsResponse:

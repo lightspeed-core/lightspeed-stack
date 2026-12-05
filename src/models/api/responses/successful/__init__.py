@@ -1,5 +1,6 @@
 """Concrete successful HTTP response models grouped by domain."""
 
+from models.api.responses.successful.agui import AGUIResponse
 from models.api.responses.successful.bases import (
     AbstractDeleteResponse,
     AbstractSuccessfulResponse,
@@ -71,6 +72,7 @@ from models.api.responses.successful.vector_stores import (
 )
 
 __all__ = [
+    "AGUIResponse",
     "AbstractDeleteResponse",
     "AbstractSuccessfulResponse",
     "AgenticConversationGetResponse",

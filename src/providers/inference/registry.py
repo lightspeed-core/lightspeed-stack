@@ -178,8 +178,9 @@ class ProviderRegistry(metaclass=Singleton):
         """Resolve a typed model instance from the cached provider catalog.
 
         Embedding and rerank require both ``provider_id`` and ``model_id``.
-        For llm those ids may be omitted; resolution then falls through
-        conversation last-used, configured defaults, then the first available llm.
+        For llm those ids may be omitted; they are then picked by
+        :meth:`resolve_llm_ids` (conversation last-used, configured defaults,
+        then the first available llm).
 
         Args:
             model_type: Required model capability to resolve.
@@ -193,28 +194,59 @@ class ProviderRegistry(metaclass=Singleton):
         Raises:
             ProviderNotFoundError: Explicit provider id is not registered.
             ModelNotAvailableError: Explicit model is missing from the catalog.
+            NoModelConfiguredError: No llm remains after soft fallbacks, or an
+                embedding/rerank call omits its ids.
+
+        """
+        if model_type == "llm":
+            llm_provider_id, llm_model_id = self.resolve_llm_ids(
+                provider_id, model_id, conversation_id
+            )
+            return self._get_model_instance(llm_provider_id, llm_model_id, "llm")
+
+        if provider_id is None or model_id is None:
+            raise NoModelConfiguredError(model_type)
+        return self._get_model_instance(provider_id, model_id, model_type)
+
+    def resolve_llm_ids(
+        self,
+        provider_id: Optional[ProviderId] = None,
+        model_id: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> tuple[ProviderId, str]:
+        """Pick the llm provider/model ids using the registry fallback chain.
+
+        This is the single place llm default resolution lives. Callers pass
+        the ids the client asked for (possibly ``None``) and must not apply
+        configured defaults themselves. Order: explicit ids, conversation
+        last-used, configured defaults, then the first available llm. Soft
+        fallbacks are only used when they exist in the catalog; explicit ids
+        are returned as-is and validated when the model is instantiated.
+
+        Args:
+            provider_id: Requested local provider id, or None.
+            model_id: Requested local catalog model name, or None.
+            conversation_id: Optional conversation used for last-used fallback.
+
+        Returns:
+            ``(provider_id, model_id)`` of the llm to use.
+
+        Raises:
             NoModelConfiguredError: No llm remains after soft fallbacks.
 
         """
         if provider_id is not None and model_id is not None:
-            return self._get_model_instance(provider_id, model_id, model_type)
+            return provider_id, model_id
 
         # Soft fallbacks (llm only): conversation last-used → defaults → first llm.
-        if last_used := conversation_last_used(conversation_id):
-            last_provider_id, last_model_id = last_used
-            if self._is_llm_available(last_provider_id, last_model_id):
-                return self._get_model_instance(last_provider_id, last_model_id, "llm")
-
-        if defaults := configured_defaults():
-            default_provider_id, default_model_id = defaults
-            if self._is_llm_available(default_provider_id, default_model_id):
-                return self._get_model_instance(
-                    default_provider_id, default_model_id, "llm"
-                )
-
-        if instance := self._first_available_llm():
-            return instance
-
+        if (last := conversation_last_used(conversation_id)) and self._is_llm_available(
+            *last
+        ):
+            return last
+        if (defaults := configured_defaults()) and self._is_llm_available(*defaults):
+            return defaults
+        if first := self._first_available_llm_ids():
+            return first
         raise NoModelConfiguredError("llm")
 
     def _get_model_instance(
@@ -255,15 +287,16 @@ class ProviderRegistry(metaclass=Singleton):
             return provider.get_catalog_model(model_id, "llm") is not None
         return False
 
-    def _first_available_llm(self) -> Optional[Model]:
-        """Return the first llm instance from registration order.
+    def _first_available_llm_ids(self) -> Optional[tuple[ProviderId, str]]:
+        """Return ids of the first llm in provider registration order.
 
         Returns:
-            The first available llm instance, or None when the catalog has none.
+            ``(provider_id, model_id)`` of the first catalog llm, or None when
+            no provider exposes one.
 
         """
         for provider in self.list_providers():
             models = provider.list_catalog_models(model_type="llm")
             if models:
-                return provider.get_model_instance(models[0].name, "llm")
+                return provider.provider_id, models[0].name
         return None

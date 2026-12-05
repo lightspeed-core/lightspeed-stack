@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from configuration import configuration
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from utils.query import extract_provider_and_model_from_model_id
 
@@ -60,4 +60,26 @@ class CompactionSettings:
             enabled=configuration.compaction.enabled,
             provider=provider or configuration.inference.default_provider,
             model=model or configuration.inference.default_model,
+        )
+
+    @classmethod
+    def from_agui_request(cls, request: AGUIForwardedProps) -> CompactionSettings:
+        """Build compaction settings for an AG-UI request.
+
+        ``enabled`` comes from the compaction configuration. The provider and
+        model come from the request; blank or omitted values become ``None``
+        so the registry applies its fallback chain.
+
+        Parameters:
+            request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. Supplies the provider and model.
+
+        Returns:
+            Compaction settings whose ``enabled`` flag matches configuration.
+
+        """
+        return cls(
+            enabled=configuration.compaction.enabled,
+            model=request.model or None,
+            provider=request.provider or None,
         )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 
 
@@ -16,7 +16,8 @@ class StepPersistenceSettings:
 
     @classmethod
     def from_query_request(
-        cls, request: QueryRequest  # pylint: disable=unused-argument
+        cls,
+        request: QueryRequest,  # pylint: disable=unused-argument
     ) -> StepPersistenceSettings:
         """Build step persistence settings for a query.
 
@@ -32,6 +33,25 @@ class StepPersistenceSettings:
 
         """
         return cls()
+
+    @classmethod
+    def from_agui_request(cls, request: AGUIForwardedProps) -> StepPersistenceSettings:
+        """Build step persistence settings for an AG-UI request.
+
+        Persistence is enabled only in ``server`` mode, where Lightspeed owns
+        the chat history. In ``client`` mode the client keeps the history, so
+        steps are not persisted.
+
+        Parameters:
+            request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. ``mode`` selects whether to persist steps.
+
+        Returns:
+            Step persistence settings with ``enabled`` set to True only when
+            ``mode`` is ``server``.
+
+        """
+        return cls(enabled=request.mode == "server")
 
     @classmethod
     def from_responses_request(

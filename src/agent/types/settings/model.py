@@ -11,6 +11,7 @@ from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
 from models.api.requests import QueryRequest
+from models.api.requests.agui import AGUIForwardedProps
 from models.api.requests.responses import ResponsesRequest
 from responses.models import (
     ToolChoice as ResponseToolChoice,
@@ -66,7 +67,8 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
 
     @classmethod
     def from_query_request(
-        cls, request: QueryRequest  # pylint: disable=unused-argument
+        cls,
+        request: QueryRequest,  # pylint: disable=unused-argument
     ) -> AgentModelSettings:
         """Build model settings from a query.
 
@@ -75,6 +77,25 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
 
         Parameters:
             request: Incoming query. Model settings do not read it.
+
+        Returns:
+            Empty model settings.
+
+        """
+        return cls()
+
+    @classmethod
+    def from_agui_request(
+        cls,
+        request: AGUIForwardedProps,  # pylint: disable=unused-argument
+    ) -> AgentModelSettings:
+        """Build model settings from an AGUI request.
+
+        An AGUI request does not set generation or loop limits. ``request``
+        is accepted so every setting is built the same way.
+
+        Parameters:
+            request: Incoming AGUI request. Model settings do not read it.
 
         Returns:
             Empty model settings.

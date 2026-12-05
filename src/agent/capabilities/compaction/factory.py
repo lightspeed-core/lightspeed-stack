@@ -9,6 +9,7 @@ from configuration import configuration
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
+    NoModelConfiguredError,
     ProviderNotFoundError,
 )
 from providers.inference.registry import ProviderRegistry
@@ -24,14 +25,16 @@ class CompactionFactory:  # pylint: disable=too-few-public-methods
         """Build a tiered compaction capability from compaction settings.
 
         Disabled settings and models that cannot be resolved produce no
-        capability. The summarizer and tier thresholds come from the loaded
-        compaction configuration; the context window the tiers size against
-        is resolved for the summarizer model, and left to the harness default
-        when the settings name no provider and model.
+        capability. The summarizer provider and model are picked by
+        :meth:`ProviderRegistry.resolve_llm_ids` from ``settings.provider`` and
+        ``settings.model`` (either may be ``None``), the same way the agent's
+        model is picked. The tier thresholds come from the loaded compaction
+        configuration, and the context window the tiers size against is
+        resolved for the summarizer model the registry picked.
 
         Parameters:
             settings: Compaction settings, including whether compaction is
-                enabled and which provider and model summarize history.
+                enabled and which provider and model the client requested.
 
         Returns:
             A tiered compaction capability, or ``None`` when compaction is
@@ -41,27 +44,24 @@ class CompactionFactory:  # pylint: disable=too-few-public-methods
         if not settings.enabled:
             return None
 
+        registry = ProviderRegistry()
         try:
-            model = ProviderRegistry().resolve_model_instance(
-                "llm",
-                settings.provider,
-                settings.model,
+            provider_id, model_id = registry.resolve_llm_ids(
+                settings.provider, settings.model
             )
+            model = registry.resolve_model_instance("llm", provider_id, model_id)
         except (
             ProviderNotFoundError,
             ModelNotAvailableError,
             ModelTypeNotSupportedError,
+            NoModelConfiguredError,
         ):
             return None
 
         # The window sizes every tier (LCORE-4764): catalog metadata first, then
         # the configured map, then the bundled model data, then the default.
-        context_window = (
-            resolve_context_window(
-                f"{settings.provider}/{settings.model}", configuration.inference
-            )
-            if settings.provider and settings.model
-            else None
+        context_window = resolve_context_window(
+            f"{provider_id}/{model_id}", configuration.inference
         )
 
         return build_tiered_compaction(configuration.compaction, model, context_window)

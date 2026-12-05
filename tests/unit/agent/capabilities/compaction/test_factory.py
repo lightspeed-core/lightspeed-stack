@@ -11,6 +11,7 @@ from models.config import CompactionConfiguration, InferenceConfiguration
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
+    NoModelConfiguredError,
     ProviderNotFoundError,
 )
 
@@ -49,6 +50,7 @@ def test_disabled_compaction_builds_nothing(mocker: MockerFixture) -> None:
         is None
     )
 
+    registry.resolve_llm_ids.assert_not_called()
     registry.resolve_model_instance.assert_not_called()
     builder.assert_not_called()
 
@@ -64,8 +66,9 @@ def test_disabled_compaction_builds_nothing(mocker: MockerFixture) -> None:
 def test_unresolved_summarizer_builds_nothing(
     mocker: MockerFixture, error: Exception
 ) -> None:
-    """A summarizer that cannot be resolved produces no capability."""
+    """A summarizer that cannot be instantiated produces no capability."""
     registry, builder = _install(mocker)
+    registry.resolve_llm_ids.return_value = ("openai", "gpt")
     registry.resolve_model_instance.side_effect = error
 
     assert (
@@ -98,6 +101,7 @@ def test_resolved_model_is_passed_to_the_tiered_builder(
         return_value=128_000,
     )
     model = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("openai", "gpt")
     registry.resolve_model_instance.return_value = model
     builder.return_value = mocker.Mock()
 
@@ -106,23 +110,41 @@ def test_resolved_model_is_passed_to_the_tiered_builder(
     )
 
     assert capability is builder.return_value
+    registry.resolve_llm_ids.assert_called_once_with("openai", "gpt")
     registry.resolve_model_instance.assert_called_once_with("llm", "openai", "gpt")
     resolver.assert_called_once_with("openai/gpt", INFERENCE)
     builder.assert_called_once_with(compaction, model, 128_000)
 
 
-def test_settings_without_provider_and_model_leave_the_window_to_the_harness(
+def test_omitted_provider_and_model_use_registry_resolved_ids(
     mocker: MockerFixture,
 ) -> None:
-    """With no provider and model to look up, the builder gets no window."""
+    """Without request ids, the registry picks the summarizer and sizes the window."""
     registry, builder = _install(mocker)
     resolver = mocker.patch(
-        "agent.capabilities.compaction.factory.resolve_context_window"
+        "agent.capabilities.compaction.factory.resolve_context_window",
+        return_value=64_000,
     )
-    registry.resolve_model_instance.return_value = mocker.Mock()
+    model = mocker.Mock()
+    registry.resolve_llm_ids.return_value = ("default-provider", "default-model")
+    registry.resolve_model_instance.return_value = model
 
     CompactionFactory.build_capability(CompactionSettings(enabled=True))
 
-    resolver.assert_not_called()
-    builder.assert_called_once()
-    assert builder.call_args.args[2] is None
+    registry.resolve_llm_ids.assert_called_once_with(None, None)
+    registry.resolve_model_instance.assert_called_once_with(
+        "llm", "default-provider", "default-model"
+    )
+    resolver.assert_called_once_with("default-provider/default-model", INFERENCE)
+    builder.assert_called_once_with(mocker.ANY, model, 64_000)
+
+
+def test_no_resolvable_summarizer_builds_nothing(mocker: MockerFixture) -> None:
+    """An exhausted registry fallback chain produces no capability."""
+    registry, builder = _install(mocker)
+    registry.resolve_llm_ids.side_effect = NoModelConfiguredError("llm")
+
+    assert CompactionFactory.build_capability(CompactionSettings(enabled=True)) is None
+
+    registry.resolve_model_instance.assert_not_called()
+    builder.assert_not_called()
