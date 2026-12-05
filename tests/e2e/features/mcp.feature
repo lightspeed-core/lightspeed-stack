@@ -544,7 +544,7 @@ Feature: MCP tests
     And The body of the response contains mock_tool_second
 
 
-  @MCPTwoServersConfig @flaky @cfg_mcp
+  @MCPTwoServersConfig @flaky @cfg_mcp @vllm-matrix
   Scenario: Check if query endpoint succeeds when two MCP servers are configured
       Given The service uses the lightspeed-stack-mcp-two-servers.yaml configuration
       And The service is restarted

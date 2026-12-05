@@ -31,7 +31,7 @@ Feature: Conversation Cache V2 API tests
      Then The status code of the response is 200
      And The conversation with conversation_id from above is returned
 
-  @cfg_authorized @vllm-matrix
+  @cfg_authorized
   Scenario: V2 conversations endpoint finds the correct conversation when it exists
     Given REST API service prefix is /v1
     And I use "query" to ask question with authorization header

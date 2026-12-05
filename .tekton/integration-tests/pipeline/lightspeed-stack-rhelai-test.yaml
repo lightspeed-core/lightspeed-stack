@@ -22,7 +22,7 @@ spec:
       type: string
     - name: instance-type
       description: 'Comma-separated list of EC2 instance types for MAPT.'
-      default: 'g5.12xlarge,g6.12xlarge,g5.24xlarge,g6.24xlarge'
+      default: 'g5.12xlarge,g6.12xlarge'
       type: string
     - name: spot
       description: 'Use spot instances when true (retry, then fail; no on-demand fallback). If false, on-demand only with region fallback.'
@@ -55,7 +55,7 @@ spec:
     # ── RHEL AI provisioning (MAPT) ──
     - name: provision-rhelai
       description: Provision a RHEL AI instance with vLLM auto-started.
-      timeout: 3h
+      timeout: 2h
       runAfter:
         - provision-cluster
       taskSpec:
@@ -182,9 +182,8 @@ spec:
               fi
 
               if [ "${CREATED}" -ne 1 ]; then
-                # TEMP(testing): single region while validating on-demand MAPT create duration.
-                REGIONS="us-east-1"
-                TIMEOUT=3600
+                REGIONS="us-east-1 us-east-2 us-west-2 eu-west-1 eu-central-1 ap-northeast-1"
+                TIMEOUT=1200
 
                 for REGION in $REGIONS; do
                   echo "[mapt] Trying on-demand in ${REGION}..."

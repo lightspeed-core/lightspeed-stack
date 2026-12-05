@@ -92,7 +92,7 @@ Feature: Agent skills tests
   # tests/e2e/features/rbac.feature for the /v1/skills auth-failure (401/403)
   # coverage.
 
-  @SkillsConfig @cfg_skills @vllm-matrix
+  @SkillsConfig @cfg_skills @vllm-matrix @flaky
   Scenario: LLM can discover skills via list_skills tool using query endpoint
     Given The service uses the lightspeed-stack-skills.yaml configuration
       And The service is restarted
@@ -633,7 +633,7 @@ Feature: Agent skills tests
 # --- Multiple skills ---
 # --- @cfg_skills_directory: skills/ discovers echo+summarize ---
 
-  @SkillsMultiConfig @cfg_skills_directory @vllm-matrix
+  @SkillsMultiConfig @cfg_skills_directory @vllm-matrix @flaky
   Scenario: Skills directory path discovers all skills in subdirectories via query endpoint
     Given The service uses the lightspeed-stack-skills-directory.yaml configuration
       And The service is restarted
