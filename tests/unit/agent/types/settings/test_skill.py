@@ -7,12 +7,18 @@ from pytest_mock import MockerFixture
 
 from agent.types.settings.skill import SkillSettings
 from models.api.requests import AGUIForwardedProps, QueryRequest
+from models.api.requests.responses import ResponsesRequest
 from models.config import SkillsConfiguration
 
 
 def _query() -> QueryRequest:
     """Build a query. Skill selection does not read it."""
     return QueryRequest(query="What is Kubernetes?")
+
+
+def _responses() -> ResponsesRequest:
+    """Build a Responses request. Skill selection does not read it."""
+    return ResponsesRequest(input="What is Kubernetes?")
 
 
 def test_configured_paths_are_enabled(mocker: MockerFixture) -> None:
@@ -25,11 +31,13 @@ def test_configured_paths_are_enabled(mocker: MockerFixture) -> None:
     )
 
     settings = SkillSettings.from_query_request(_query())
+    responses_settings = SkillSettings.from_responses_request(_responses())
 
     assert settings == [
         SkillSettings(path="skills/one", enabled=True),
         SkillSettings(path="skills/two", enabled=True),
     ]
+    assert responses_settings == settings
 
 
 def test_missing_skills_configuration_yields_no_settings(
@@ -42,6 +50,7 @@ def test_missing_skills_configuration_yields_no_settings(
     )
 
     assert SkillSettings.from_query_request(_query()) == []
+    assert SkillSettings.from_responses_request(_responses()) == []
 
 
 def test_agui_request_enables_configured_paths(mocker: MockerFixture) -> None:

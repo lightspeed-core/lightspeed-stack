@@ -75,12 +75,12 @@ def before_all(context: Context) -> None:
     Initialize global test environment before the test suite runs.
 
     Sets context.deployment_mode from the E2E_DEPLOYMENT_MODE environment
-    variable (default "server") and context.is_library_mode accordingly.
+    variable (default "library") and context.is_library_mode accordingly.
 
     Attempts to detect a default LLM model and provider via
     _fetch_models_from_service() and stores results in context.default_model
     and context.default_provider; if detection fails, falls back to
-    ``FALLBACK_MODEL`` / ``FALLBACK_PROVIDER`` (aligned with server-mode e2e YAML).
+    ``FALLBACK_MODEL`` / ``FALLBACK_PROVIDER`` (aligned with library-mode e2e YAML).
 
     Parameters:
     ----------
@@ -97,8 +97,10 @@ def before_all(context: Context) -> None:
             "e2e-test-secret-do-not-use-in-production"
         )
 
-    # Detect deployment mode from environment variable
-    context.deployment_mode = os.getenv("E2E_DEPLOYMENT_MODE", "server").lower()
+    # Konflux always runs library mode (single LCS pod, OGX in-process).
+    if is_konflux_environment():
+        os.environ["E2E_DEPLOYMENT_MODE"] = "library"
+    context.deployment_mode = os.getenv("E2E_DEPLOYMENT_MODE", "library").lower()
     context.is_library_mode = context.deployment_mode == "library"
 
     # Get first LLM model from running service
@@ -253,8 +255,7 @@ def _dump_pod_logs_on_failure(
     """Dump container logs when a scenario fails in Prow."""
     if scenario.status != "failed":
         return
-    # Pod names match tests/e2e-prow manifests (legacy llama-stack-service id).
-    pods: tuple[str, ...] = ("llama-stack-service", "lightspeed-stack-service")
+    pods: tuple[str, ...] = ("lightspeed-stack-service",)
     feature = getattr(context, "feature", None)
     feat_tags = getattr(feature, "tags", []) if feature else []
     if "cfg_okp" in feat_tags:
@@ -387,7 +388,7 @@ def after_feature(context: Context, feature: Feature) -> None:
     if getattr(context, "feedback_e2e_conversation_cleanup", False):
         token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpva"
         for conversation_id in getattr(context, "feedback_conversations", []):
-            url = f"http://{context.hostname}:{context.port}/v1/conversations/{conversation_id}"
+            url = f"http://{context.hostname}:{context.port}/v2/conversations/{conversation_id}"
             headers = {"Authorization": f"Bearer {token}"}
             response = requests.delete(url, headers=headers, timeout=10)
             assert response.status_code == 200, f"{url} returned {response.status_code}"
@@ -401,8 +402,6 @@ def after_feature(context: Context, feature: Feature) -> None:
         if _restore_config_after_feature_enabled():
             switch_config(backup_path)
             remove_config_backup(backup_path)
-            if not context.is_library_mode:
-                restart_container("ogx")
             # restart_container hard-fails for lightspeed-stack when the
             # service does not accept HTTP in time. That is right inside a
             # scenario, but this runs in after_feature: an exception here is a

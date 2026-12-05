@@ -53,3 +53,7 @@ class MCPConnectionError(MCPError):
 
 class MCPHealthError(MCPError):
     """The MCP server did not pass the session health check."""
+
+
+class MCPDuplicateError(MCPError):
+    """Two MCP servers were given the same id."""

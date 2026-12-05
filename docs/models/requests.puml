@@ -57,6 +57,7 @@ class "QueryRequest" as src.models.api.requests.query.QueryRequest {
   model : Optional[str]
   model_config : dict
   no_tools : Optional[bool]
+  okp_products : Optional[list[OkpProductFilter]]
   provider : Optional[str]
   query : str
   shield_ids : Optional[list[str]]
@@ -67,6 +68,38 @@ class "QueryRequest" as src.models.api.requests.query.QueryRequest {
   validate_media_type() -> Self
   validate_provider_and_model() -> Self
   validate_query_not_empty() -> Self
+}
+class "ResponsesRequest" as src.models.api.requests.responses.ResponsesRequest {
+  conversation : Optional[str]
+  generate_topic_summary : Optional[bool]
+  include : Optional[list[IncludeParameter]]
+  input
+  instructions : Optional[str]
+  max_infer_iters : Optional[int]
+  max_output_tokens : Optional[int]
+  max_tool_calls : Optional[int]
+  metadata : Optional[dict[str, str]]
+  model : Optional[str]
+  model_config : dict
+  okp_products : Optional[list[OkpProductFilter]]
+  parallel_tool_calls : Optional[bool]
+  previous_response_id : Optional[str]
+  prompt : Optional[ResponsePrompt]
+  prompt_cache_key : Optional[str]
+  reasoning : Optional[ResponseReasoning]
+  safety_identifier : Optional[str]
+  shield_ids : Optional[list[str]]
+  store : bool
+  stream : bool
+  temperature : Optional[float]
+  text : Optional[ResponseText]
+  tool_choice : Optional[ToolChoice]
+  tools : Optional[list[InputTool]]
+  check_previous_response_id(value: Optional[str]) -> Optional[str]
+  check_suid(value: Optional[str]) -> Optional[str]
+  validate_body_size(values: Any, info: ValidationInfo) -> Any
+  validate_conversation_and_previous_response_id_mutually_exclusive() -> Self
+  validate_input_not_empty(value: ResponseInput) -> ResponseInput
 }
 class "ResponsesRequest" as src.models.api.requests.responses_openai.ResponsesRequest {
   conversation : Optional[str]

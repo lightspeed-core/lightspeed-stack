@@ -330,10 +330,10 @@ jobs:
               echo "$MODEL_JSON" | jq -r '.models[] | "\(.provider_id)\t\(.provider_resource_id)\t\(.api_model_type)"' || true
             fi
             if [ "${{ matrix.environment }}" = "vertexai" ]; then
-              echo "=== OGX /v1/models?model_type=llm (direct) ==="
-              curl -sS "http://localhost:8321/v1/models?model_type=llm" | head -c 4000 || true
+              echo "=== LCS /v1/models?model_type=llm ==="
+              curl -sS "http://localhost:8080/v1/models?model_type=llm" | head -c 4000 || true
               echo ""
-              echo "=== OGX logs (vertex / credentials) ==="
+              echo "=== lightspeed-stack logs (vertex / credentials) ==="
               show_logs 2>&1 | grep -iE 'vertex|google-vertex|Failed to list provider|DefaultCredentials|gcp-key|Model refresh' | tail -50 || true
             fi
             show_logs
@@ -341,12 +341,6 @@ jobs:
           fi
 
           echo "✅ Connectivity OK; expected model is registered (${EXPECTED_PROVIDER} / ${EXPECTED_MODEL})"
-
-      # Wait for watsonx library mode to finish before running server mode
-      # watsonx has a rate limit of 2 calls / second
-      - name: Wait for watsonx library mode to finish
-        if: matrix.environment == 'watsonx' && matrix.mode == 'server'
-        run: sleep 3600  # 120 minutes
 
       - name: Run e2e tests
         env:

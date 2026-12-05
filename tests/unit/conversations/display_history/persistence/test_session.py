@@ -24,9 +24,11 @@ def test_sqlalchemy_error_becomes_display_history_database_error(
         return_value=mock_session,
     )
 
-    with pytest.raises(
-        ConversationHistoryDatabaseError,
-        match="Conversation history load conversation failed",
+    with (
+        pytest.raises(
+            ConversationHistoryDatabaseError,
+            match="Conversation history load conversation failed",
+        ),
+        display_history_session("load conversation") as session,
     ):
-        with display_history_session("load conversation") as session:
-            session.query(UserConversation)
+        session.query(UserConversation)
