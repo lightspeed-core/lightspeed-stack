@@ -8,6 +8,10 @@ Per-request agent settings derived from a query and loaded configuration.
 
 Agent settings assembled from a query request.
 
+## [client_function.py](client_function.py)
+
+Client function tool settings for deferred OpenResponses tools.
+
 ## [compaction.py](compaction.py)
 
 Compaction settings for an agent.
