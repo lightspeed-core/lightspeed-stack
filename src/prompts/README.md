@@ -10,7 +10,7 @@ Domain exceptions for the prompts module.
 
 ## [render.py](render.py)
 
-Public helper that loads a stored prompt reference and returns the rendered instruction string.
+Load a stored prompt reference and render it to an instruction string.
 
 ## [store.py](store.py)
 

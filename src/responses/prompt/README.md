@@ -1,11 +1,8 @@
-# Responses prompt translation
-
-Maps Responses API input into agent run prompts, message history, and deferred
-tool results.
+# List of source files stored in `src/responses/prompt` directory
 
 ## [__init__.py](__init__.py)
 
-Public entry points for prompt translation.
+Translate Responses input into agent prompts and message history.
 
 ## [content.py](content.py)
 
@@ -15,13 +12,13 @@ Map Responses message content to agent user prompt shapes.
 
 Map client function tool outputs for deferred agent resume.
 
-## [function_output.py](function_output.py)
-
-Map client tool output status to agent tool outcomes.
-
 ## [from_input.py](from_input.py)
 
 Build agent run input from Responses request input.
+
+## [function_output.py](function_output.py)
+
+Map client function tool output status to agent tool outcomes.
 
 ## [knowledge.py](knowledge.py)
 
@@ -33,4 +30,5 @@ Map Responses input items to agent message history.
 
 ## [types.py](types.py)
 
-Shared types for agent run arguments.
+Shared types for building agent runs from Responses input.
+
