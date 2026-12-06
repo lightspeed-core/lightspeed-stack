@@ -10,7 +10,7 @@ Shared fixtures for prompts unit tests.
 
 ## [test_render.py](test_render.py)
 
-Unit tests for the public prompt render helper.
+Unit tests for render_prompt.
 
 ## [test_store.py](test_store.py)
 
