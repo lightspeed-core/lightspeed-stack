@@ -9,7 +9,7 @@ Feature: shield_ids override tests
       And REST API service prefix is /v1
       And the Lightspeed stack configuration directory is "tests/e2e/configuration"
 
-  @cfg_shields
+  @cfg_shields @vllm-matrix
   Scenario Outline: shield_ids overrides change which shields apply to the request
     Given The service uses the lightspeed-stack-shields.yaml configuration
       And The service is restarted

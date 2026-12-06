@@ -15,6 +15,7 @@ Feature: OKP(Solr) RAG retrieval tests
 
   # ── Inline RAG — Query (offline) ──
 
+  @vllm-matrix @flaky
   Scenario: Offline mode query with inline RAG returns rag_chunks and referenced_documents
     Given The service uses the lightspeed-stack-okp-offline.yaml configuration
       And The service is restarted
