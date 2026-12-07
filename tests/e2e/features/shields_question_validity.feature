@@ -19,7 +19,7 @@ Feature: question_validity shield functional tests
     Then The status code of the response is 200
       And The body of the response contains <expected_fragment>
 
-    # RHEL AI (@vllm-matrix): query allow + deny only. Other endpoints stay on OpenAI Konflux.
+    # vLLM matrix (RHEL AI / RHOAI Konflux): query allow + deny only. Other endpoints stay on OpenAI Konflux.
     @vllm-matrix
     Examples: query allow and deny
       | endpoint  | request_body                                                                                                              | expected_fragment                            |
