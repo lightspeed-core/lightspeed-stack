@@ -1,11 +1,11 @@
 """Factory for building MCP capabilities from MCP server settings."""
 
-from typing import Final, Optional, cast
+from typing import Any, Final, Optional, cast
 
 import httpx
 from fastmcp.exceptions import AuthorizationError
 from mcp.client.auth.exceptions import OAuthFlowError
-from pydantic_ai.capabilities import MCP
+from pydantic_ai.capabilities import MCP, PrefixTools
 from pydantic_ai.mcp import MCPToolset
 
 from agent.types.errors.mcp import (
@@ -271,12 +271,13 @@ class MCPFactory:
     """Factory for building MCP capabilities."""
 
     @staticmethod
-    async def build_capability(setting: MCPSettings) -> Optional[MCP]:
+    async def build_capability(setting: MCPSettings) -> Optional[PrefixTools[Any]]:
         """Build an MCP capability from MCP server settings.
 
         The Authorization header in ``setting.headers`` is passed as the
         capability authorization token so native and local MCP requests send it.
-        The server is probed before the capability is returned.
+        The server is probed before the capability is returned. Local tools
+        are prefixed as ``mcp__{server_label}__{tool_name}``.
 
         Parameters:
             setting: MCP server settings, including the server id and headers.
@@ -309,13 +310,16 @@ class MCPFactory:
             allowed_tools=allowed_tools,
         )
         await _validate_mcp_capability(capability)
-        return capability
+        return capability.prefix_tools(f"mcp__{setting.id}_")
 
     @staticmethod
-    async def build_capabilities(settings: Optional[list[MCPSettings]]) -> list[MCP]:
+    async def build_capabilities(
+        settings: Optional[list[MCPSettings]],
+    ) -> list[PrefixTools[Any]]:
         """Build MCP capabilities from MCP server settings.
 
         Each enabled server is health-checked. Disabled servers are skipped.
+        Local tools are prefixed as ``mcp__{server_label}__{tool_name}``.
 
         Parameters:
             settings: MCP server settings to turn into capabilities.
@@ -335,7 +339,7 @@ class MCPFactory:
 
         _reject_duplicate_capability_ids(settings)
 
-        capabilities: list[MCP] = []
+        capabilities: list[PrefixTools[Any]] = []
         for setting in settings:
             capability = await MCPFactory.build_capability(setting)
             if capability is not None:

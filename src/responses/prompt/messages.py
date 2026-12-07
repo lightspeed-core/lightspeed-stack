@@ -287,7 +287,7 @@ def _messages_from_mcp_call(call: McpCall) -> list[ModelMessage]:
         Tool call and a matching tool return.
 
     """
-    tool_name = f"mcp:{call.server_label}:_{call.name}"
+    tool_name = f"mcp__{call.server_label}__{call.name}"
     messages: list[ModelMessage] = [
         ModelResponse(
             parts=[

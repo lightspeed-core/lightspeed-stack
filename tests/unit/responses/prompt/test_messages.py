@@ -162,7 +162,7 @@ def test_mcp_call_error_becomes_tool_return() -> None:
     assert call.tool_call_id == "mcp_err"
     return_part = messages[1].parts[0]
     assert isinstance(return_part, ToolReturnPart)
-    assert return_part.tool_name == "mcp:jira:_find"
+    assert return_part.tool_name == "mcp__jira__find"
     assert return_part.content == "gateway timeout"
     assert return_part.outcome == "failed"
 
@@ -188,7 +188,7 @@ def test_mcp_call_without_output_or_error_is_interrupted() -> None:
     assert call.tool_call_id == "mcp_open"
     return_part = messages[1].parts[0]
     assert isinstance(return_part, ToolReturnPart)
-    assert return_part.tool_name == "mcp:jira:_find"
+    assert return_part.tool_name == "mcp__jira__find"
     assert return_part.tool_call_id == "mcp_open"
     assert return_part.outcome == "interrupted"
     assert return_part.content == INTERRUPTED_TOOL_RETURN_CONTENT

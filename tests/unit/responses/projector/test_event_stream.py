@@ -536,12 +536,12 @@ class TestBasicSequences:
     async def test_mcp_call(self) -> None:
         """PartStart argument text is the first delta; later fragments concatenate."""
         start = ToolCallPart(
-            tool_name="mcp:jira:_create_issue",
+            tool_name="mcp__jira__create_issue",
             args='{"title":',
             tool_call_id="call_jira_1",
         )
         end = ToolCallPart(
-            tool_name="mcp:jira:_create_issue",
+            tool_name="mcp__jira__create_issue",
             args={"title": "login fails"},
             tool_call_id="call_jira_1",
         )
@@ -559,7 +559,7 @@ class TestBasicSequences:
                 FunctionToolCallEvent(end),
                 FunctionToolResultEvent(
                     ToolReturnPart(
-                        tool_name="mcp:jira:_create_issue",
+                        tool_name="mcp__jira__create_issue",
                         content='{"key":"PROJ-1"}',
                         tool_call_id="call_jira_1",
                     )
@@ -604,12 +604,12 @@ class TestBasicSequences:
     async def test_mcp_call_dict_deltas(self) -> None:
         """Dict-shaped args are buffered; one JSON delta is emitted at part end."""
         start = ToolCallPart(
-            tool_name="mcp:jira:_create_issue",
+            tool_name="mcp__jira__create_issue",
             args={"title": "login fails", "priority": "low"},
             tool_call_id="call_jira_1",
         )
         end = ToolCallPart(
-            tool_name="mcp:jira:_create_issue",
+            tool_name="mcp__jira__create_issue",
             args={"title": "login fails", "priority": "high"},
             tool_call_id="call_jira_1",
         )
@@ -627,7 +627,7 @@ class TestBasicSequences:
                 FunctionToolCallEvent(end),
                 FunctionToolResultEvent(
                     ToolReturnPart(
-                        tool_name="mcp:jira:_create_issue",
+                        tool_name="mcp__jira__create_issue",
                         content='{"key":"PROJ-1"}',
                         tool_call_id="call_jira_1",
                     )
@@ -994,7 +994,7 @@ class TestServerToolFiltering:
     async def test_omits_configured_mcp(self) -> None:
         """Configured MCP tools produce no output items when filtering is on."""
         part = ToolCallPart(
-            tool_name="mcp:jira:_create_issue",
+            tool_name="mcp__jira__create_issue",
             args={"title": "login fails"},
             tool_call_id="call_jira_1",
         )
@@ -1005,7 +1005,7 @@ class TestServerToolFiltering:
                 FunctionToolCallEvent(part),
                 FunctionToolResultEvent(
                     ToolReturnPart(
-                        tool_name="mcp:jira:_create_issue",
+                        tool_name="mcp__jira__create_issue",
                         content='{"key":"PROJ-1"}',
                         tool_call_id="call_jira_1",
                     )
