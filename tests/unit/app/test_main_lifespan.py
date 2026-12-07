@@ -29,6 +29,8 @@ def configuration_mock_fixture(
         "sentry_sdk",
     ):
         mocker.patch(f"app.main.{name}")
+    knowledge_registry = mocker.patch("app.main.KnowledgeSourceRegistry")
+    knowledge_registry.return_value.initialize = mocker.AsyncMock()
     holder = mocker.patch("app.main.AsyncOgxClientHolder")
     holder.return_value.load = mocker.AsyncMock()
     for name in (
@@ -53,6 +55,20 @@ def set_conversation_cache_type(
     cache_property = mocker.PropertyMock(**kwargs)
     type(config).conversation_cache = cache_property
     return cache_property
+
+
+async def test_startup_registers_configured_knowledge_sources(
+    mocker: MockerFixture, configuration_mock: MockType
+) -> None:
+    """Test that startup loads knowledge sources from the RAG configuration."""
+    set_conversation_cache_type(mocker, configuration_mock, constants.CACHE_TYPE_NOOP)
+    registry = mocker.patch("app.main.KnowledgeSourceRegistry")
+    registry.return_value.initialize = mocker.AsyncMock()
+
+    async with lifespan(app):
+        pass
+
+    registry.return_value.initialize.assert_awaited_once_with(configuration_mock.rag)
 
 
 async def test_startup_opens_sqlite_conversation_cache(

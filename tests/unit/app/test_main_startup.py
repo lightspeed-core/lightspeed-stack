@@ -12,6 +12,7 @@ from openai import APIConnectionError
 from pytest_mock import MockerFixture
 
 from app.main import lifespan
+from knowledge.registry import KnowledgeSourceRegistry
 from providers.inference.errors import (
     DefaultModelNotAvailableError,
     ModelDiscoveryError,
@@ -25,10 +26,12 @@ def _reset_provider_registry() -> Generator[None, None, None]:
     """Reset the singleton registry between startup unit tests."""
     # pylint: disable=protected-access
     Singleton._instances.pop(ProviderRegistry, None)
+    Singleton._instances.pop(KnowledgeSourceRegistry, None)
 
     yield
 
     Singleton._instances.pop(ProviderRegistry, None)
+    Singleton._instances.pop(KnowledgeSourceRegistry, None)
     # pylint: enable=protected-access
 
 
@@ -36,8 +39,9 @@ def _write_config(
     tmp_path: Path,
     *,
     inference: dict[str, Any],
+    rag: dict[str, Any] | None = None,
 ) -> Path:
-    """Write a minimal LCS config with the given inference section."""
+    """Write a minimal LCS config with the given inference and RAG sections."""
     config_path = tmp_path / "lightspeed-stack.yaml"
     payload: dict[str, Any] = {
         "name": "lifespan-test",
@@ -58,6 +62,8 @@ def _write_config(
         "mcp_servers": [],
         "inference": inference,
     }
+    if rag is not None:
+        payload["rag"] = rag
     config_path.write_text(yaml.dump(payload), encoding="utf-8")
     return config_path
 
@@ -133,6 +139,47 @@ async def test_lifespan_initializes_inference_registry(
             "openai"
         ]
         assert [model.name for model in registry.list_models()] == ["chat"]
+
+
+@pytest.mark.asyncio
+async def test_lifespan_registers_configured_knowledge_sources(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+) -> None:
+    """Startup registers BYOK knowledge sources from the RAG configuration."""
+    mocker.patch("knowledge.sources.faiss.FaissVectorStore")
+    monkeypatch.setenv(
+        "LIGHTSPEED_STACK_CONFIG_PATH",
+        str(
+            _write_config(
+                tmp_path,
+                inference={
+                    "providers": [
+                        _openai_provider_entry(skip_model_discovery=True),
+                    ]
+                },
+                rag={
+                    "byok": {
+                        "stores": [
+                            {
+                                "rag_id": "ocp-docs",
+                                "backend": "faiss",
+                                "vector_db_id": "vs_ocp",
+                                "db_path": "/tmp/ocp.db",
+                            }
+                        ]
+                    }
+                },
+            )
+        ),
+    )
+    _patch_lifespan_foreign_dependencies(mocker)
+
+    async with lifespan(FastAPI()):
+        assert [source.name for source in KnowledgeSourceRegistry().list_sources()] == [
+            "ocp-docs"
+        ]
 
 
 @pytest.mark.asyncio
