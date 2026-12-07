@@ -127,9 +127,9 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="245.125" x="872.73" y="707.7926">validate_provider_and_model() -&gt; Self</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="224.5031" x="872.73" y="726.8605">validate_query_not_empty() -&gt; Self</text>
     </g>
-    <!--class src.models.api.requests.responses.ResponsesRequest-->
-    <g id="elem_src.models.api.requests.responses.ResponsesRequest">
-      <rect codeLine="71" fill="#F1F1F1" height="620.0375" id="src.models.api.requests.responses.ResponsesRequest" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="516.4741" x="7" y="813.97"/>
+    <!--class src.models.api.requests.responses_openai.ResponsesRequest-->
+    <g id="elem_src.models.api.requests.responses_openai.ResponsesRequest">
+      <rect codeLine="71" fill="#F1F1F1" height="620.0375" id="src.models.api.requests.responses_openai.ResponsesRequest" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="516.4741" x="7" y="813.97"/>
       <ellipse cx="199.0513" cy="829.97" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/>
       <path d="M199.1606,825.2513 Q198.2388,825.2513 197.5044,825.5638 Q196.7856,825.8763 196.2856,826.47 Q195.7856,827.0481 195.5044,827.9231 Q195.2388,828.7981 195.2388,829.8919 Q195.2388,831.3294 195.6763,832.3763 Q196.1294,833.4231 196.9731,833.97 Q197.8325,834.5169 199.145,834.5169 Q199.9263,834.5169 200.6138,834.3919 Q201.3169,834.2513 202.3169,833.9388 L202.3169,835.8138 Q201.4575,836.1419 200.6919,836.2669 Q199.9419,836.3919 198.9263,836.3919 Q197.0044,836.3919 195.6919,835.595 Q194.395,834.7825 193.7388,833.3138 Q193.0825,831.8294 193.0825,829.8606 Q193.0825,828.4388 193.4731,827.2669 Q193.8794,826.0794 194.6606,825.2044 Q195.4419,824.3294 196.5825,823.8606 Q197.7231,823.3763 199.1919,823.3763 Q200.145,823.3763 201.0356,823.5794 Q201.9419,823.7669 202.8794,824.2356 L202.0513,826.0169 Q201.27,825.6419 200.6138,825.4544 Q199.9575,825.2513 199.1606,825.2513 Z " fill="#000000"/>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="123.8715" x="219.5513" y="835.402">ResponsesRequest</text>
@@ -137,7 +137,7 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="179.5633" x="13" y="864.9359">conversation : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="273.055" x="13" y="884.0039">generate_topic_summary : Optional[bool]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="271.557" x="13" y="903.0718">include : Optional[list[IncludeParameter]]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="34.5799" x="13" y="922.1397">input</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="139.2014" x="13" y="922.1397">input : TypeAliasType</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="172.2554" x="13" y="941.2076">instructions : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="194.9493" x="13" y="960.2755">max_infer_iters : Optional[int]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="223.8872" x="13" y="979.3434">max_output_tokens : Optional[int]</text>
@@ -145,18 +145,18 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="215.9912" x="13" y="1017.4793">metadata : Optional[dict[str, str]]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="136.2615" x="13" y="1036.5472">model : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="123.8015" x="13" y="1055.6151">model_config : dict</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="306.6129" x="13" y="1074.683">okp_products : Optional[list[OkpProductFilter]]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="221.5772" x="13" y="1093.7509">parallel_tool_calls : Optional[bool]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="236.7951" x="13" y="1112.8189">previous_response_id : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="239.7771" x="13" y="1131.8868">prompt : Optional[ResponsePrompt]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="216.9852" x="13" y="1150.9547">prompt_cache_key : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="276.0789" x="13" y="1170.0226">reasoning : Optional[ResponseReasoning]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="199.8073" x="13" y="1189.0905">safety_identifier : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="187.0113" x="13" y="1208.1584">shield_ids : Optional[list[str]]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="221.5772" x="13" y="1074.683">parallel_tool_calls : Optional[bool]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="236.7951" x="13" y="1093.7509">previous_response_id : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="176.1334" x="13" y="1112.8189">prompt : Optional[Prompt]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="216.9852" x="13" y="1131.8868">prompt_cache_key : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="212.4352" x="13" y="1150.9547">reasoning : Optional[Reasoning]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="199.8073" x="13" y="1170.0226">safety_identifier : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="187.0113" x="13" y="1189.0905">shield_ids : Optional[list[str]]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="267.595" x="13" y="1208.1584">solr : Optional[SolrVectorSearchRequest]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="74.1017" x="13" y="1227.2264">store : bool</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="86.5757" x="13" y="1246.2943">stream : bool</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="190.4133" x="13" y="1265.3622">temperature : Optional[float]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="194.2353" x="13" y="1284.4301">text : Optional[ResponseText]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="130.5915" x="13" y="1284.4301">text : Optional[Text]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="223.4671" x="13" y="1303.498">tool_choice : Optional[ToolChoice]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="201.5993" x="13" y="1322.5659">tools : Optional[list[InputTool]]</text>
       <line style="stroke:#181818;stroke-width:0.5;" x1="8" x2="522.4741" y1="1330.6679" y2="1330.6679"/>
@@ -166,9 +166,9 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="504.4741" x="13" y="1406.8376">validate_conversation_and_previous_response_id_mutually_exclusive() -&gt; Self</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="438.2264" x="13" y="1425.9055">validate_input_not_empty(value: ResponseInput) -&gt; ResponseInput</text>
     </g>
-    <!--class src.models.api.requests.responses_openai.ResponsesRequest-->
-    <g id="elem_src.models.api.requests.responses_openai.ResponsesRequest">
-      <rect codeLine="103" fill="#F1F1F1" height="620.0375" id="src.models.api.requests.responses_openai.ResponsesRequest" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="516.4741" x="558" y="813.97"/>
+    <!--class src.models.api.requests.responses.ResponsesRequest-->
+    <g id="elem_src.models.api.requests.responses.ResponsesRequest">
+      <rect codeLine="103" fill="#F1F1F1" height="620.0375" id="src.models.api.requests.responses.ResponsesRequest" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="516.4741" x="558" y="813.97"/>
       <ellipse cx="750.0513" cy="829.97" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/>
       <path d="M750.1606,825.2513 Q749.2388,825.2513 748.5044,825.5638 Q747.7856,825.8763 747.2856,826.47 Q746.7856,827.0481 746.5044,827.9231 Q746.2388,828.7981 746.2388,829.8919 Q746.2388,831.3294 746.6763,832.3763 Q747.1294,833.4231 747.9731,833.97 Q748.8325,834.5169 750.145,834.5169 Q750.9263,834.5169 751.6138,834.3919 Q752.3169,834.2513 753.3169,833.9388 L753.3169,835.8138 Q752.4575,836.1419 751.6919,836.2669 Q750.9419,836.3919 749.9263,836.3919 Q748.0044,836.3919 746.6919,835.595 Q745.395,834.7825 744.7388,833.3138 Q744.0825,831.8294 744.0825,829.8606 Q744.0825,828.4388 744.4731,827.2669 Q744.8794,826.0794 745.6606,825.2044 Q746.4419,824.3294 747.5825,823.8606 Q748.7231,823.3763 750.1919,823.3763 Q751.145,823.3763 752.0356,823.5794 Q752.9419,823.7669 753.8794,824.2356 L753.0513,826.0169 Q752.27,825.6419 751.6138,825.4544 Q750.9575,825.2513 750.1606,825.2513 Z " fill="#000000"/>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="123.8715" x="770.5513" y="835.402">ResponsesRequest</text>
@@ -176,7 +176,7 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="179.5633" x="564" y="864.9359">conversation : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="273.055" x="564" y="884.0039">generate_topic_summary : Optional[bool]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="271.557" x="564" y="903.0718">include : Optional[list[IncludeParameter]]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="34.5799" x="564" y="922.1397">input</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="139.2014" x="564" y="922.1397">input : TypeAliasType</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="172.2554" x="564" y="941.2076">instructions : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="194.9493" x="564" y="960.2755">max_infer_iters : Optional[int]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="223.8872" x="564" y="979.3434">max_output_tokens : Optional[int]</text>
@@ -184,18 +184,18 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="215.9912" x="564" y="1017.4793">metadata : Optional[dict[str, str]]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="136.2615" x="564" y="1036.5472">model : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="123.8015" x="564" y="1055.6151">model_config : dict</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="221.5772" x="564" y="1074.683">parallel_tool_calls : Optional[bool]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="236.7951" x="564" y="1093.7509">previous_response_id : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="176.1334" x="564" y="1112.8189">prompt : Optional[Prompt]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="216.9852" x="564" y="1131.8868">prompt_cache_key : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="212.4352" x="564" y="1150.9547">reasoning : Optional[Reasoning]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="199.8073" x="564" y="1170.0226">safety_identifier : Optional[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="187.0113" x="564" y="1189.0905">shield_ids : Optional[list[str]]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="267.595" x="564" y="1208.1584">solr : Optional[SolrVectorSearchRequest]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="306.6129" x="564" y="1074.683">okp_products : Optional[list[OkpProductFilter]]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="221.5772" x="564" y="1093.7509">parallel_tool_calls : Optional[bool]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="236.7951" x="564" y="1112.8189">previous_response_id : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="239.7771" x="564" y="1131.8868">prompt : Optional[ResponsePrompt]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="216.9852" x="564" y="1150.9547">prompt_cache_key : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="276.0789" x="564" y="1170.0226">reasoning : Optional[ResponseReasoning]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="199.8073" x="564" y="1189.0905">safety_identifier : Optional[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="187.0113" x="564" y="1208.1584">shield_ids : Optional[list[str]]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="74.1017" x="564" y="1227.2264">store : bool</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="86.5757" x="564" y="1246.2943">stream : bool</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="190.4133" x="564" y="1265.3622">temperature : Optional[float]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="130.5915" x="564" y="1284.4301">text : Optional[Text]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="194.2353" x="564" y="1284.4301">text : Optional[ResponseText]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="223.4671" x="564" y="1303.498">tool_choice : Optional[ToolChoice]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="201.5993" x="564" y="1322.5659">tools : Optional[list[InputTool]]</text>
       <line style="stroke:#181818;stroke-width:0.5;" x1="559" x2="1073.4741" y1="1330.6679" y2="1330.6679"/>
@@ -378,6 +378,6 @@
       <polygon fill="#181818" points="2768.04,1090.22,2770.1762,1080.6056,2767.0486,1085.3193,2762.335,1082.1918,2768.04,1090.22" style="stroke:#181818;stroke-width:1.0;"/>
       <text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="51.584" x="2668.23" y="779.867">terminal</text>
     </g>
-    <!--SRC=[xLXBRzms4BxxLmWvfK0YeDSz530C133G8gxNzIKm2Auqkqii9IeajLYbwN_laDI3aYXPSkoYXrpYB3blVlFGAD1HJZDG1KrW2mMLL0iPvIA7guHJfQ9tDo8_WrHKCv7_LQHKmpryBK7fTn5LaP99d8aKk8ffmMBfhbISU5mgdfGH_NqLHPQV8CUU7Q9DbB94uwaM1Kk8AhECoWgFbPPN_pH6VG98TpGvBJ5bNzF60oQhEq5R3a8oKAZYSs4CfFmBPqf_QSXl74aLVO_kX6AQdM5uzVHaH7bE4fRM9aSHvncH664C1BI7OPyLv9fb-8zl3Ckr4LygaAJnnRz7WUszTGoFMpt94P9JoqOAASuiXVJzBz77tw8jy7rBq-f-VwQyX841bdveacCiIvOsFAZKKZhbUCZCOvCkoYFXwqFTD-K5JpL2qLPJNQhbu1uXAY1W1jdAKkFldH0SVnz04niMzohsjBNnZvkxBKW4rZqSq5LfuRN4o2mfy4qDfuhdX5X3QQcF-3xV77YFG5Dayq5cJ3T8-s2Uri8zG6JVehaF-swAJGlE6etIpnQ3GL464q3obgf5LiXm5ymnr0O-z74qTh3LWOf3-EwUo7ZwYN4DShucKasvECGU_GnAtAck2XWbUwlvJegiq3SI5WAtiFGg3l3DMEAulDXBHdSSffv-ODtojEfRjpIR1jOfJ2QgI0fxMl8UZ4nUFIsm7oaGrww88lGwV_uiGLPB7Fbg26EVt2MPrZGvcX8xLdtTtatqac6vFq0Eqg1ps2T7_cQGCXe6KXtJgVDnzWfK9xWAgH6dmhINj4m2xdq-5NVkpk7UEjcaVq2zZM3tfaS6FCKuJ3-P4hmdPuk_7o71OMOBL2R7-XqiQQKqPAJ5pL3tsR8HXV_0hCvn- -k9wjUNHdXJLBfNwVNYzhwjZJHFYNsDC9sD5Cc59e3kL1vHYzlxUlXGIx3RJ2eg7hAvUSa3vW-XakK9BrCO1VVMdT_X99f1WnIM5wMsVr4FWiWCbI7GqWjX-Tuq53reJNKFCHJONL0QMdY2V8h6e1od5iw31A0fnfxEzyTrcVM2xC48SMvQHD3M9iw5X3CJfMf7q70v6MT3y_ok6dSqg0g1JqvG1SHWHr4YP_aX9Ec-kRHPIFUWApJ6Z9rx5gm2I_BUP6atIk4nqApxZObU642MieUqFHVKkgJX4dJw0S_jlOtjKR2an_-0npVsj25I0I0ZoWoXLoj2Zx6yTjHp-ilgpKwa5L7i6pXUjOcky-e3PjHURA97HuMSj_ZR2iBRtWJlDoHJaaAkaApK9GAn8d31B5OuVeUBbirdhsZLxZJHjw6pZBsJ7wreH1IGK_QpiFsNXUsjozHhbAStA4ihnf7NhM0_AzV_kt9nXSNfyTTktf-lNPOy7dCrDKlNNnFrLWa_dkj1l_U5sl3V_7wzHXsIMpqvd2Njll_QhwEm3cFKPPLRDSlm8ybuoAdDYPHrAoqtlvldj_2N-5_AntRScdgvg3_qZV7vkYXVT5VQYLSdwomTxTtKYHL4qaD_o-FGeqGfanfVWtL68sTstz1OkhM1CBXVur_7vUADrUYPhQHGWzZx-vfdqF1GlyyQ2niUQvzhQaFnMtg6TEtsGnacqcmPfaJucVLCOBnbLcUPhT_OJMvHWfHbePTl32PvPzOVjGZ_ILorxIvcmLHt9TE4baVI_qHMyPG85ybZcP_G9MBNZd2emiC55ctRRI3RGPeQ-jGiezLW6gi7bOvgSXYP7MKQRQjtb1DxE2y2-8Ns6e4SYMcAesIxKiFqRZRw7jdP0F_kkXQ-wWtsgDl7KpXAtGgsDMf-upgoR6O1E_OY5ElbgyN9E8-tZ70f61AXMwidv4Mm2iz6L1EESwWc8WUoD_DbRvEpif5-D5c-UgJOz9hlswaqOyN6jlQNjEGrYchRDcqFVpkdlBQwyKUKjzFOjibDEmNz2m00]-->
+    <!--SRC=[xLXBRzms4BxxLmWvfK0YeDSz530C133G8gxNzIKm2Auqkqii9IeajLYbwN_laDI3aYXPScoqXroSB3blVlFGAD1HJZDG1KrW2mMLL0iPvIA7guHJfQ9tDo8_WrHKCv7_LQHKmpryBK7fTn5LaP99d8aKk8ffmMBfhbISU5mgdfGH_NqLHPQV8CUU7Q9DbB94uwaM1Kk8AhECoWgFbPPN_pH6VG98TpGvBJ5bNzF60oQhEq5R3a8oKAZYSs4CfFmBPqf_QSXl74aLVO_kX6AQdM5uzVHaH7bE4fRM9aSHvncH664C1BI7OPyLv9fb-CStXkNQY2yLIDBuuj-ZmFRUEeR7hPxa2CcfPIE556UMGlh-b-ZZRz4M-BwbQNM_FrDUmi00IpyqoJ6M9KiR7bHgAProF6JciKaNvP7mzQ7kc_A2fngXQAkfBjLoS8yG5H0mWsnbgV7tJWYElm-WYGsBUnLxsjhunytT5YG2wnuEwAgqy5fYP9OK-AQ6KyLpGgoXjDH7V9zl3hn7e2co-I0pfXkaVJ1FQ-4U8B9lqTo7VJV5fWLdZKRfPul1e2Y32I1vIzKYAsIu2-OOQWCV-ZWQEzZgGCKXV7TFP3pznBW6ELyJgQPS76AFVWObxbHN1OoIlTLy9qLMw1i92u5RM7eL1_XcB75SNkmbepiEKqy_i6vvMlMjMvfD0-iK9XDL98KzBNaFHYQldXROZnI8QrT44NgTFt-M8AibZdmrXB5Fxf9CQveSJOaTgxvkxoPwoR3S7o07QT0vx9CZVpD86Gq3gOxfrFauUmMg4ro5r8XJOTfBMYO1zpwVYZjtvt1ldMpIFw3UHh1xqoC3dc8SffzC2TwJiyNVZv3WCBC5AfDZ_GwMj58QCjBYPgZxRDc8mZymgtFS_dgY-lMb4TuKbUvLUhsulMzh8yrJObyZJ6SZHNAX2Q0xbKVKulQ-7ZxK4kmsaueYee2SidZ8xSOc3vy_14wM9xnCOHJZMtT-XmDf1WrWM5xOpl20KRlcZ2hp7tkEUX5RPjOCOPbU2Cltfi_eGSUgMukXmAQ3qj7Y4-HJD0RyECnm7YG0JV59w7pRN9TmPY3dtFI1eEOcYeM4CnEbQkVCSCqOGzwLskuELI2goGcg03ks2oLobX_yk_lcqAOMtOEkKBcP9VSicDgldCmcIxjH2YK0pRhVcEY5GM8fUn3RSq4jkuPBBnuF-DkUst0V1KjwV0zuV6DF6o8LG2x2o11wDIBqFijhHZsVlwpEx4HQ4SM-WUDLc-WwhpvWokp59dfqLCXvYx-j8BpjJUv-8pAbAEGAoKfT8ZOh0XTCMuLZTxXOsGJsYbNjJbDYREWiO-_aHolPpnBsNvQm5ym5Rrpq6ZYyHl5pajwa2BvkPMjC_LdX_jyLZYiiOe-_Tjy3ypNEaiTZhgR4wVfhezuwuSTr_I7G-u9j-6z-lrwZ3icjdXpEadRVX-tNKrY7CUgoogsQPVWHPJparEP6ohgLbvllpVFRD93uNyh7TjoQShgeZ_IDyVcwA5zqrmc8LqRhR1tjvTI95KJIGtyBvD2ZH2cJ6b-3TKSZPtOVqLYwjO4mk5_ZNyVbuetprZDRIw46iVVtES-WuQ5-dpKMDZpMFjVpXkAtz0pfsks8CaoasK9CYV0pwvd0UCkkpZ9Rnx5LtA84ASj2BzyeJFBEh4Tg4VwJk6hRNSo2gPwxJJDQ7ad_4rh5Ko9S98zbVaANY5rBmg4ApnvOj6stWMm7QMheKxEiLeFXhPvZEgh9MMLsqccqhTvXJkpfl0ZWdFCQWHo9QOgZPBjIm_JkDleUsHa1_zrrBNpL6-nHju-dS9Iw5MrhrFn6TcJPp89sx4KerijNZvDn7cyXuL8m94AtLW_GYs0Ldese9Xo7J4r43cHlXiVUfcTb8_reidprIB7fDT-tKsd6YerjxIzfoMiKrRPjsXx-TavvRNNZZoXlfx5javjs2leN]-->
   </g>
 </svg>
