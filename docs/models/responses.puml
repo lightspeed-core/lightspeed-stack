@@ -33,8 +33,8 @@ class "BadRequestResponse" as src.models.api.responses.error.bad_request.BadRequ
   model_config : dict
 }
 class "ConfigurationResponse" as src.models.api.responses.successful.configuration.ConfigurationResponse {
-  configuration
-  model_config
+  configuration : Configuration
+  model_config : ConfigDict
 }
 class "ConflictResponse" as src.models.api.responses.error.conflict.ConflictResponse {
   description : ClassVar[str]
@@ -176,7 +176,7 @@ class "PromptsListResponse" as src.models.api.responses.successful.prompts.Promp
 }
 class "QueryResponse" as src.models.api.responses.successful.query.QueryResponse {
   available_quotas : dict[str, int]
-  context_status
+  context_status : TypeAliasType
   conversation_id : Optional[str]
   input_tokens : int
   model_config : dict
@@ -212,7 +212,7 @@ class "RAGListResponse" as src.models.api.responses.successful.catalog.RAGListRe
 class "ReadinessResponse" as src.models.api.responses.successful.probes.ReadinessResponse {
   impacts : Optional[list[str]]
   model_config : dict
-  overall_status
+  overall_status : HealthStatus
   providers : list[ProviderHealthStatus]
   ready : bool
   reason : str

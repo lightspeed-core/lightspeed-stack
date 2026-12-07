@@ -16,6 +16,7 @@ Feature: Role-Based Access Control (RBAC)
   # Admin Role - Full Access
   # ============================================
 
+  @vllm-matrix
   Scenario: Admin can access query endpoint
       And I authenticate as "admin" user
      When I use "query" to ask question with authorization header
@@ -24,6 +25,7 @@ Feature: Role-Based Access Control (RBAC)
       """
      Then The status code of the response is 200
 
+  @vllm-matrix
   Scenario: Admin can access models endpoint
       And I authenticate as "admin" user
      When I access REST API endpoint "models" using HTTP GET method
@@ -39,6 +41,7 @@ Feature: Role-Based Access Control (RBAC)
   # User Role - Standard Access
   # ============================================
 
+  @vllm-matrix
   Scenario: User can access query endpoint
       And I authenticate as "user" user
      When I use "query" to ask question with authorization header
@@ -63,6 +66,7 @@ Feature: Role-Based Access Control (RBAC)
      When I access REST API endpoint "conversations" using HTTP GET method
      Then The status code of the response is 200
 
+  @vllm-matrix
   Scenario: Viewer can access info endpoint
       And I authenticate as "viewer" user
      When I access REST API endpoint "info" using HTTP GET method
@@ -81,6 +85,7 @@ Feature: Role-Based Access Control (RBAC)
   # Query-Only Role - Limited Access (no model_override)
   # ============================================
 
+  @vllm-matrix
   Scenario: Query-only user can query without specifying model
       And I authenticate as "query_only" user
      When I use "query" to ask question with authorization header

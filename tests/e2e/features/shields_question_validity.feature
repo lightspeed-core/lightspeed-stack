@@ -19,10 +19,15 @@ Feature: question_validity shield functional tests
     Then The status code of the response is 200
       And The body of the response contains <expected_fragment>
 
-    Examples:
+    # RHEL AI (@vllm-matrix): query allow + deny only. Other endpoints stay on OpenAI Konflux.
+    @vllm-matrix
+    Examples: query allow and deny
       | endpoint  | request_body                                                                                                              | expected_fragment                            |
       | query     | {"query": "What is OpenShift and how do I deploy an application on it?", "model": "{MODEL}", "provider": "{PROVIDER}"}   | deploy                                       |
       | query     | {"query": "What is the best topping for a pizza?", "model": "{MODEL}", "provider": "{PROVIDER}"}                         | I can only answer questions about OpenShift. |
+
+    Examples: responses and rlsapi
+      | endpoint  | request_body                                                                                                              | expected_fragment                            |
       | responses | {"input": "What is OpenShift and how do I deploy an application on it?", "model": "{PROVIDER}/{MODEL}", "stream": false} | deploy                                       |
       | responses | {"input": "What is the best topping for a pizza?", "model": "{PROVIDER}/{MODEL}", "stream": false}                       | I can only answer questions about OpenShift. |
       | infer     | {"question": "What is OpenShift and how do I deploy an application on it?"}                                              | deploy                                       |

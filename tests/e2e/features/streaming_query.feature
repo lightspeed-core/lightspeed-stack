@@ -10,6 +10,7 @@ Feature: streaming_query endpoint API tests
       And The service uses the lightspeed-stack-authorized.yaml configuration
       And The service is restarted
 
+  @vllm-matrix
   Scenario: Check if streaming_query response in tokens matches the full response
     And I use "streaming_query" to ask question with authorization header
     """
@@ -19,7 +20,7 @@ Feature: streaming_query endpoint API tests
      Then The status code of the response is 200
       And The streamed response is equal to the full response
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly to restrictive system prompt to sent question with different system prompt
       And I capture the current token metrics
       And I use "streaming_query" to ask question with authorization header
@@ -33,7 +34,7 @@ Feature: streaming_query endpoint API tests
           | questions                 |
       And The token metrics have increased
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly to non-restrictive system prompt to sent question with different system prompt
       And I capture the current token metrics
       And I use "streaming_query" to ask question with authorization header
@@ -122,6 +123,7 @@ Feature: streaming_query endpoint API tests
       And The body of the response contains Model with ID {MODEL} does not exist
       And The token metrics are not changed
 
+  @vllm-matrix
   Scenario: Check if LLM responds properly when XML and JSON attachments are sent
     When I use "streaming_query" to ask question with authorization header
     """
@@ -146,7 +148,7 @@ Feature: streaming_query endpoint API tests
     """
     Then The status code of the response is 200
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly when a valid image attachment is sent via streaming
     And I use "streaming_query" to ask question with authorization header
     """
@@ -246,7 +248,7 @@ Feature: streaming_query endpoint API tests
     Then The status code of the response is 422
       And The body of the response contains Invalid base64 content for image attachment
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly when text and image attachments are sent together via streaming
     And I use "streaming_query" to ask question with authorization header
     """
