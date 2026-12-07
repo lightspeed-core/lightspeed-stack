@@ -15,9 +15,9 @@ Feature: OKP(Solr) RAG retrieval tests
 
   # ── Inline RAG — Query (offline) ──
 
+  @vllm-matrix @flaky
   Scenario: Offline mode query with inline RAG returns rag_chunks and referenced_documents
     Given The service uses the lightspeed-stack-okp-offline.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "query" to ask question with authorization header
     """
@@ -29,7 +29,7 @@ Feature: OKP(Solr) RAG retrieval tests
       And Each rag_chunk source is "okp"
       And Each referenced_document has fields doc_url, doc_title, source, and document_id
       And The number of referenced_document returned is 1
-      And Each referenced_document doc_url contains "localhost:8081"
+      And Each referenced_document offline doc_url uses the OKP base host
       And Each referenced_document doc_title is not empty
       And Each referenced_document source is "okp"
       And Each referenced_document has a non-empty document_id
@@ -38,7 +38,6 @@ Feature: OKP(Solr) RAG retrieval tests
 
   Scenario: Online mode streaming query with inline RAG returns referenced_documents
     Given The service uses the lightspeed-stack-okp-online.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "streaming_query" to ask question with authorization header
     """
@@ -55,10 +54,12 @@ Feature: OKP(Solr) RAG retrieval tests
       And Each referenced_document has a non-empty document_id
 
   # ── Inline RAG — Query with Dynamic Filter ──
+  # https://issues.redhat.com/browse/LCORE-5474 — solr.filters is being removed; update this
+  # scenario (e.g. okp_products) and drop @skip in that ticket.
+  @skip
   @flaky
   Scenario: Query with inline RAG with dynamic semantic filter returns rag_chunks and referenced_documents
     Given The service uses the lightspeed-stack-okp-offline.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "query" to ask question with authorization header
     """
@@ -84,7 +85,7 @@ Feature: OKP(Solr) RAG retrieval tests
       And Each rag_chunk source is "okp"
       And Each referenced_document has fields doc_url, doc_title, source, and document_id
       And The number of referenced_document returned is 1
-      And Each referenced_document doc_url contains "localhost:8081"
+      And Each referenced_document offline doc_url uses the OKP base host
       And Each referenced_document doc_title is not empty
       And Each referenced_document source is "okp"
       And Each referenced_document has a non-empty document_id
@@ -93,7 +94,6 @@ Feature: OKP(Solr) RAG retrieval tests
 
   Scenario: Offline query API with OKP tool RAG has rag_chunk and referenced_documents returned
     Given The service uses the lightspeed-stack-okp-tool-offline.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "query" to ask question with authorization header
     """
@@ -112,39 +112,16 @@ Feature: OKP(Solr) RAG retrieval tests
       And Each rag_chunk source is "okp"
       And The response contains non-empty referenced_documents
       And Each referenced_document has fields doc_url, doc_title, source, and document_id
-      And Each referenced_document doc_url contains "localhost:8081"
+      And Each referenced_document offline doc_url uses the OKP base host
       And Each referenced_document doc_title is not empty
       And Each referenced_document source is "okp"
       And Each referenced_document has a non-empty document_id
 
-  # ── Tool RAG — Responses API (online) ──
-
-  Scenario: Online responses API with OKP tool RAG has rag results returned
-    Given The service uses the lightspeed-stack-okp-tool-online.yaml configuration
-      And OGX is restarted
-      And The service is restarted
-    When I use "responses" to ask question with authorization header
-    """
-    {
-      "input": "Troubleshooting guide",
-      "model": "{PROVIDER}/{MODEL}",
-      "stream": false,
-      "instructions": "You MUST use the file_search tool to answer."
-    }
-    """
-    Then The status code of the response is 200
-      And The responses output includes an item with type "file_search_call"
-      And The response contains non-empty results
-      And The number of results returned is 3
-      And Each rag_chunk has a non-empty score
-      And Each rag_chunk source is "okp"
-      And Each rag_chunk reference_url contains "redhat.com"
 
   # ── OKP Server Unavailable — Graceful Error Handling ──
 
   Scenario: Query succeeds with empty rag_chunks when OKP server is unavailable
     Given The service uses the lightspeed-stack-okp-online.yaml configuration
-      And OGX is restarted
       And The service is restarted
       And The OKP(Solr) server is stopped
     When I use "query" to ask question with authorization header
@@ -157,7 +134,6 @@ Feature: OKP(Solr) RAG retrieval tests
 
   Scenario: Streaming query succeeds with empty referenced_documents when OKP server is unavailable
     Given The service uses the lightspeed-stack-okp-tool-online.yaml configuration
-      And OGX is restarted
       And The service is restarted
       And The OKP(Solr) server is stopped
     When I use "streaming_query" to ask question with authorization header
@@ -172,7 +148,6 @@ Feature: OKP(Solr) RAG retrieval tests
 
   Scenario: Query returns no rag_chunks and no reference_documents when OKP is disabled
     Given The service uses the lightspeed-stack-shields-empty.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "query" to ask question with authorization header
     """
@@ -184,7 +159,6 @@ Feature: OKP(Solr) RAG retrieval tests
 
   Scenario: Streaming query returns no referenced_documents when OKP is disabled
     Given The service uses the lightspeed-stack-shields-empty.yaml configuration
-      And OGX is restarted
       And The service is restarted
     When I use "streaming_query" to ask question with authorization header
     """

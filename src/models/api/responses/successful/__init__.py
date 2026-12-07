@@ -6,8 +6,6 @@ from models.api.responses.successful.bases import (
 )
 from models.api.responses.successful.catalog import (
     ModelsResponse,
-    ProviderResponse,
-    ProvidersListResponse,
     RAGInfoResponse,
     RAGListResponse,
     ShieldsResponse,
@@ -16,6 +14,8 @@ from models.api.responses.successful.catalog import (
 )
 from models.api.responses.successful.configuration import ConfigurationResponse
 from models.api.responses.successful.conversations import (
+    AgenticConversationGetResponse,
+    AgenticConversationListResponse,
     ConversationDeleteResponse,
     ConversationResponse,
     ConversationsListResponse,
@@ -73,6 +73,8 @@ from models.api.responses.successful.vector_stores import (
 __all__ = [
     "AbstractDeleteResponse",
     "AbstractSuccessfulResponse",
+    "AgenticConversationGetResponse",
+    "AgenticConversationListResponse",
     "AuthorizedResponse",
     "ConfigurationResponse",
     "ConversationDeleteResponse",
@@ -93,8 +95,6 @@ __all__ = [
     "PromptDeleteResponse",
     "PromptResourceResponse",
     "PromptsListResponse",
-    "ProviderResponse",
-    "ProvidersListResponse",
     "QueryResponse",
     "RAGInfoResponse",
     "RAGListResponse",

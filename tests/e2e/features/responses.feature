@@ -20,6 +20,7 @@ Feature: Responses endpoint API tests
     Then The status code of the response is 200
       And The body of the response contains hello
 
+  @vllm-matrix
   Scenario: Responses accepts passthrough parameters with valid types
     Given The system is in default state
     When I use "responses" to ask question with authorization header
@@ -125,6 +126,7 @@ Feature: Responses endpoint API tests
         """
       And The body of the response contains ok
 
+  @vllm-matrix
   Scenario: Responses accepts structured input as a list of message objects
     Given The system is in default state
       And I set the Authorization header to Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpva
@@ -145,7 +147,7 @@ Feature: Responses endpoint API tests
   # OGX's chat-completion router mutates the model id in place when routing
   # the auto-selected model (no .model_copy() guard on the non-reasoning
   # path, see ogx streaming.py), collapsing "org/model"-style provider
-  # resource ids (e.g. vLLM's "RedHatAI/Qwen3.8-27B-INT4") down to just the
+  # resource ids (e.g. vLLM's "RedHatAI/Qwen3.5-9B-quantized.w4a16") down to just the
   # last path segment in the echoed response. Harmless for slash-free ids
   # (e.g. openai's "gpt-5.6-luna"), so only skipped on the vLLM matrix.
   @skip-on-vllm
@@ -296,6 +298,7 @@ Feature: Responses endpoint API tests
         }
         """
 
+  @vllm-matrix
   Scenario: Responses continues a thread using previous_response_id from latest turn
     Given The system is in default state
     When I use "responses" to ask question with authorization header
@@ -327,6 +330,7 @@ Feature: Responses endpoint API tests
     Then The status code of the response is 200
       And The responses conversation id matches the multi-turn baseline
 
+  @vllm-matrix
   Scenario: Responses continues a thread using conversation id
     Given The system is in default state
     When I use "responses" to ask question with authorization header
@@ -349,7 +353,7 @@ Feature: Responses endpoint API tests
       And The body of the response contains beta
       And The responses conversation id matches the first stored conversation
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Responses forks to a new conversation when previous_response_id is not the latest turn
     Given The system is in default state
     When I use "responses" to ask question with authorization header
@@ -384,6 +388,7 @@ Feature: Responses endpoint API tests
       And The body of the response contains middle
       And The responses conversation id is different from the multi-turn baseline
       And I store the forked responses conversation id from the last response
+    And REST API service prefix is /v2
     When I use REST API conversation endpoint with the forked responses conversation id using HTTP GET method
     Then The status code of the response is 200
       And The GET conversation response id matches the forked responses conversation id
@@ -395,6 +400,7 @@ Feature: Responses endpoint API tests
       And The body of the response contains Fork test turn two
       And The conversation history contains 2 messages
 
+  @vllm-matrix
   Scenario: Responses endpoint with tool_choice none answers knowledge question without file search usage
     Given The system is in default state
       And I set the Authorization header to Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpva
@@ -413,7 +419,8 @@ Feature: Responses endpoint API tests
       And The responses output does not include any tool invocation item types
       And The token metrics have increased
 
-  Scenario: Check if responses endpoint with tool_choice auto answers a knowledge question using file search
+  @vllm-matrix
+  Scenario: Check if responses endpoint with client-provided file_search and tool_choice auto answers a knowledge question
     Given The system is in default state
       And I capture the current token metrics
     When I use "responses" to ask question with authorization header
@@ -423,6 +430,7 @@ Feature: Responses endpoint API tests
       "model": "{PROVIDER}/{MODEL}",
       "stream": false,
       "instructions": "You are an assistant. You MUST use the file_search tool to answer. Answer in lowercase.",
+      "tools": [{"type": "file_search", "vector_store_ids": ["e2e-test-docs"]}],
       "tool_choice": "auto"
     }
     """
@@ -433,7 +441,8 @@ Feature: Responses endpoint API tests
         | great work                |
       And The token metrics have increased
 
-  Scenario: Check if responses endpoint with tool_choice required still invokes document search for a basic question
+  @vllm-matrix
+  Scenario: Check if responses endpoint with client-provided file_search and tool_choice required invokes document search for a basic question
     Given The system is in default state
       And I capture the current token metrics
     When I use "responses" to ask question with authorization header
@@ -442,6 +451,7 @@ Feature: Responses endpoint API tests
       "input": "Hello World!",
       "model": "{PROVIDER}/{MODEL}",
       "stream": false,
+      "tools": [{"type": "file_search", "vector_store_ids": ["e2e-test-docs"]}],
       "tool_choice": "required"
     }
     """
@@ -449,7 +459,8 @@ Feature: Responses endpoint API tests
       And The responses output includes an item with type "file_search_call"
       And The token metrics have increased
 
-  Scenario: Check if responses endpoint with file search as the chosen tool answers using file search
+  @vllm-matrix
+  Scenario: Check if responses endpoint with client-provided file_search selected by tool_choice answers a knowledge question
     Given The system is in default state
       And I capture the current token metrics
     When I use "responses" to ask question with authorization header
@@ -459,6 +470,7 @@ Feature: Responses endpoint API tests
       "model": "{PROVIDER}/{MODEL}",
       "stream": false,
       "instructions": "You are an assistant. You MUST use the file_search tool to answer. Answer in lowercase.",
+      "tools": [{"type": "file_search", "vector_store_ids": ["e2e-test-docs"]}],
       "tool_choice": {"type": "file_search"}
     }
     """
@@ -469,7 +481,8 @@ Feature: Responses endpoint API tests
         | great work                |
       And The token metrics have increased
 
-  Scenario: Check if responses endpoint with allowed tools in automatic mode answers knowledge question using file search
+  @vllm-matrix
+  Scenario: Check if responses endpoint with client-provided file_search allowed in automatic mode answers a knowledge question
     Given The system is in default state
       And I capture the current token metrics
     When I use "responses" to ask question with authorization header
@@ -479,6 +492,7 @@ Feature: Responses endpoint API tests
       "model": "{PROVIDER}/{MODEL}",
       "stream": false,
       "instructions": "You are an assistant. You MUST use the file_search tool to answer. Answer in lowercase.",
+      "tools": [{"type": "file_search", "vector_store_ids": ["e2e-test-docs"]}],
       "tool_choice": {
         "type": "allowed_tools",
         "mode": "auto",
@@ -493,7 +507,8 @@ Feature: Responses endpoint API tests
         | great work                |
       And The token metrics have increased
 
-  Scenario: Check if responses endpoint with allowed tools in required mode invokes file search for a basic question
+  @vllm-matrix
+  Scenario: Check if responses endpoint with client-provided file_search allowed in required mode invokes document search for a basic question
     Given The system is in default state
       And I capture the current token metrics
     When I use "responses" to ask question with authorization header
@@ -502,6 +517,7 @@ Feature: Responses endpoint API tests
       "input": "Hello world!",
       "model": "{PROVIDER}/{MODEL}",
       "stream": false,
+      "tools": [{"type": "file_search", "vector_store_ids": ["e2e-test-docs"]}],
       "tool_choice": {
         "type": "allowed_tools",
         "mode": "required",
@@ -513,6 +529,7 @@ Feature: Responses endpoint API tests
       And The responses output includes an item with type "file_search_call"
       And The token metrics have increased
 
+  @vllm-matrix
   Scenario: Allowed tools auto mode with only MCP in allowlist does not use file search for knowledge question
     Given The system is in default state
       And I capture the current token metrics
@@ -534,6 +551,7 @@ Feature: Responses endpoint API tests
       And The responses output does not include an item with type "file_search_call"
       And The token metrics have increased
 
+  @vllm-matrix
   Scenario: Required allowed_tools with invalid filter returns no tool invocations on knowledge question
     Given The system is in default state
       And I capture the current token metrics

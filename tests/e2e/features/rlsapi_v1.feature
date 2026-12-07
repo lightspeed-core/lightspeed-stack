@@ -10,6 +10,7 @@ Feature: rlsapi v1 /infer endpoint API tests
       And The service uses the lightspeed-stack-authorized.yaml configuration
       And The service is restarted
 
+  @vllm-matrix
   Scenario: Basic inference with minimal request (question only)
     When I use "infer" to ask question with authorization header
     """

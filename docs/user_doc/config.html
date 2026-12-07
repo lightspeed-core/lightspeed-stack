@@ -189,9 +189,9 @@ storage. postgres: PostgreSQL database configuration for A2A state
 storage.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 13%"/>
+        <col style="width: 8%"/>
+        <col style="width: 78%"/>
       </colgroup>
       <thead>
         <tr>
@@ -216,6 +216,11 @@ storage.</p>
     <h2 id="apikeytokenconfiguration">APIKeyTokenConfiguration</h2>
     <p>API Key Token configuration.</p>
     <table>
+      <colgroup>
+        <col style="width: 13%"/>
+        <col style="width: 11%"/>
+        <col style="width: 75%"/>
+      </colgroup>
       <thead>
         <tr>
           <th>Field</th>
@@ -227,7 +232,7 @@ storage.</p>
         <tr>
           <td>api_key</td>
           <td>string</td>
-          <td/>
+          <td>API key that clients must present to authenticate.</td>
         </tr>
       </tbody>
     </table>
@@ -258,6 +263,47 @@ storage.</p>
     <p>Available actions in the system.</p>
     <p>Note: this is not a real model, just an enumeration of all action
 names.</p>
+    <h2 id="agentsteppersistencenoopconfiguration">AgentStepPersistenceNoopConfiguration</h2>
+    <p>Agent step persistence disabled (no harness store).</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>type</td>
+          <td>string</td>
+          <td>Disable persistence of agent steps.</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 id="agentsteppersistencesqliteconfiguration">AgentStepPersistenceSqliteConfiguration</h2>
+    <p>SQLite-backed harness step store.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>type</td>
+          <td>string</td>
+          <td>Persist agent steps in a SQLite database.</td>
+        </tr>
+        <tr>
+          <td>sqlite</td>
+          <td/>
+          <td>SQLite file for harness step persistence.</td>
+        </tr>
+      </tbody>
+    </table>
     <h2 id="allowedmodel">AllowedModel</h2>
     <p>Configuration for an allowed inference model.</p>
     <p>Accepts string IDs or dictionaries. String IDs populate both
@@ -265,9 +311,9 @@ names.</p>
 default <code>name</code> to <code>provider_model_id</code>.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 13%"/>
+        <col style="width: 5%"/>
+        <col style="width: 80%"/>
       </colgroup>
       <thead>
         <tr>
@@ -280,12 +326,12 @@ default <code>name</code> to <code>provider_model_id</code>.</p>
         <tr>
           <td>name</td>
           <td>string</td>
-          <td/>
+          <td>Model name exposed by Lightspeed.</td>
         </tr>
         <tr>
           <td>provider_model_id</td>
           <td>string</td>
-          <td/>
+          <td>Model identifier expected by the inference provider.</td>
         </tr>
         <tr>
           <td>model_type</td>
@@ -307,9 +353,9 @@ before execution. never: Tool names that never require approval
 (pre-approved).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 11%"/>
+        <col style="width: 10%"/>
+        <col style="width: 78%"/>
       </colgroup>
       <thead>
         <tr>
@@ -338,9 +384,9 @@ remain pending before expiring. approval_retention_days: How long to
 retain decided approvals for audit purposes before cleanup.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 30%"/>
+        <col style="width: 10%"/>
+        <col style="width: 58%"/>
       </colgroup>
       <thead>
         <tr>
@@ -366,9 +412,9 @@ retain decided approvals for audit purposes before cleanup.</p>
     <p>Authentication configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 22%"/>
+        <col style="width: 8%"/>
+        <col style="width: 69%"/>
       </colgroup>
       <thead>
         <tr>
@@ -381,12 +427,13 @@ retain decided approvals for audit purposes before cleanup.</p>
         <tr>
           <td>module</td>
           <td>string</td>
-          <td/>
+          <td>Authentication module used to verify incoming requests.</td>
         </tr>
         <tr>
           <td>skip_tls_verification</td>
           <td>boolean</td>
-          <td/>
+          <td>Skip TLS certificate verification for Kubernetes authentication
+requests.</td>
         </tr>
         <tr>
           <td>skip_for_health_probes</td>
@@ -401,32 +448,33 @@ retain decided approvals for audit purposes before cleanup.</p>
         <tr>
           <td>k8s_cluster_api</td>
           <td>string</td>
-          <td/>
+          <td>URL of the Kubernetes API server used for authentication.</td>
         </tr>
         <tr>
           <td>k8s_ca_cert_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the CA certificate used to verify the Kubernetes API
+server.</td>
         </tr>
         <tr>
           <td>jwk_config</td>
           <td/>
-          <td/>
+          <td>Settings for JWT authentication using JSON Web Keys.</td>
         </tr>
         <tr>
           <td>api_key_config</td>
           <td/>
-          <td/>
+          <td>Settings for API key token authentication.</td>
         </tr>
         <tr>
           <td>rh_identity_config</td>
           <td/>
-          <td/>
+          <td>Settings for Red Hat Identity header authentication.</td>
         </tr>
         <tr>
           <td>trusted_proxy_config</td>
           <td/>
-          <td/>
+          <td>Settings for authentication through a trusted proxy.</td>
         </tr>
       </tbody>
     </table>
@@ -452,9 +500,9 @@ retain decided approvals for audit purposes before cleanup.</p>
     <p>Microsoft Entra ID authentication attributes for Azure.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 12%"/>
+        <col style="width: 6%"/>
+        <col style="width: 81%"/>
       </colgroup>
       <thead>
         <tr>
@@ -467,17 +515,19 @@ retain decided approvals for audit purposes before cleanup.</p>
         <tr>
           <td>tenant_id</td>
           <td>string</td>
-          <td/>
+          <td>Microsoft Entra tenant ID used to request access tokens.</td>
         </tr>
         <tr>
           <td>client_id</td>
           <td>string</td>
-          <td/>
+          <td>Application client ID used to authenticate with Microsoft Entra
+ID.</td>
         </tr>
         <tr>
           <td>client_secret</td>
           <td>string</td>
-          <td/>
+          <td>Application client secret used to authenticate with Microsoft Entra
+ID.</td>
         </tr>
         <tr>
           <td>scope</td>
@@ -491,9 +541,9 @@ using a different Azure service.</td>
     <p>Connection settings for an Azure OpenAI inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 6%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -506,17 +556,17 @@ using a different Azure service.</td>
         <tr>
           <td>base_url</td>
           <td>string</td>
-          <td/>
+          <td>Azure OpenAI endpoint URL for inference requests.</td>
         </tr>
         <tr>
           <td>api_key</td>
           <td>string</td>
-          <td/>
+          <td>API key used to authenticate requests to Azure OpenAI.</td>
         </tr>
         <tr>
           <td>api_version</td>
           <td>string</td>
-          <td/>
+          <td>Azure OpenAI API version used for requests.</td>
         </tr>
         <tr>
           <td>entra_id</td>
@@ -530,9 +580,9 @@ legacy top-level Azure Entra ID settings.</td>
     <p>Azure OpenAI inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -545,22 +595,22 @@ legacy top-level Azure Entra ID settings.</td>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -588,9 +638,9 @@ legacy top-level Azure Entra ID settings.</td>
     <p>Connection settings for an AWS Bedrock inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 16%"/>
+        <col style="width: 9%"/>
+        <col style="width: 74%"/>
       </colgroup>
       <thead>
         <tr>
@@ -603,12 +653,12 @@ legacy top-level Azure Entra ID settings.</td>
         <tr>
           <td>region</td>
           <td>string</td>
-          <td/>
+          <td>AWS region used for Bedrock requests.</td>
         </tr>
         <tr>
           <td>profile_name</td>
           <td>string</td>
-          <td/>
+          <td>AWS credentials profile used to authenticate Bedrock requests.</td>
         </tr>
         <tr>
           <td>api_key</td>
@@ -621,9 +671,9 @@ legacy top-level Azure Entra ID settings.</td>
     <p>AWS Bedrock inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -636,22 +686,22 @@ legacy top-level Azure Entra ID settings.</td>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -679,9 +729,9 @@ legacy top-level Azure Entra ID settings.</td>
     <p>BYOK (Bring Your Own Knowledge) configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 13%"/>
+        <col style="width: 10%"/>
+        <col style="width: 75%"/>
       </colgroup>
       <thead>
         <tr>
@@ -726,9 +776,9 @@ CORS?</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 7%"/>
+        <col style="width: 3%"/>
+        <col style="width: 89%"/>
       </colgroup>
       <thead>
         <tr>
@@ -791,9 +841,9 @@ must contain the <code>{messages}</code> placeholder and no other
 replacement field; when unset, the default prompt is used.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 6%"/>
+        <col style="width: 3%"/>
+        <col style="width: 90%"/>
       </colgroup>
       <thead>
         <tr>
@@ -847,9 +897,9 @@ used.</td>
     <p>Global service configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 5%"/>
+        <col style="width: 1%"/>
+        <col style="width: 92%"/>
       </colgroup>
       <thead>
         <tr>
@@ -942,6 +992,12 @@ endpoints), the default provider and model are used.</td>
           <td/>
         </tr>
         <tr>
+          <td>agent_step_persistence</td>
+          <td/>
+          <td>Pydantic AI harness StepPersistence storage for agent run
+history.</td>
+        </tr>
+        <tr>
           <td>compaction</td>
           <td/>
           <td>Controls when conversation history is summarized to keep the model&#x2019;s
@@ -976,7 +1032,8 @@ synthesis only.</td>
         <tr>
           <td>azure_entra_id</td>
           <td/>
-          <td/>
+          <td>Legacy Microsoft Entra ID settings for Azure OpenAI
+authentication.</td>
         </tr>
         <tr>
           <td>rlsapi_v1</td>
@@ -1033,9 +1090,9 @@ validity and PII redaction). Each entry has a unique &#x2018;name&#x2019;, a
     <p>Conversation history configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 11%"/>
+        <col style="width: 9%"/>
+        <col style="width: 78%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1095,9 +1152,9 @@ stored.</td>
     <p>Service customization.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 24%"/>
+        <col style="width: 7%"/>
+        <col style="width: 68%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1110,42 +1167,42 @@ stored.</td>
         <tr>
           <td>profile_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the service customization profile.</td>
         </tr>
         <tr>
           <td>disable_query_system_prompt</td>
           <td>boolean</td>
-          <td/>
+          <td>Reject custom system prompts in query requests.</td>
         </tr>
         <tr>
           <td>disable_shield_ids_override</td>
           <td>boolean</td>
-          <td/>
+          <td>Reject shield ID overrides in query requests.</td>
         </tr>
         <tr>
           <td>system_prompt_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing the service system prompt.</td>
         </tr>
         <tr>
           <td>system_prompt</td>
           <td>string</td>
-          <td/>
+          <td>System prompt text configured for the service.</td>
         </tr>
         <tr>
           <td>agent_card_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing the A2A agent card.</td>
         </tr>
         <tr>
           <td>agent_card_config</td>
           <td>object</td>
-          <td/>
+          <td>A2A agent card configuration loaded from the agent card file.</td>
         </tr>
         <tr>
           <td>custom_profile</td>
           <td/>
-          <td/>
+          <td>Service customization profile loaded from the configured path.</td>
         </tr>
         <tr>
           <td>responses_request_max_size</td>
@@ -1182,9 +1239,9 @@ request body</td>
     <p>Dynamic FAISS vector-store provider (runtime create capacity).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 16%"/>
+        <col style="width: 7%"/>
+        <col style="width: 76%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1245,9 +1302,9 @@ provider.</td>
     <p>Configuration for the Granite Guardian moderation guardrail.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 12%"/>
+        <col style="width: 2%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1287,24 +1344,33 @@ prompt template is built for the 4.1 format.</td>
         <tr>
           <td>verify_ssl</td>
           <td/>
-          <td>SSL certificate verification. Can be:</td>
+          <td>SSL certificate verification. Can be:<br/>- True: Verify using
+system CA bundle (default, recommended)<br/>- False: Disable
+verification (insecure, for dev only)<br/>- str: Path to custom CA
+bundle file (for internal PKI)</td>
+        </tr>
+        <tr>
+          <td>parallel</td>
+          <td/>
+          <td>True to run all risk checks in parallel, False to run sequentially,
+or an integer 1-10 for explicit batch size.</td>
+        </tr>
+        <tr>
+          <td>risks</td>
+          <td>array</td>
+          <td>Risks to be considered while applying this guardrail</td>
+        </tr>
+        <tr>
+          <td>streaming_output_check_interval_tokens</td>
+          <td>integer</td>
+          <td>For risks with <code>output</code> in <code>points</code>, re-check
+the response against those risks approximately every N generated output
+tokens while streaming, plus once more over any remaining text once
+generation completes. Ignored when no configured risk targets the
+<code>output</code> point.</td>
         </tr>
       </tbody>
     </table>
-    <ul>
-      <li>True: Verify using system CA bundle (default, recommended)</li>
-      <li>False: Disable verification (insecure, for dev only)</li>
-      <li>str: Path to custom CA bundle file (for internal PKI) | | parallel |
-| True to run all risk checks in parallel, False to run sequentially, or
-an integer 1-10 for explicit batch size. | | risks | array | Risks to be
-considered while applying this guardrail | |
-streaming_output_check_interval_tokens | integer | For risks with
-<code>output</code> in <code>points</code>, re-check the response
-against those risks approximately every N generated output tokens while
-streaming, plus once more over any remaining text once generation
-completes. Ignored when no configured risk targets the
-<code>output</code> point. |</li>
-    </ul>
     <h2 id="graniteguardianshieldconfiguration">GraniteGuardianShieldConfiguration</h2>
     <p>Configuration for a named Granite Guardian guardrail shield.</p>
     <p>Attributes: name: Unique, user-facing name identifying this shield
@@ -1313,9 +1379,9 @@ granite-guardian shield. config: Granite-guardian-specific
 configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 15%"/>
+        <col style="width: 9%"/>
+        <col style="width: 74%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1346,9 +1412,9 @@ configuration.</p>
     <p>In-memory cache configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 16%"/>
+        <col style="width: 11%"/>
+        <col style="width: 72%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1369,9 +1435,9 @@ configuration.</p>
     <p>Inference configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 5%"/>
+        <col style="width: 2%"/>
+        <col style="width: 91%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1447,9 +1513,9 @@ Web Key</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 20%"/>
+        <col style="width: 8%"/>
+        <col style="width: 70%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1496,9 +1562,9 @@ Web Tokens</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 18%"/>
+        <col style="width: 9%"/>
+        <col style="width: 72%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1529,9 +1595,9 @@ Web Tokens</a>
     <p>Rule for extracting roles from JWT claims.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 13%"/>
+        <col style="width: 11%"/>
+        <col style="width: 75%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1591,9 +1657,9 @@ article</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 4%"/>
+        <col style="width: 1%"/>
+        <col style="width: 93%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1665,9 +1731,9 @@ variables to provide visibility into the active tracing setup.</p>
 secrets redacted.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 8%"/>
+        <col style="width: 9%"/>
+        <col style="width: 82%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1707,9 +1773,9 @@ AI Applications with OGX</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 5%"/>
+        <col style="width: 1%"/>
+        <col style="width: 93%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1768,12 +1834,6 @@ fixed delay to handle the case where OGX is still starting up (e.g.,
 when running as a sidecar in the same pod).</td>
         </tr>
         <tr>
-          <td>allow_degraded_mode</td>
-          <td>boolean</td>
-          <td>If enabled, Lightspeed Core can be started even when OGX is not
-accessible (valid for server mode only)</td>
-        </tr>
-        <tr>
           <td>config</td>
           <td/>
           <td>Backend-specific knobs for unified mode, where LCORE synthesizes the
@@ -1795,9 +1855,9 @@ relevant when <code>"okp"</code> is listed in
 <code>rag.retrieval.tool.sources</code>.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 7%"/>
+        <col style="width: 3%"/>
+        <col style="width: 89%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1856,12 +1916,12 @@ the global default (&#x2018;hybrid&#x2019;).</td>
         <tr>
           <td>api_key</td>
           <td>string</td>
-          <td/>
+          <td>API key used to authenticate requests to OpenAI.</td>
         </tr>
         <tr>
           <td>base_url</td>
           <td>string</td>
-          <td/>
+          <td>Base URL for OpenAI API requests.</td>
         </tr>
       </tbody>
     </table>
@@ -1869,9 +1929,9 @@ the global default (&#x2018;hybrid&#x2019;).</td>
     <p>OpenAI inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1884,22 +1944,22 @@ the global default (&#x2018;hybrid&#x2019;).</td>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -1927,9 +1987,9 @@ the global default (&#x2018;hybrid&#x2019;).</td>
     <p>Dynamic pgvector vector-store provider (runtime create capacity).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 16%"/>
+        <col style="width: 7%"/>
+        <col style="width: 76%"/>
       </colgroup>
       <thead>
         <tr>
@@ -1972,9 +2032,9 @@ provider.</td>
     <p>Storage config for a pgvector dynamic vector-store provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 8%"/>
+        <col style="width: 6%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2034,9 +2094,9 @@ Use PostgreSQL in Python</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 6%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2098,9 +2158,9 @@ TCP/IP connection will be negotiated with the server.</td>
     <p>Configuration for the question validity guardrail.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 24%"/>
+        <col style="width: 7%"/>
+        <col style="width: 68%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2137,9 +2197,9 @@ question-validity shield. config: Question-validity-specific
 configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 15%"/>
+        <col style="width: 9%"/>
+        <col style="width: 75%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2175,9 +2235,9 @@ as a separate <em>quota limiter</em>. It can be of type
 that makes sense in OpenShift deployment).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 25%"/>
+        <col style="width: 10%"/>
+        <col style="width: 63%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2241,9 +2301,9 @@ periodically (for example on a daily basis), set
     </ol>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 18%"/>
+        <col style="width: 10%"/>
+        <col style="width: 70%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2284,9 +2344,9 @@ periodically (for example on a daily basis), set
     <p>Quota scheduler configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 14%"/>
+        <col style="width: 4%"/>
+        <col style="width: 81%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2321,9 +2381,9 @@ times with specified delay.</td>
     <p>Red Hat Identity authentication configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 13%"/>
+        <col style="width: 5%"/>
+        <col style="width: 80%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2352,9 +2412,9 @@ header. Headers exceeding this size are rejected before decoding.</td>
 retrieval strategies (inline and tool).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 8%"/>
+        <col style="width: 4%"/>
+        <col style="width: 86%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2386,9 +2446,9 @@ retrieval.inline.sources or retrieval.tool.sources.</td>
     <p>BYOK (Bring Your Own Knowledge) RAG store configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 10%"/>
+        <col style="width: 4%"/>
+        <col style="width: 85%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2482,9 +2542,9 @@ sequentially. case_sensitive: When False, patterns are compiled with
 <code>re.IGNORECASE</code>. Defaults to False.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 20%"/>
+        <col style="width: 11%"/>
+        <col style="width: 68%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2514,9 +2574,9 @@ Per-rule override for case sensitivity. When None, the global
 <code>RedactionConfig.case_sensitive</code> flag applies.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 15%"/>
+        <col style="width: 8%"/>
+        <col style="width: 76%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2551,9 +2611,9 @@ instance. provider_id: Discriminator identifying this as a redaction
 shield. config: Redaction-specific configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 16%"/>
+        <col style="width: 9%"/>
+        <col style="width: 74%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2584,9 +2644,9 @@ shield. config: Redaction-specific configuration.</p>
     <p>Reranker configuration for RAG chunk reranking.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 3%"/>
+        <col style="width: 3%"/>
+        <col style="width: 93%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2603,21 +2663,26 @@ shield. config: Redaction-specific configuration.</p>
 disabled and original scoring used.</td>
         </tr>
         <tr>
+          <td>provider</td>
+          <td>string</td>
+          <td>The <code>id</code> of the inference provider in
+<code>inference.providers</code> that loads this cross-encoder
+(typically <code>sentence_transformers</code>).</td>
+        </tr>
+        <tr>
           <td>model</td>
           <td>string</td>
-          <td>Cross-encoder model name for reranking RAG chunks. Defaults to
-&#x2018;cross-encoder/ms-marco-MiniLM-L6-v2&#x2019; from sentence-transformers.</td>
+          <td>Hugging Face cross-encoder model id used for reranking. When it
+matches <code>provider</code>, the sentence-transformers provider also
+registers it in its catalog at startup (<code>name</code> and backend id
+both set to this value) if not already listed in
+<code>allowed_models</code>.</td>
         </tr>
       </tbody>
     </table>
     <h2 id="retrievalconfiguration">RetrievalConfiguration</h2>
     <p>Configuration for inline and tool retrieval strategies.</p>
     <table>
-      <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
-      </colgroup>
       <thead>
         <tr>
           <th>Field</th>
@@ -2642,9 +2707,9 @@ disabled and original scoring used.</td>
     <p>Configuration for a single retrieval strategy (inline or tool).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 10%"/>
+        <col style="width: 8%"/>
+        <col style="width: 81%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2688,9 +2753,9 @@ add the risk name to the <code>thinking_enabled</code> list in
 directly - it is managed internally.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 10%"/>
+        <col style="width: 5%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2750,9 +2815,9 @@ stateless inference endpoint. Kept separate from shared configuration
 sections so that CLA-specific options do not affect other endpoints.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 6%"/>
+        <col style="width: 2%"/>
+        <col style="width: 90%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2811,9 +2876,9 @@ the prompt display name. max_content_length: Maximum character length
 for the prompt content body.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 19%"/>
+        <col style="width: 6%"/>
+        <col style="width: 73%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2846,6 +2911,11 @@ to 255. Cannot exceed 255.</td>
     <h2 id="sentencetransformersinferenceproviderconfig">SentenceTransformersInferenceProviderConfig</h2>
     <p>Settings for the local sentence-transformers inference provider.</p>
     <table>
+      <colgroup>
+        <col style="width: 15%"/>
+        <col style="width: 10%"/>
+        <col style="width: 73%"/>
+      </colgroup>
       <thead>
         <tr>
           <th>Field</th>
@@ -2857,12 +2927,12 @@ to 255. Cannot exceed 255.</td>
         <tr>
           <td>device</td>
           <td>string</td>
-          <td/>
+          <td>Device on which to run sentence-transformers models.</td>
         </tr>
         <tr>
           <td>cache_dir</td>
           <td>string</td>
-          <td/>
+          <td>Directory where Hugging Face model files are cached.</td>
         </tr>
       </tbody>
     </table>
@@ -2870,9 +2940,9 @@ to 255. Cannot exceed 255.</td>
     <p>Local sentence-transformers inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -2885,22 +2955,22 @@ to 255. Cannot exceed 255.</td>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -2932,9 +3002,9 @@ authentication and specify the number of Uvicorn workers. When more
 workers are specified, the service can handle requests concurrently.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 7%"/>
+        <col style="width: 1%"/>
+        <col style="width: 90%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3038,9 +3108,9 @@ SKILL.md files (multiple skills)</p>
 SKILL.md files.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 7%"/>
+        <col style="width: 7%"/>
+        <col style="width: 84%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3076,9 +3146,9 @@ HEC</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 14%"/>
+        <col style="width: 10%"/>
+        <col style="width: 74%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3149,9 +3219,9 @@ is TLS</a>
     </ul>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 21%"/>
+        <col style="width: 7%"/>
+        <col style="width: 71%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3183,9 +3253,9 @@ key.</td>
     <p>Configuration for trusted-proxy auth module.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 7%"/>
+        <col style="width: 2%"/>
+        <col style="width: 90%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3258,9 +3328,9 @@ auto-registered from
 <code>inference.providers[].allowed_models</code>.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 6%"/>
+        <col style="width: 3%"/>
+        <col style="width: 90%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3298,9 +3368,9 @@ inference.providers[].allowed_models.</td>
     <p>User data collection configuration.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 18%"/>
+        <col style="width: 7%"/>
+        <col style="width: 73%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3349,9 +3419,9 @@ provider capacity for runtime POST /v1/vector-stores creates. Not the
 same as rag.byok.stores (static registered corpora).</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
-        <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 10%"/>
+        <col style="width: 4%"/>
+        <col style="width: 85%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3383,6 +3453,11 @@ registered corpora).</td>
 GOOGLE_APPLICATION_CREDENTIALS in the environment when a credentials
 file is required; there is no credentials path field in config.</p>
     <table>
+      <colgroup>
+        <col style="width: 13%"/>
+        <col style="width: 11%"/>
+        <col style="width: 75%"/>
+      </colgroup>
       <thead>
         <tr>
           <th>Field</th>
@@ -3394,12 +3469,12 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>project</td>
           <td>string</td>
-          <td/>
+          <td>Google Cloud project ID used for Vertex AI requests.</td>
         </tr>
         <tr>
           <td>location</td>
           <td>string</td>
-          <td/>
+          <td>Google Cloud location used for Vertex AI requests.</td>
         </tr>
       </tbody>
     </table>
@@ -3407,9 +3482,9 @@ file is required; there is no credentials path field in config.</p>
     <p>Vertex AI inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3422,22 +3497,22 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -3475,12 +3550,12 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>base_url</td>
           <td>string</td>
-          <td/>
+          <td>Base URL for the vLLM API.</td>
         </tr>
         <tr>
           <td>api_key</td>
           <td>string</td>
-          <td/>
+          <td>API key used to authenticate requests to vLLM.</td>
         </tr>
       </tbody>
     </table>
@@ -3488,9 +3563,9 @@ file is required; there is no credentials path field in config.</p>
     <p>vLLM inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3503,22 +3578,22 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>
@@ -3545,6 +3620,11 @@ file is required; there is no credentials path field in config.</p>
     <h2 id="watsonxinferenceproviderconfig">WatsonxInferenceProviderConfig</h2>
     <p>Connection settings for a WatsonX inference provider.</p>
     <table>
+      <colgroup>
+        <col style="width: 16%"/>
+        <col style="width: 10%"/>
+        <col style="width: 72%"/>
+      </colgroup>
       <thead>
         <tr>
           <th>Field</th>
@@ -3556,17 +3636,17 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>api_key</td>
           <td>string</td>
-          <td/>
+          <td>API key used to authenticate requests to watsonx.ai.</td>
         </tr>
         <tr>
           <td>project_id</td>
           <td>string</td>
-          <td/>
+          <td>IBM Cloud project ID used for watsonx.ai requests.</td>
         </tr>
         <tr>
           <td>base_url</td>
           <td>string</td>
-          <td/>
+          <td>Base URL for the watsonx.ai API.</td>
         </tr>
       </tbody>
     </table>
@@ -3574,9 +3654,9 @@ file is required; there is no credentials path field in config.</p>
     <p>WatsonX inference provider.</p>
     <table>
       <colgroup>
-        <col style="width: 26%"/>
         <col style="width: 23%"/>
-        <col style="width: 50%"/>
+        <col style="width: 9%"/>
+        <col style="width: 67%"/>
       </colgroup>
       <thead>
         <tr>
@@ -3589,22 +3669,22 @@ file is required; there is no credentials path field in config.</p>
         <tr>
           <td>id</td>
           <td>string</td>
-          <td/>
+          <td>Identifier for this inference provider instance.</td>
         </tr>
         <tr>
           <td>skip_model_discovery</td>
           <td>boolean</td>
-          <td/>
+          <td>Disable automatic model discovery for this provider.</td>
         </tr>
         <tr>
           <td>allowed_models</td>
           <td>array</td>
-          <td/>
+          <td>Models explicitly made available through this provider.</td>
         </tr>
         <tr>
           <td>model_profiles_path</td>
           <td>string</td>
-          <td/>
+          <td>Path to the file containing model profiles for this provider.</td>
         </tr>
         <tr>
           <td>api_key_env</td>

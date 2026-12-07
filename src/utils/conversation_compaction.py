@@ -49,7 +49,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Optional, cast
 
-from fastapi import HTTPException
 from ogx_api.openai_responses import OpenAIResponseMessage
 from ogx_client import AsyncOgxClient
 
@@ -57,12 +56,12 @@ from cache.cache import Cache
 from cache.cache_error import CacheError
 from configuration import configuration
 from log import get_logger
-from models.api.responses.error import UnprocessableEntityResponse
 from models.common.responses.responses_api_params import ResponsesApiParams
 from models.common.responses.types import ResponseInput
 from models.common.turn_summary import ContextStatus
 from models.compaction import ConversationSummary
 from models.config import CompactionConfiguration, InferenceConfiguration
+from utils.blocked_turns import exclude_blocked_items, is_blocked_item
 from utils.compaction import (
     CallCounter,
     partition_conversation,
@@ -83,6 +82,7 @@ from utils.token_estimator import (
     extract_message_text,
     is_message_item,
 )
+from utils.types import TextRedactor
 
 logger = get_logger(__name__)
 
@@ -187,7 +187,7 @@ class CompactionResult:
             or the cache), so the ``conversation`` parameter is omitted. This is
             True whether the summary was created this request or reused from a
             prior one. Drives ``context_status``.
-        original_input: The new user query exactly as it arrived (before the
+        original_input: The new user query after redaction, if any (before the
             explicit-input rewrite). Populated only in compacted mode (where
             ``compacted`` is True); ``None`` otherwise. In compacted mode the
             caller hands it to ``utils.pending_turn.PendingTurn``, which
@@ -214,8 +214,13 @@ class CompactionResult:
 
 
 def is_marker_item(item: Any) -> bool:
-    """Return True when *item* is a compaction summary marker message."""
-    if not is_message_item(item):
+    """Return True when *item* is a compaction summary marker message.
+
+    A message of a turn a shield blocked is never a marker, whatever its
+    text: a marker is read back as a summary and sets the boundary of the
+    recent turns (LCORE-3788).
+    """
+    if not is_message_item(item) or is_blocked_item(item):
         return False
     return extract_message_text(item).startswith(MARKER_SENTINEL)
 
@@ -339,7 +344,8 @@ def exclude_marker_items(items: Sequence[Any]) -> list[Any]:
     are recognized as well and no migration is needed. Markers are only ever
     written as user messages, so a message of any other role is kept even when
     its text starts with the sentinel. A message the user typed with the
-    sentinel at its start cannot be told apart from a marker and is left out.
+    sentinel at its start cannot be told apart from a marker and is left out,
+    unless it carries the blocked mark (:func:`is_marker_item`).
 
     Parameters:
         items: Conversation items, as stored.
@@ -363,7 +369,9 @@ def agent_prompt_text(params: ResponsesApiParams) -> str:
     the new user query is the trailing message item. The agent pipeline still
     needs a plain string prompt (capabilities and multimodal input operate on
     it); the full explicit list reaches the request body separately via the
-    ``extra_body`` input override (LCORE-3582).
+    ``extra_body`` input override (LCORE-3582). Image attachments added to
+    this prompt are merged into that override by ``OgxResponsesModel``
+    (LCORE-3789).
 
     Args:
         params: Prepared (possibly compaction-rewritten) request parameters.
@@ -378,9 +386,10 @@ def agent_prompt_text(params: ResponsesApiParams) -> str:
         return params.input
     for item in reversed(list(params.input)):
         if is_message_item(item):
-            text = extract_message_text(item)
-            if text:
-                return text
+            # The trailing message is the new query. An empty one (an image
+            # sent without text) stays empty rather than borrowing the text
+            # of an earlier message.
+            return extract_message_text(item)
     # The wire input still carries the explicit list via the extra_body
     # override, so the request itself is well-formed — but capabilities and
     # multimodal construction operate on this prompt, and an explicit input
@@ -393,49 +402,6 @@ def agent_prompt_text(params: ResponsesApiParams) -> str:
     return ""
 
 
-def reject_image_attachments_in_compacted_mode(
-    params: ResponsesApiParams,
-    image_attachments: Optional[Sequence[Any]],
-) -> None:
-    """Reject a compacted turn that carries image attachments (LCORE-3582).
-
-    In compacted mode the wire ``input`` is overridden with the explicit item
-    list built by :func:`_build_explicit_input`, which is text-only: image
-    attachments are converted to pydantic-ai ``ImageUrl`` parts on the prompt,
-    and the override replaces the prompt-derived input wholesale, so those
-    parts never reach the request body.
-
-    Answering anyway would return a confident response that never saw the
-    image, with nothing to tell the caller their attachment was ignored. Fail
-    explicitly instead until the explicit input can carry ``input_image``
-    content parts of its own (LCORE-3789).
-
-    Args:
-        params: Prepared (possibly compaction-rewritten) request parameters.
-        image_attachments: Image attachments for this turn, if any.
-
-    Raises:
-        HTTPException: 422 when the turn is compacted and carries images.
-
-    """
-    if not image_attachments or not params.omit_conversation:
-        return
-    logger.warning(
-        "Rejecting compacted turn with %d image attachment(s): the explicit "
-        "input override cannot carry image content parts (LCORE-3789)",
-        len(image_attachments),
-    )
-    response = UnprocessableEntityResponse(
-        response="Image attachments are not supported on this conversation",
-        cause=(
-            "This conversation has been compacted to fit the model's context "
-            "window, and compacted turns cannot carry image attachments yet. "
-            "Send the image in a new conversation, or retry without it."
-        ),
-    )
-    raise HTTPException(**response.model_dump())
-
-
 def _query_input_message(original_input: ResponseInput) -> list[Any]:
     """Render the new user query as explicit input items.
 
@@ -446,6 +412,33 @@ def _query_input_message(original_input: ResponseInput) -> list[Any]:
     if isinstance(original_input, str):
         return [OpenAIResponseMessage(role="user", content=original_input)]
     return list(original_input)
+
+
+def _redact_user_messages(
+    items: list[Any], redact: Optional[TextRedactor]
+) -> list[Any]:
+    """Return conversation items with the text of their user messages redacted.
+
+    User messages are the ones :func:`_verbatim_input_message` replays with
+    the user role; other messages are left as stored, as the redaction
+    capability leaves them. A message the redaction changes is replaced by a
+    text-only copy and every other item is the object that was passed in, so
+    the stored conversation is not rewritten. Without a redaction the items
+    are returned as they are.
+    """
+    if redact is None:
+        return items
+    redacted_items: list[Any] = []
+    for item in items:
+        replacement = item
+        role = getattr(item, "role", "user")
+        if is_message_item(item) and role not in ("system", "developer", "assistant"):
+            text = extract_message_text(item)
+            redacted_text = redact(text)
+            if redacted_text != text:
+                replacement = OpenAIResponseMessage(role="user", content=redacted_text)
+        redacted_items.append(replacement)
+    return redacted_items
 
 
 def _build_explicit_input(
@@ -595,6 +588,10 @@ def _load_compaction_state(
     configured. The recent-verbatim boundary is always derived from marker
     position in the conversation items.
 
+    Turns a shield blocked are left out of the recent items, after the
+    boundary was applied to the stored items: they are neither estimated,
+    summarized nor replayed (LCORE-3788).
+
     Returns ``(summaries, cached_summaries, recent_items)``.
     """
     cached_summaries = _read_cached_summaries(
@@ -605,7 +602,7 @@ def _load_compaction_state(
         if cached_summaries
         else _marker_summaries(items)
     )
-    recent_items = _items_after_last_marker(items)
+    recent_items = exclude_blocked_items(_items_after_last_marker(items))
     return summaries, cached_summaries, recent_items
 
 
@@ -718,6 +715,7 @@ async def apply_compaction(  # pylint: disable=too-many-arguments,too-many-posit
     compaction_config: CompactionConfiguration,
     emit_events: bool = False,
     encoding_name: str = DEFAULT_ENCODING_NAME,
+    redact: Optional[TextRedactor] = None,
     cache: Optional[Cache] = None,
     user_id: str = "",
     skip_user_id_check: bool = False,
@@ -744,6 +742,13 @@ async def apply_compaction(  # pylint: disable=too-many-arguments,too-many-posit
         compaction_config: Compaction tuning (enabled, threshold, buffer, ...).
         emit_events: Whether to yield CompactionStartedEvent before summarizing.
         encoding_name: tiktoken encoding name for estimation/summarization.
+        redact: The redaction of the shields the request selects
+            (``utils.shields.request_redactor``), or ``None``. It is applied
+            to the new query, so that a compacted turn sends and stores the
+            text the redaction capability sends outside compacted mode. It
+            is also applied to the summaries and the user turns replayed from
+            the conversation and to the user turns handed to the summarizer,
+            which may have been stored unredacted.
         cache: Conversation cache, the preferred summary store and the home of
             the persisted recursive fold. ``None`` (or a non-persisting backend)
             falls back to marker-only summaries with no folding.
@@ -784,6 +789,10 @@ async def apply_compaction(  # pylint: disable=too-many-arguments,too-many-posit
         summaries, cached_summaries, recent_items = _load_compaction_state(
             items, cache, user_id, conversation_id, skip_user_id_check
         )
+        # An item list (the /v1/responses form) is left alone: that endpoint
+        # passes no redaction.
+        if redact is not None and isinstance(original_input, str):
+            original_input = redact(original_input)
 
         context_window = resolve_context_window(model, inference_config)
         estimated = _estimate_total_tokens(
@@ -807,7 +816,7 @@ async def apply_compaction(  # pylint: disable=too-many-arguments,too-many-posit
                 summary = await summarize_chunk(
                     client,
                     model,
-                    old_items,
+                    _redact_user_messages(old_items, redact),
                     summarized_through_turn=_covered_item_count(items, keep_items),
                     encoding_name=encoding_name,
                     count_call=calls.count,
@@ -844,6 +853,13 @@ async def apply_compaction(  # pylint: disable=too-many-arguments,too-many-posit
             yield CompactionResult(params, compacted=False)
             return
 
+        if redact is not None:
+            # Summaries and replayed user turns go out as user messages and may
+            # have been stored unredacted. Not earlier: the kept turns are found
+            # among the stored items by identity (_covered_item_count).
+            summaries = [redact(text) for text in summaries]
+            recent_items = _redact_user_messages(recent_items, redact)
+
         # Compacted mode: lightspeed owns the context. Build explicit input and
         # stop passing the conversation parameter to inference.
         yield _compacted_result(
@@ -857,6 +873,7 @@ async def apply_compaction_blocking(  # pylint: disable=too-many-arguments,too-m
     inference_config: InferenceConfiguration,
     compaction_config: CompactionConfiguration,
     encoding_name: str = DEFAULT_ENCODING_NAME,
+    redact: Optional[TextRedactor] = None,
     cache: Optional[Cache] = None,
     user_id: str = "",
     skip_user_id_check: bool = False,
@@ -878,6 +895,7 @@ async def apply_compaction_blocking(  # pylint: disable=too-many-arguments,too-m
         compaction_config,
         emit_events=False,
         encoding_name=encoding_name,
+        redact=redact,
         cache=cache,
         user_id=user_id,
         skip_user_id_check=skip_user_id_check,
@@ -927,6 +945,8 @@ async def needs_compaction_path(
         return True
     context_window = resolve_context_window(params.model, inference_config)
     estimated = estimate_tokens(params.instructions or "", encoding_name)
-    estimated += estimate_conversation_tokens(items, encoding_name=encoding_name)
+    estimated += estimate_conversation_tokens(
+        exclude_blocked_items(items), encoding_name=encoding_name
+    )
     estimated += _estimate_response_input_tokens(params.input, encoding_name)
     return _should_compact(estimated, context_window, compaction_config)

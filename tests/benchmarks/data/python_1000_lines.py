@@ -810,7 +810,7 @@ print(f"Using model {model_id}")
 MODEL_ID = "openai/gpt-4-turbo"
 
 
-def print_rag_response(response):
+def print_rag_response(response) -> None:
     """Pomocná funkce pro tisk celé odpovědi."""
     print(f"ID: {response.id}")
     print(f"Status: {response.status}")
@@ -924,6 +924,7 @@ print_rag_response(response)
 
 llm = ChatOpenAI(model_name="gpt-5.6-luna")
 response = llm.invoke("Say Hi")
+print(type(response))
 print(response)
 
 
@@ -935,6 +936,7 @@ print(response)
 
 llm = ChatOpenAI(model_name="gpt-5.6-luna")
 response = llm.invoke("Say Hi")
+print(type(response))
 print(response)
 
 # ### Nastavení "teploty"

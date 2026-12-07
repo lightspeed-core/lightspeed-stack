@@ -8,6 +8,10 @@ Integration tests for API endpoints.
 
 Shared helpers for conversation compaction integration tests.
 
+## [test_a2a_integration.py](test_a2a_integration.py)
+
+Integration tests for the A2A JSON-RPC endpoint.
+
 ## [test_a2a_routes_integration.py](test_a2a_routes_integration.py)
 
 Integration tests for the HTTP routes of the A2A endpoint.
@@ -26,11 +30,15 @@ Integration tests for the buffered turns across consecutive compactions.
 
 ## [test_compaction_conversations_api.py](test_compaction_conversations_api.py)
 
-Integration tests for compaction markers and the conversations API (LCORE-3909).
+Integration tests for compaction and the v2 conversations API.
 
 ## [test_compaction_query.py](test_compaction_query.py)
 
 Integration tests for conversation compaction in the query endpoint.
+
+## [test_compaction_redaction.py](test_compaction_redaction.py)
+
+Integration tests for PII redaction on compacted conversations (LCORE-4593).
 
 ## [test_compaction_responses.py](test_compaction_responses.py)
 
@@ -47,10 +55,6 @@ Integration tests for the quota charge of the summarization calls (LCORE-3910).
 ## [test_config_integration.py](test_config_integration.py)
 
 Integration tests for the /config endpoint.
-
-## [test_conversations_v1_integration.py](test_conversations_v1_integration.py)
-
-Integration tests for the /v1/conversations REST API endpoints.
 
 ## [test_conversations_v2_integration.py](test_conversations_v2_integration.py)
 
@@ -79,6 +83,10 @@ Integration tests for the /query endpoint BYOK inline and tool RAG functionality
 ## [test_query_integration.py](test_query_integration.py)
 
 Integration tests for the /query endpoint (using Responses API).
+
+## [test_quota_endpoints.py](test_quota_endpoints.py)
+
+Integration tests for quota enforcement on the endpoints (LCORE-4610).
 
 ## [test_responses_byok_integration.py](test_responses_byok_integration.py)
 

@@ -20,6 +20,7 @@ Feature: Responses endpoint streaming API tests
     Then The status code of the response is 200
       And The body of the response contains hello
 
+  @vllm-matrix
   Scenario: Streaming responses accepts passthrough parameters with valid types
     When I use "responses" to ask question with authorization header
     """
@@ -178,6 +179,7 @@ Feature: Responses endpoint streaming API tests
         """
       And The body of the response contains ok
 
+  @vllm-matrix
   Scenario: Streaming responses accepts structured input as a list of message objects
     When I use "responses" to ask question with authorization header
     """
@@ -196,7 +198,7 @@ Feature: Responses endpoint streaming API tests
   # OGX's chat-completion router mutates the model id in place when routing
   # the auto-selected model (no .model_copy() guard on the non-reasoning
   # path, see ogx streaming.py), collapsing "org/model"-style provider
-  # resource ids (e.g. vLLM's "RedHatAI/Qwen3.8-27B-INT4") down to just the
+  # resource ids (e.g. vLLM's "RedHatAI/Qwen3.5-9B-quantized.w4a16") down to just the
   # last path segment in the echoed response. Harmless for slash-free ids
   # (e.g. openai's "gpt-5.6-luna"), so only skipped on the vLLM matrix.
   @skip-on-vllm
@@ -340,7 +342,7 @@ Feature: Responses endpoint streaming API tests
         }
         """
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses continues a thread using previous_response_id from latest turn
     When I use "responses" to ask question with authorization header
     """
@@ -371,7 +373,7 @@ Feature: Responses endpoint streaming API tests
     Then The status code of the response is 200
       And The responses conversation id matches the multi-turn baseline
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses continues a thread using conversation id
     When I use "responses" to ask question with authorization header
     """
@@ -393,7 +395,7 @@ Feature: Responses endpoint streaming API tests
       And The body of the response contains beta
       And The responses conversation id matches the first stored conversation
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Streaming responses forks to a new conversation when previous_response_id is not the latest turn  
     When I use "responses" to ask question with authorization header
     """
@@ -427,6 +429,7 @@ Feature: Responses endpoint streaming API tests
       And The body of the response contains middle
       And The responses conversation id is different from the multi-turn baseline
       And I store the forked responses conversation id from the last response
+    And REST API service prefix is /v2
     When I use REST API conversation endpoint with the forked responses conversation id using HTTP GET method
     Then The status code of the response is 200
       And The GET conversation response id matches the forked responses conversation id

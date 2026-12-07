@@ -10,19 +10,26 @@ from models.api.requests import ResponsesRequest
 
 _LIMIT = RESPONSES_REQUEST_MAX_SIZE
 _OVERHEAD = len(json.dumps({"input": ""}))  # 13
-_AT_LIMIT_PADDING = _LIMIT - _OVERHEAD  # 65,523
+_AT_LIMIT_PADDING = _LIMIT - _OVERHEAD
 
 
 class TestResponsesRequestBodySize:
-    """Tests for the 65,536-character body-size guard on ResponsesRequest."""
+    """Tests for the configurable body-size guard on ResponsesRequest."""
 
     def test_normal_request_accepted(self) -> None:
         """A small, normal request must be accepted without raising."""
         req = ResponsesRequest(input="hello")  # pyright: ignore[reportCallIssue]
         assert req.input == "hello"
 
+    def test_request_above_previous_default_accepted(self) -> None:
+        """A request above the previous 128 KiB default is accepted."""
+        payload = "x" * (131_073 - _OVERHEAD)
+
+        req = ResponsesRequest(input=payload)  # pyright: ignore[reportCallIssue]
+        assert req.input == payload
+
     def test_at_limit_request_accepted(self) -> None:
-        """A request whose JSON serialization is exactly 65,536 chars is accepted."""
+        """A request whose JSON serialization is exactly at the limit is accepted."""
         payload = "x" * _AT_LIMIT_PADDING
         assert len(json.dumps({"input": payload})) == _LIMIT
 
@@ -30,7 +37,7 @@ class TestResponsesRequestBodySize:
         assert req.input == payload
 
     def test_one_over_limit_rejected(self) -> None:
-        """A request whose JSON serialization is 65,537 chars raises ValidationError."""
+        """A request one character above the default limit raises ValidationError."""
         payload = "x" * (_AT_LIMIT_PADDING + 1)
         serialized = json.dumps({"input": payload})
         assert len(serialized) == _LIMIT + 1
@@ -39,12 +46,12 @@ class TestResponsesRequestBodySize:
             ResponsesRequest(input=payload)  # pyright: ignore[reportCallIssue]
 
         error_text = str(exc_info.value)
-        assert "131073" in error_text
+        assert f"allowed size of {_LIMIT} characters" in error_text
         assert str(_LIMIT + 1) in error_text
 
     def test_large_list_input_rejected(self) -> None:
-        """A request with a list input that exceeds 64 KB is rejected."""
-        long_item_text = "a" * 2000
+        """A request with a list input above the default limit is rejected."""
+        long_item_text = "a" * (_LIMIT // 100)
         large_list = [{"role": "user", "content": long_item_text}] * 100
 
         raw = {"input": large_list}
@@ -54,7 +61,7 @@ class TestResponsesRequestBodySize:
             ResponsesRequest(input=large_list)  # pyright: ignore[reportCallIssue]
 
         error_text = str(exc_info.value)
-        assert "203311" in error_text
+        assert str(len(json.dumps(raw))) in error_text
 
     def test_model_validation_normal_request_accepted(self) -> None:
         """A small, normal request must be accepted without raising."""
@@ -76,7 +83,7 @@ class TestResponsesRequestBodySize:
         assert req.input == "hello"
 
     def test_model_validation_over_limit(self) -> None:
-        """A request whose JSON serialization is 65,537 chars raises ValidationError."""
+        """A request one character above the default limit raises ValidationError."""
         payload = "x" * (_AT_LIMIT_PADDING + 1)
         serialized = json.dumps({"input": payload})
         assert len(serialized) == _LIMIT + 1
@@ -89,7 +96,7 @@ class TestResponsesRequestBodySize:
             )
 
         error_text = str(exc_info.value)
-        assert "131073" in error_text
+        assert f"allowed size of {_LIMIT} characters" in error_text
         assert str(_LIMIT + 1) in error_text
 
     def test_model_validation_over_standard_limit_not_reached_threshold(self) -> None:
@@ -133,6 +140,39 @@ class TestResponsesRequestBodySize:
         )
 
         assert req.prompt_cache_key == "example-cache-key"
+
+    @pytest.mark.parametrize(
+        "include_value",
+        [
+            "web_search_call.action.sources",
+            "code_interpreter_call.outputs",
+            "computer_call_output.output.image_url",
+            "file_search_call.results",
+            "message.input_image.image_url",
+            "message.output_text.logprobs",
+            "reasoning.encrypted_content",
+        ],
+    )
+    def test_include_parameter_accepted(self, include_value: str) -> None:
+        """All valid IncludeParameter values must be accepted."""
+        req = ResponsesRequest.model_validate(
+            {
+                "input": "hello",
+                "include": [include_value],
+            }
+        )
+
+        assert req.include == [include_value]
+
+    def test_invalid_include_parameter_rejected(self) -> None:
+        """Unknown include values must be rejected with ValidationError."""
+        with pytest.raises(ValidationError):
+            ResponsesRequest.model_validate(
+                {
+                    "input": "hello",
+                    "include": ["unknown.include.value"],
+                }
+            )
 
 
 class TestResponsesRequestInputValidation:

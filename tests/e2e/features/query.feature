@@ -10,7 +10,7 @@ Feature: Query endpoint API tests
       And The service uses the lightspeed-stack-authorized.yaml configuration
       And The service is restarted
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly to restrictive system prompt to sent question with different system prompt
     And I capture the current token metrics
     When I use "query" to ask question with authorization header
@@ -23,7 +23,7 @@ Feature: Query endpoint API tests
           | questions                       |
       And The token metrics have increased
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly to non-restrictive system prompt to sent question with different system prompt
     And I capture the current token metrics
     When I use "query" to ask question with authorization header
@@ -133,6 +133,7 @@ Scenario: Check if LLM responds for query request with error for missing query
      Then The status code of the response is 404
       And The body of the response contains Model with ID {MODEL} does not exist
 
+  @vllm-matrix
   Scenario: Check if LLM responds properly when XML and JSON attachments are sent
     When I use "query" to ask question with authorization header
     """
@@ -157,7 +158,7 @@ Scenario: Check if LLM responds for query request with error for missing query
     """
     Then The status code of the response is 200
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly when a valid image attachment is sent
     When I use "query" to ask question with authorization header
     """
@@ -180,7 +181,7 @@ Scenario: Check if LLM responds for query request with error for missing query
           | Fragments in LLM response |
           | image                     |
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly when a valid WebP image attachment is sent
     When I use "query" to ask question with authorization header
     """
@@ -279,7 +280,7 @@ Scenario: Check if LLM responds for query request with error for missing query
     Then The status code of the response is 422
       And The body of the response contains Invalid base64 content for image attachment
 
-  @flaky
+  @flaky @vllm-matrix
   Scenario: Check if LLM responds properly when text and image attachments are sent together
     When I use "query" to ask question with authorization header
     """

@@ -191,9 +191,9 @@ def quota_revocation(
     """
     Apply configured quota updates for a quota limiter using the provided database connection.
 
-    Processes the given limiter: increases quota when `quota_increase` is set
-    and resets initial quota when `initial_quota` is greater than zero, using
-    the supplied SQL statements.
+    Reset the balance to `initial_quota + quota_increase` when `initial_quota`
+    is positive. Otherwise, add any positive `quota_increase` to the balance.
+    Each update advances the renewal timestamp in the same statement.
 
     Parameters:
     ----------
@@ -221,24 +221,23 @@ def quota_revocation(
         raise ValueError("Limiter period not set, skipping revocation")
 
     subject_id = get_subject_id(quota_limiter.type)
+    initial_quota = quota_limiter.initial_quota or 0
+    quota_increase = quota_limiter.quota_increase or 0
 
-    # do not update quota revocation date when the increase is set to zero
-    if quota_limiter.quota_increase is not None and quota_limiter.quota_increase > 0:
-        increase_quota(
-            connection,
-            increase_quota_statement,
-            subject_id,
-            quota_limiter.quota_increase,
-            quota_limiter.period,
-        )
-
-    # do not update quota revocation date when the initial quota is set to zero
-    if quota_limiter.initial_quota is not None and quota_limiter.initial_quota > 0:
+    if initial_quota > 0:
         reset_quota(
             connection,
             reset_quota_statement,
             subject_id,
-            quota_limiter.initial_quota,
+            initial_quota + quota_increase,
+            quota_limiter.period,
+        )
+    elif quota_increase > 0:
+        increase_quota(
+            connection,
+            increase_quota_statement,
+            subject_id,
+            quota_increase,
             quota_limiter.period,
         )
 

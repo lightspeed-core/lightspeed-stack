@@ -563,5 +563,5 @@ Calling `/v3/conversations/{conversation_id}` returns empty `chat_history`.
 
 - [OpenAI Responses API Documentation](https://platform.openai.com/docs/api-reference/responses)
 - [OGX Documentation](https://github.com/ogx-ai/ogx)
-- [LCS Configuration Guide](./config.md)
-- [LCS Getting Started Guide](./getting_started.md)
+- [LCS Configuration Guide](../user_doc/config.md)
+- [LCS Getting Started Guide](../basic_info/getting_started.md)

@@ -154,7 +154,7 @@ All input item objects have a common `type` discriminator that determines the su
 
 Optional. List of output item types to include in the response that are excluded by default.
 
-Allowed values (literal strings): `web_search_call.action.sources`, `code_interpreter_call.outputs`, `computer_call_output.output.image_url`, `file_search_call.results`, `message.input_image.image_url`, `message.output_text.logprobs`.
+Allowed values (literal strings): `web_search_call.action.sources`, `code_interpreter_call.outputs`, `computer_call_output.output.image_url`, `file_search_call.results`, `message.input_image.image_url`, `message.output_text.logprobs`, `reasoning.encrypted_content`.
 
 **Examples:**
 
@@ -536,6 +536,12 @@ The response includes `tools` and `tool_choice` fields that reflect the internal
 
 `tool_choice` only constrains how the model may use tools (including RAG via the `file_search` tool). It does **not** change inline RAG: vector store IDs you list under `tools` for file search are still used to build inline RAG context even if you set `tool_choice` to `none` or use an allowlist that omits `file_search`.
 
+#### Server-configured `file_search` (response visibility)
+
+With `rag.retrieval.tool` enabled, LCORE can inject `file_search` when the client omits `tools`. Search still runs; since 0.7 (PR #3255) the HTTP response **omits** server-injected `file_search` and `file_search_call` unless the request `tools` lists `file_search` (same idea as server MCP tools).
+
+To see `file_search_call` in JSON, declare `file_search` with LCORE-format `vector_store_ids` (e.g. `okp`). Injected tools use `rag.retrieval.tool.max_chunks` as `max_num_results`; client tools default to **10** if omitted. For top-level `rag_chunks`, use `/v1/query`.
+
 ### Server-Tool Merging
 
 By default, the `tools` field acts as a per-request override: when provided, only the specified tools are available for that request, and server-configured tools (RAG, MCP) are not included. The **server-tool merging** feature allows clients to provide their own tools while also retaining all server-configured tools.
@@ -649,7 +655,7 @@ The `instructions` field on the `/v1/responses` endpoint follows the same server
 
 If the server configuration sets `disable_query_system_prompt` to `true`, any request that includes a non-null `instructions` value is rejected with a `422 Unprocessable Entity` error. The error message references the `instructions` field specifically.
 
-If the server substituted the system prompt, the response sets `instructions` to the placeholder `<server prompt applied>` instead of echoing the actual prompt. If the client provided their own `instructions`, they are echoed back unchanged. Server-deployed MCP tool definitions are also filtered from the response `tools` array; client-provided tools are preserved.
+If the server substituted the system prompt, the response sets `instructions` to the placeholder `<server prompt applied>` instead of echoing the actual prompt. If the client provided their own `instructions`, they are echoed back unchanged. Server MCP and server-injected `file_search` are omitted from response `tools`/`output` unless the client listed `file_search`; see [above](#server-configured-file_search-response-visibility).
 
 ### Streaming Differences
 
