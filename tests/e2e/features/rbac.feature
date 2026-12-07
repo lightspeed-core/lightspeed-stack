@@ -81,6 +81,33 @@ Feature: Role-Based Access Control (RBAC)
      Then The status code of the response is 403
       And The body of the response contains does not have permission
 
+  @skip @AGUI
+  Scenario: Viewer cannot use the AG-UI endpoint - returns 403
+      And I authenticate as "viewer" user
+     When I use "agui" to ask question with authorization header
+      """
+      {
+        "threadId": "conv_e5ec73aa509d37e045b08e01756571c206d5e5674857c023",
+        "runId": "run-1",
+        "messages": [
+          {
+            "id": "msg-1",
+            "role": "user",
+            "content": "Say hello in one short sentence."
+          }
+        ],
+        "state": {},
+        "tools": [],
+        "context": [],
+        "forwardedProps": {
+          "provider": "{PROVIDER}",
+          "model": "{MODEL}"
+        }
+      }
+      """
+     Then The status code of the response is 403
+      And The response is not an AG-UI event stream
+
   # ============================================
   # Query-Only Role - Limited Access (no model_override)
   # ============================================
