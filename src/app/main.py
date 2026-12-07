@@ -24,6 +24,7 @@ from authorization.azure_token_manager import AzureEntraIDManager
 from client.ogx import AsyncOgxClientHolder
 from configuration import configuration
 from conversations.agent_history.service import AgentHistoryService
+from knowledge.registry import KnowledgeSourceRegistry
 from log import get_logger
 from metrics import recording
 from metrics.utils import setup_model_metrics
@@ -85,8 +86,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
     Initialize app resources.
 
-    FastAPI lifespan context: initializes configuration, OGX client, MCP servers,
-    logger, and database before serving requests.
+    FastAPI lifespan context: initializes configuration, knowledge sources, the
+    OGX client, MCP servers, logger, and database before serving requests.
     """
     configuration.load_configuration(os.environ["LIGHTSPEED_STACK_CONFIG_PATH"])
 
@@ -95,6 +96,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
     registry = ProviderRegistry()
     await registry.initialize(configuration.inference)
+
+    await KnowledgeSourceRegistry().initialize(configuration.rag)
 
     ogx_config = configuration.configuration.ogx
     await AsyncOgxClientHolder().load(ogx_config)
