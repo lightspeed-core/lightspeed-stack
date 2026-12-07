@@ -8,10 +8,10 @@ structured output mode the selected model's profile can honor. Design:
 ``docs/design/inference-backend-migration/pai-responses-lcore-rewrite.md``
 section 4.8.
 
-When the request carries client function tools, ``DeferredToolRequests``
-joins the output type so a function call can end the run and be projected
-as a ``function_call`` item; server-side tools (MCP, file search) run inside
-the loop and do not.
+When the agent carries client function tools (``AgentSettings.client_function_tools``),
+``DeferredToolRequests`` joins the output type so a function call can end
+the run and be projected as a ``function_call`` item; server-side tools
+(MCP, file search) run inside the loop and do not.
 
 An invalid or incomplete client schema is a request error raised when the
 settings are built, before the run starts. ``text.verbosity`` is not part
@@ -37,7 +37,6 @@ from pydantic_ai.profiles import ModelProfile
 from log import get_logger
 from models.api.requests.responses import ResponsesRequest
 from models.api.responses.error import UnprocessableEntityResponse
-from responses.models.tools import InputToolFunction
 
 logger = get_logger(__name__)
 
@@ -71,8 +70,6 @@ class OutputSettings:
         name: Name of the structured type, for ``json_schema``.
         description: Description of the structured type, for ``json_schema``.
         strict: Whether the provider must enforce the schema strictly.
-        client_function_tools: Whether the request declares function tools
-            the client executes itself, which can end the run.
 
     """
 
@@ -81,7 +78,6 @@ class OutputSettings:
     name: Optional[str] = None
     description: Optional[str] = None
     strict: Optional[bool] = None
-    client_function_tools: bool = False
 
     @classmethod
     def from_responses_request(cls, request: ResponsesRequest) -> OutputSettings:
@@ -118,9 +114,6 @@ class OutputSettings:
             name=fmt.get("name"),
             description=fmt.get("description"),
             strict=fmt.get("strict"),
-            client_function_tools=any(
-                isinstance(tool, InputToolFunction) for tool in request.tools or []
-            ),
         )
 
     def _structured_type(self) -> type[dict[str, Any]]:
@@ -133,7 +126,9 @@ class OutputSettings:
             raise _reject("json_schema requires a schema object")
         return StructuredDict(self.schema, name=self.name, description=self.description)
 
-    def output_type_for(self, profile: ModelProfile) -> OutputSpec[Any]:
+    def output_type_for(
+        self, profile: ModelProfile, *, client_function_tools: bool = False
+    ) -> OutputSpec[Any]:
         """Return the agent ``output_type`` for this contract and model.
 
         The profile decides which structured output mode enforces a
@@ -141,15 +136,18 @@ class OutputSettings:
 
         Parameters:
             profile: The selected model's profile, from ``Model.profile``.
+            client_function_tools: Whether the agent carries function tools
+                the client executes itself (``AgentSettings.client_function_tools``);
+                a call to one of them ends the run.
 
         Returns:
             ``str`` for plain text; otherwise the structured type wrapped in
             the output mode chosen for the profile. With client function
-            tools on the request, a list of that and ``DeferredToolRequests``.
+            tools, a list of that and ``DeferredToolRequests``.
 
         """
         contract = self._contract(profile)
-        if self.client_function_tools:
+        if client_function_tools:
             return [contract, DeferredToolRequests]
         return contract
 
