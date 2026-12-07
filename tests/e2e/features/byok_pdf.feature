@@ -1,4 +1,4 @@
-@cfg_byok_pdf @skip-in-server-mode
+@cfg_byok_pdf
 Feature: BYOK PDF support tests
 
   # Validates that a vector store built from a PDF by rag-content's `pdf`
@@ -29,6 +29,7 @@ Feature: BYOK PDF support tests
     }
     """
 
+  @vllm-matrix
   Scenario: Query retrieves content sourced from the PDF
     When I use "query" to ask question with authorization header
     """

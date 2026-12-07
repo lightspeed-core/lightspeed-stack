@@ -1,0 +1,140 @@
+"""The streaming-query projector: pydantic-ai run events to today's SSE (LCORE-4724).
+
+``/v1/streaming_query`` has a public SSE contract (``start``, ``token``,
+``tool_call``, ``tool_result``, ``turn_complete``, ``compaction``,
+``interrupted``, ``error``, ``end``; see ``docs/devel_doc/query_endpoint.md``).
+On the pydantic-ai agent path the run produces native events; this module
+projects them onto that contract through pydantic-ai's ``UIEventStream``,
+one hook per event kind, and replaces the ``dispatch_stream_event`` chain of
+``utils.agents.streaming`` once the endpoint switches over (LCORE-4728).
+
+The projector owns the projection and nothing else: it does not build or run
+the agent, persist, or touch quota. Wire names and payload models
+(``models.common.agents.stream_payloads``) are unchanged. The ``end`` event
+needs the persisted turn and the quota balances, so it stays with the
+endpoint, which reads this stream's accumulator and run result after the
+stream.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from pydantic_ai import AgentRunResultEvent
+from pydantic_ai.messages import TextPart, TextPartDelta
+from pydantic_ai.ui import UIEventStream
+
+from constants import MEDIA_TYPE_JSON
+from log import get_logger
+from models.common.agents import (
+    AgentRunDeps,
+    AgentTurnAccumulator,
+    StartStreamPayload,
+    StreamEventPayload,
+    TokenStreamPayload,
+    TurnCompleteStreamPayload,
+)
+from models.common.turn_summary import TurnSummary
+
+logger = get_logger(__name__)
+
+DEFAULT_REFUSAL_RESPONSE: Final[str] = (
+    "I'm sorry, I cannot respond to that request as it violates content policies."
+)
+"""Text of ``turn_complete`` when the model refused and gave no refusal text."""
+
+
+def _fresh_accumulator() -> AgentTurnAccumulator:
+    """Return an accumulator for a turn with no RAG configuration."""
+    return AgentTurnAccumulator(
+        vector_store_ids=[], rag_id_mapping={}, turn_summary=TurnSummary()
+    )
+
+
+@dataclass
+class StreamingQueryEventStream(
+    UIEventStream[None, StreamEventPayload, AgentRunDeps, str]
+):
+    """Project a streaming-query agent run onto the endpoint's SSE payloads.
+
+    Attributes:
+        conversation_id: Conversation the turn belongs to; on the ``start`` event.
+        request_id: Request identifier; on the ``start`` event.
+        media_type: Media type the client accepts; JSON payloads or plain text.
+        state: The per-turn accumulator, shared with the endpoint, which reads
+            the turn summary and the run result from it after the stream.
+
+    """
+
+    conversation_id: str = ""
+    request_id: str = ""
+    media_type: str = MEDIA_TYPE_JSON
+    state: AgentTurnAccumulator = field(default_factory=_fresh_accumulator)
+
+    def encode_event(self, event: StreamEventPayload) -> str:
+        """Serialize a payload as an SSE ``data:`` line or as plain text."""
+        if self.media_type == MEDIA_TYPE_JSON:
+            return event.serialize_json()
+        return event.serialize_text()
+
+    async def before_stream(self) -> AsyncIterator[StreamEventPayload]:
+        """Open the stream with the ``start`` event."""
+        yield StartStreamPayload.create(
+            conversation_id=self.conversation_id, request_id=self.request_id
+        )
+
+    def _token(self, text: str) -> TokenStreamPayload:
+        """Record a text chunk on the turn and build its ``token`` payload."""
+        self.state.text_parts.append(text)
+        self.state.turn_summary.partial_tokens.append(text)
+        payload = TokenStreamPayload.create(chunk_id=self.state.chunk_id, token=text)
+        self.state.chunk_id += 1
+        self.state.turn_summary.next_chunk_id = self.state.chunk_id
+        return payload
+
+    async def handle_text_start(
+        self, part: TextPart, follows_text: bool = False
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit the first chunk of a text part as a ``token`` event."""
+        self.state.increment_round_if_pending()
+        yield self._token(part.content)
+
+    async def handle_text_delta(
+        self, delta: TextPartDelta
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a text delta as a ``token`` event."""
+        yield self._token(delta.content_delta)
+
+    async def handle_text_end(
+        self, part: TextPart, followed_by_text: bool = False
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Close a text part: fold it into the turn's response text."""
+        self.state.turn_summary.llm_response += (
+            part.content or "".join(self.state.text_parts) + "\n\n"
+        )
+        self.state.text_parts.clear()
+        return
+        yield  # pragma: no cover
+
+    async def handle_run_result(
+        self, event: AgentRunResultEvent
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Close the turn with ``turn_complete`` carrying the final text."""
+        self.state.run_result = event.result
+        response = event.result.response
+        self.state.turn_summary.id = response.provider_response_id or ""
+        if response.finish_reason == "content_filter":
+            provider_details: dict[str, Any] = response.provider_details or {}
+            final_text = (
+                provider_details.get("refusal_response") or DEFAULT_REFUSAL_RESPONSE
+            )
+        else:
+            final_text = response.text or "".join(self.state.text_parts)
+        payload = TurnCompleteStreamPayload.create(
+            chunk_id=self.state.chunk_id, token=final_text
+        )
+        self.state.chunk_id += 1
+        self.state.turn_summary.next_chunk_id = self.state.chunk_id
+        yield payload

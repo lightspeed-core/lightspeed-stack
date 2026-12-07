@@ -16,14 +16,21 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.tools import AgentDepsT
+from pydantic_ai.messages import TextContent, UserContent
+from pydantic_ai.models import ModelRequestContext
+from pydantic_ai.tools import AgentDepsT, RunContext
+from pydantic_ai.toolsets import AgentToolset
 from sentence_transformers import CrossEncoder
 
-if TYPE_CHECKING:
-    from knowledge.sources.base import KnowledgeSource
+import constants
+from knowledge.search import search_sources
+from knowledge.sources.base import KnowledgeSource
+from knowledge.toolset import KnowledgeToolset
+from knowledge.types import KnowledgeMatch
+from knowledge.utils import append_latest_message, extract_latest_message_text
 
 
 @dataclass
@@ -38,3 +45,84 @@ class Knowledge(AbstractCapability[AgentDepsT]):
     `'cross-encoder/ms-marco-MiniLM-L-6-v2'`) used to rerank matches by
     relevance to the query before they're returned or injected. Loaded
     lazily on first use; requires the `sentence-transformers` package."""
+
+    auto_max_matches: int = constants.DEFAULT_INLINE_RAG_MAX_CHUNKS
+    """Maximum merged matches injected for auto-mode sources.
+
+    This is ``rag.retrieval.inline.max_chunks``: the cap after per-source
+    fetch and optional reranking, not the per-store fetch size.
+    """
+
+    tool_max_matches: int = constants.DEFAULT_TOOL_RAG_MAX_CHUNKS
+    """Maximum merged matches returned by the search tool.
+
+    This is ``rag.retrieval.tool.max_chunks``.
+    """
+
+    async def before_model_request(
+        self,
+        ctx: RunContext[AgentDepsT],
+        request_context: ModelRequestContext,
+    ) -> ModelRequestContext:
+        """Search every auto-mode source concurrently, rank the merged matches, and inject them."""
+
+        def to_message(matches: list[KnowledgeMatch]) -> Optional[UserContent]:
+            if not matches:
+                return None
+
+            match_blocks = [
+                f'<match id="{match.id}" source="{match.source}" '
+                f'knowledge_source="{match.metadata.get("knowledge_source", "")}">\n'
+                f"{match.content.strip()}\n"
+                f"</match>"
+                for match in matches
+            ]
+
+            body = "\n\n".join(match_blocks)
+
+            return TextContent(
+                content=f"<knowledge>\n{body}\n</knowledge>",
+                metadata={
+                    "kind": "knowledge",
+                    "knowledge_scores": {match.id: match.score for match in matches},
+                    "knowledge_metadata": {
+                        match.id: match.metadata for match in matches
+                    },
+                    "knowledge_sources": {
+                        match.id: match.metadata.get("knowledge_source")
+                        for match in matches
+                    },
+                },
+            )
+
+        auto_sources = [source for source in self.sources if "auto" in source.mode]
+        if not auto_sources:
+            return request_context
+
+        prompt = extract_latest_message_text(request_context.messages)
+        if not prompt:
+            return request_context
+
+        matches = await search_sources(
+            auto_sources,
+            prompt,
+            self.reranker,
+            limit=self.auto_max_matches,
+        )
+        if message := to_message(matches):
+            append_latest_message(request_context.messages, message)
+
+        return request_context
+
+    def get_toolset(self) -> AgentToolset[AgentDepsT] | None:
+        """Provide a `search_knowledge` tool spanning every `'tool'`-mode source."""
+        tool_sources = [source for source in self.sources if "tool" in source.mode]
+        return (
+            KnowledgeToolset(
+                tool_sources,
+                reranker=self.reranker,
+                max_matches=self.tool_max_matches,
+            )
+            if tool_sources
+            else None
+        )

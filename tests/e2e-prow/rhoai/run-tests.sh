@@ -7,6 +7,11 @@ cd "$(dirname "$0")/../../.."
 # Timestamps to pinpoint where time is spent (e.g. if Prow 2h timeout is hit)
 ts() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
 
+if [[ "${RUNNING_PROW:-}" == "true" ]]; then
+  export E2E_DEPLOYMENT_MODE="${E2E_DEPLOYMENT_MODE:-library}"
+  export E2E_LIGHTSPEED_CONFIG_DIR="${E2E_LIGHTSPEED_CONFIG_DIR:-tests/e2e/configuration/library-mode}"
+fi
+
 # FAISS_VECTOR_STORE_ID should be exported by pipeline.sh or pipeline-konflux.sh
 if [ -z "$FAISS_VECTOR_STORE_ID" ]; then
     echo "❌ FAISS_VECTOR_STORE_ID is not set - should be exported by the OpenShift E2E pipeline"
@@ -16,6 +21,7 @@ fi
 ts "Start run-tests.sh"
 echo "Running tests from: $(pwd)"
 echo "E2E_LSC_HOSTNAME: $E2E_LSC_HOSTNAME"
+echo "E2E_DEPLOYMENT_MODE: ${E2E_DEPLOYMENT_MODE:-library}"
 echo "FAISS_VECTOR_STORE_ID: $FAISS_VECTOR_STORE_ID"
 
 # Wait for service to be ready (retry up to 60 seconds)
@@ -58,14 +64,12 @@ uv sync --group dev
 ts "End: uv sync"
 
 ts "Start: e2e test-e2e"
-echo "Running e2e test suite..."
+# Default --tags=-skip is the full test_list (OpenAI Konflux / Prow).
+# RHEL AI Konflux sets E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'.
+: "${E2E_BEHAVE_TAG_EXPR:=-skip}"
+echo "Running e2e tests (--tags=${E2E_BEHAVE_TAG_EXPR})"
 set +e
-# Makefile target is: uv run behave ... (Konflux/ubi-minimal often has no make)
-if command -v make >/dev/null 2>&1; then
-  make test-e2e
-else
-  uv run behave --color --format pretty --tags=-skip -D dump_errors=true @tests/e2e/test_list.txt
-fi
+uv run behave --color --format pretty --tags="${E2E_BEHAVE_TAG_EXPR}" -D dump_errors=true @tests/e2e/test_list.txt
 BEHAVE_RC=$?
 set -e
 ts "End: e2e test-e2e"

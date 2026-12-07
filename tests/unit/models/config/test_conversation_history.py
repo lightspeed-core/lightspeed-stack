@@ -56,29 +56,35 @@ def test_conversation_cache_correct_type_but_not_configured(subtests: SubTests) 
         subtests for memory, sqlite, and postgres cases.
 
     """
-    with subtests.test(msg="Memory cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="Memory cache"),
+        pytest.raises(
             ValidationError, match="Memory cache is selected, but not configured"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_MEMORY
-            )  # pyright: ignore[reportCallIssue]
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_MEMORY
+        )  # pyright: ignore[reportCallIssue]
 
-    with subtests.test(msg="SQLite cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="SQLite cache"),
+        pytest.raises(
             ValidationError, match="SQLite cache is selected, but not configured"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_SQLITE
-            )  # pyright: ignore[reportCallIssue]
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_SQLITE
+        )  # pyright: ignore[reportCallIssue]
 
-    with subtests.test(msg="SQLite cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="SQLite cache"),
+        pytest.raises(
             ValidationError, match="PostgreSQL cache is selected, but not configured"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_POSTGRES
-            )  # pyright: ignore[reportCallIssue]
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_POSTGRES
+        )  # pyright: ignore[reportCallIssue]
 
 
 def test_conversation_cache_no_type_but_configured(subtests: SubTests) -> None:
@@ -94,17 +100,15 @@ def test_conversation_cache_no_type_but_configured(subtests: SubTests) -> None:
     """
     m = "Conversation cache type must be set when backend configuration is provided"
 
-    with subtests.test(msg="Memory cache"):
-        with pytest.raises(ValidationError, match=m):
-            _ = ConversationHistoryConfiguration(
-                memory=InMemoryCacheConfig(max_entries=100)
-            )  # pyright: ignore[reportCallIssue]
+    with subtests.test(msg="Memory cache"), pytest.raises(ValidationError, match=m):
+        _ = ConversationHistoryConfiguration(
+            memory=InMemoryCacheConfig(max_entries=100)
+        )  # pyright: ignore[reportCallIssue]
 
-    with subtests.test(msg="SQLite cache"):
-        with pytest.raises(ValidationError, match=m):
-            _ = ConversationHistoryConfiguration(
-                sqlite=SQLiteDatabaseConfiguration(db_path="path")
-            )  # pyright: ignore[reportCallIssue]
+    with subtests.test(msg="SQLite cache"), pytest.raises(ValidationError, match=m):
+        _ = ConversationHistoryConfiguration(
+            sqlite=SQLiteDatabaseConfiguration(db_path="path")
+        )  # pyright: ignore[reportCallIssue]
 
     with subtests.test(msg="PostgreSQL cache"):
         d = PostgreSQLDatabaseConfiguration(
@@ -140,38 +144,44 @@ def test_conversation_cache_multiple_configurations(subtests: SubTests) -> None:
         ca_cert_path=Path("tests/configuration/server.crt"),
     )  # pyright: ignore[reportCallIssue]
 
-    with subtests.test(msg="Memory cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="Memory cache"),
+        pytest.raises(
             ValidationError, match="Only memory cache config must be provided"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_MEMORY,  # pyright: ignore[reportArgumentType]
-                memory=InMemoryCacheConfig(max_entries=100),
-                sqlite=SQLiteDatabaseConfiguration(db_path="path"),
-                postgres=d,
-            )
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_MEMORY,  # pyright: ignore[reportArgumentType]
+            memory=InMemoryCacheConfig(max_entries=100),
+            sqlite=SQLiteDatabaseConfiguration(db_path="path"),
+            postgres=d,
+        )
 
-    with subtests.test(msg="SQLite cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="SQLite cache"),
+        pytest.raises(
             ValidationError, match="Only SQLite cache config must be provided"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_SQLITE,  # pyright: ignore[reportArgumentType]
-                memory=InMemoryCacheConfig(max_entries=100),
-                sqlite=SQLiteDatabaseConfiguration(db_path="path"),
-                postgres=d,
-            )
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_SQLITE,  # pyright: ignore[reportArgumentType]
+            memory=InMemoryCacheConfig(max_entries=100),
+            sqlite=SQLiteDatabaseConfiguration(db_path="path"),
+            postgres=d,
+        )
 
-    with subtests.test(msg="PostgreSQL cache"):
-        with pytest.raises(
+    with (
+        subtests.test(msg="PostgreSQL cache"),
+        pytest.raises(
             ValidationError, match="Only PostgreSQL cache config must be provided"
-        ):
-            _ = ConversationHistoryConfiguration(
-                type=constants.CACHE_TYPE_POSTGRES,  # pyright: ignore[reportArgumentType]
-                memory=InMemoryCacheConfig(max_entries=100),
-                sqlite=SQLiteDatabaseConfiguration(db_path="path"),
-                postgres=d,
-            )
+        ),
+    ):
+        _ = ConversationHistoryConfiguration(
+            type=constants.CACHE_TYPE_POSTGRES,  # pyright: ignore[reportArgumentType]
+            memory=InMemoryCacheConfig(max_entries=100),
+            sqlite=SQLiteDatabaseConfiguration(db_path="path"),
+            postgres=d,
+        )
 
 
 def test_conversation_type_memory() -> None:

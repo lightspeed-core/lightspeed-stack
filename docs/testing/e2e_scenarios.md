@@ -108,6 +108,44 @@
 * Check if metrics endpoint is working
 * Check if MCP client auth options endpoint is working
 
+## [`mcp.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/mcp.feature)
+
+* Check if tools endpoint succeeds when MCP file-based auth token is passed
+* Check if query endpoint succeeds when MCP file-based auth token is passed
+* Check if streaming_query endpoint succeeds when MCP file-based auth token is passed
+* Check if tools endpoint succeeds when MCP kubernetes auth token is passed
+* Check if query endpoint succeeds when MCP kubernetes auth token is passed
+* Check if streaming_query endpoint succeeds when MCP kubernetes auth token is passed
+* Check if tools endpoint reports error when MCP kubernetes invalid auth token is passed
+* Check if query endpoint reports error when MCP kubernetes invalid auth token is passed
+* Check if streaming_query endpoint reports error when MCP kubernetes invalid auth token is passed
+* Check if tools endpoint succeeds when MCP client-provided auth token is passed
+* Check if query endpoint succeeds when MCP client-provided auth token is passed
+* Check if streaming_query endpoint succeeds when MCP client-provided auth token is passed
+* Check if tools endpoint succeeds by skipping when MCP client-provided auth token is omitted
+* Check if query endpoint succeeds by skipping when MCP client-provided auth token is omitted
+* Check if streaming_query endpoint succeeds by skipping when MCP client-provided auth token is omitted
+* Check if tools endpoint reports error when MCP client-provided invalid auth token is passed
+* Check if query endpoint reports error when MCP client-provided invalid auth token is passed
+* Check if streaming_query endpoint reports error when MCP client-provided invalid auth token is passed
+* Check if tools endpoint succeeds when MCP OAuth auth token is passed
+* Check if query endpoint succeeds when MCP OAuth auth token is passed
+* Check if streaming_query endpoint succeeds when MCP OAuth auth token is passed
+* Check if tools endpoint reports error when MCP OAuth requires authentication
+* Check if query endpoint reports error when MCP OAuth requires authentication
+* Check if streaming_query endpoint reports error when MCP OAuth requires authentication
+* Check if tools endpoint reports error when MCP OAuth invalid auth token is passed
+* Check if query endpoint reports error when MCP OAuth invalid auth token is passed
+* Check if streaming_query endpoint reports error when MCP OAuth invalid auth token is passed
+* Check if MCP client auth options endpoint is working
+* Check if tools endpoint lists tools of both MCP servers when two servers are configured
+* Check if query endpoint succeeds when two MCP servers are configured
+* Check if streaming_query endpoint succeeds when two MCP servers are configured
+* Check if blocking responses endpoint succeeds when two MCP servers are configured
+* Check if tools endpoint reports error when MCP file-based invalid auth token is passed
+* Check if query endpoint reports error when MCP file-based invalid auth token is passed
+* Check if streaming_query endpoint reports error when MCP file-based invalid auth token is passed
+
 ## [`models.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/models.feature)
 
 * Check if models endpoint is working
@@ -117,7 +155,7 @@
 
 ## [`okp_rag.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/okp_rag.feature)
 
-Konflux only (`@konflux-only`) in CI. Targeted local Behave (match YAML to OGX/LCS): [Running OKP RAG tests locally](e2e_testing.md#running-okp-rag-tests-locally).
+Konflux only (`@konflux-only`) in CI. RHEL AI Konflux runs the offline inline RAG scenario (`@vllm-matrix`); OpenAI Konflux runs the full feature. Targeted local Behave (match YAML to OGX/LCS): [Running OKP RAG tests locally](e2e_testing.md#running-okp-rag-tests-locally).
 
 * Offline mode query with inline RAG returns rag_chunks and referenced_documents
 * Online mode streaming query with inline RAG returns referenced_documents
@@ -128,16 +166,6 @@ Konflux only (`@konflux-only`) in CI. Targeted local Behave (match YAML to OGX/L
 * Streaming query succeeds with empty referenced_documents when OKP server is unavailable
 * Query returns no rag_chunks and no referenced_documents when OKP is disabled
 * Streaming query returns no referenced_documents when OKP is disabled
-
-## [`proxy.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/proxy.feature)
-
-* LLM traffic is routed through a configured tunnel proxy
-* LLM query fails gracefully when proxy is unreachable
-* LLM traffic works through interception proxy with correct CA
-* LLM query fails when interception proxy CA is not provided
-* TLS minimum version TLSv1.2 is respected
-* TLS minimum version TLSv1.3 is respected
-* Custom cipher suite configuration is respected
 
 ## [`query.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/query.feature)
 

@@ -5,6 +5,7 @@ from typing import Optional, Self
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from constants import IMAGE_CONTENT_TYPES, MEDIA_TYPE_JSON, MEDIA_TYPE_TEXT
+from knowledge.sources.okp import OkpProductFilter
 from models.common.query import Attachment, SolrVectorSearchRequest
 from utils import suid
 
@@ -25,41 +26,42 @@ class QueryRequest(BaseModel):
         vector_store_ids: The optional list of specific vector store IDs to query for RAG.
         shield_ids: The optional list of configured shield names to apply.
         solr: Optional Solr inline RAG options (mode, filters) or legacy filter-only dict.
+        okp_products: The optional list of product restrictions for the OKP knowledge source.
 
     """
 
     query: str = Field(
-        description="The query string",
+        description="Question or instruction for the assistant to answer.",
         examples=["What is Kubernetes?"],
     )
 
     conversation_id: Optional[str] = Field(
         None,
-        description="The optional conversation ID (UUID)",
+        description="UUID of the conversation associated with this query.",
         examples=["c5260aec-4d82-4370-9fdf-05cf908b3f16"],
     )
 
     provider: Optional[str] = Field(
         None,
-        description="The optional provider",
+        description="Identifier of the inference provider to use for this query.",
         examples=["openai", "watsonx"],
     )
 
     model: Optional[str] = Field(
         None,
-        description="The optional model",
+        description="Identifier of the language model to use for this query.",
         examples=["gpt4mini"],
     )
 
     system_prompt: Optional[str] = Field(
         None,
-        description="The optional system prompt.",
+        description="Per-request instructions for the model. The server can disable this override.",
         examples=["You are OpenShift assistant.", "You are Ansible assistant."],
     )
 
     attachments: Optional[list[Attachment]] = Field(
         None,
-        description="The optional list of attachments.",
+        description="Files or text supplied as context, such as logs, configuration, or images.",
         examples=[
             {
                 "attachment_type": "log",
@@ -87,13 +89,13 @@ class QueryRequest(BaseModel):
 
     generate_topic_summary: Optional[bool] = Field(
         True,
-        description="Whether to generate topic summary for new conversations",
+        description="Whether to generate a topic summary when starting a conversation.",
         examples=[True, False],
     )
 
     media_type: Optional[str] = Field(
         None,
-        description="Media type for the response format",
+        description="Requested response media type, such as application/json or text/plain.",
         examples=[MEDIA_TYPE_JSON, MEDIA_TYPE_TEXT],
     )
 
@@ -120,6 +122,25 @@ class QueryRequest(BaseModel):
         examples=[
             {"mode": "hybrid", "filters": {"fq": ["product:*openshift*"]}},
             {"filters": {"fq": ["product:*openshift*", "product_version:*4.16*"]}},
+        ],
+    )
+
+    okp_products: Optional[list[OkpProductFilter]] = Field(
+        None,
+        description=(
+            "Optional list of product restrictions for the OKP knowledge source. "
+            "Each entry names one product. Versions are OR-combined, and an empty "
+            "versions list matches every version of that product. Several entries "
+            "are OR-combined. When omitted, OKP is not restricted by product."
+        ),
+        examples=[
+            [
+                {
+                    "product": "openshift_container_platform",
+                    "versions": ["4.19", "4.20"],
+                }
+            ],
+            [{"product": "rhel"}],
         ],
     )
 
@@ -255,7 +276,7 @@ class StreamingInterruptRequest(BaseModel):
     """
 
     request_id: str = Field(
-        description="The active streaming request ID to interrupt",
+        description="Identifier of the in-progress streaming request to interrupt.",
         examples=["123e4567-e89b-12d3-a456-426614174000"],
     )
 

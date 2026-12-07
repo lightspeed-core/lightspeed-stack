@@ -27,6 +27,7 @@ from constants import (
     MEDIA_TYPE_TEXT,
 )
 from models.api.requests import QueryRequest
+from models.common.agents import AgentTurnArtifacts
 from models.common.query import Attachment
 from models.common.responses.responses_api_params import ResponsesApiParams
 from models.common.turn_summary import (
@@ -172,7 +173,9 @@ class TestStreamingQueryEndpointHandler:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -255,7 +258,9 @@ class TestStreamingQueryEndpointHandler:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -349,7 +354,9 @@ class TestStreamingQueryEndpointHandler:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -441,7 +448,9 @@ class TestStreamingQueryEndpointHandler:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -535,7 +544,9 @@ class TestStreamingQueryEndpointHandler:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -613,15 +624,18 @@ class TestStreamRegistrationInHandler:
         )
         mocker.patch("app.endpoints.streaming_query.get_suid", return_value="req_1")
         calls: list[str] = []
+
+        def _record(name: str) -> bool:
+            calls.append(name)
+            return False
+
         mocker.patch(
             "app.endpoints.streaming_query.register_stream",
-            side_effect=lambda *_args: calls.append("register"),
+            side_effect=lambda *_args: _record("register"),
         )
         mocker.patch(
             "app.endpoints.streaming_query.needs_compaction_path",
-            new=mocker.AsyncMock(
-                side_effect=lambda *_args: calls.append("choose path") or False
-            ),
+            new=mocker.AsyncMock(side_effect=lambda *_args: _record("choose path")),
         )
         return {"calls": calls}
 
@@ -638,13 +652,13 @@ class TestStreamRegistrationInHandler:
 
         async def fake_retrieve(
             **kwargs: Any,
-        ) -> tuple[AsyncIterator[str], TurnSummary]:
+        ) -> tuple[AsyncIterator[str], TurnSummary, AgentTurnArtifacts]:
             seen_contexts.append(kwargs["context"])
 
             async def events() -> AsyncIterator[str]:
                 yield "data: test\n\n"
 
-            return events(), TurnSummary()
+            return events(), TurnSummary(), AgentTurnArtifacts()
 
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
@@ -758,7 +772,9 @@ class TestStreamingQueryOtelInstrumentation:
         mock_turn_summary = TurnSummary()
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(mock_generator(), mock_turn_summary)),
+            new=mocker.AsyncMock(
+                return_value=(mock_generator(), mock_turn_summary, AgentTurnArtifacts())
+            ),
         )
 
         async def mock_generate_agent_response(
@@ -1083,6 +1099,7 @@ class TestGenerateResponseWithCompaction:
             return_value=None,
         )
         mock_config = mocker.Mock()
+        mock_config.shields = []
         mocker.patch("app.endpoints.streaming_query.configuration", mock_config)
 
         async def inner_generator() -> AsyncIterator[str]:
@@ -1090,7 +1107,9 @@ class TestGenerateResponseWithCompaction:
 
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(inner_generator(), TurnSummary())),
+            new=mocker.AsyncMock(
+                return_value=(inner_generator(), TurnSummary(), AgentTurnArtifacts())
+            ),
         )
 
         captured_kwargs: dict[str, Any] = {}
@@ -1182,7 +1201,9 @@ class TestGenerateResponseWithCompaction:
 
         mocker.patch(
             "app.endpoints.streaming_query.retrieve_agent_response_generator",
-            new=mocker.AsyncMock(return_value=(inner_generator(), TurnSummary())),
+            new=mocker.AsyncMock(
+                return_value=(inner_generator(), TurnSummary(), AgentTurnArtifacts())
+            ),
         )
 
         async def fake_generate_agent_response(
@@ -1193,6 +1214,9 @@ class TestGenerateResponseWithCompaction:
         mocker.patch(
             "app.endpoints.streaming_query.generate_agent_response",
             new=fake_generate_agent_response,
+        )
+        mocker.patch(
+            "app.endpoints.streaming_query.request_redactor", return_value=None
         )
         deregister = mocker.patch("app.endpoints.streaming_query.deregister_stream")
 

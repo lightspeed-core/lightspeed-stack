@@ -7,14 +7,16 @@ import json
 import sqlite3
 import uuid
 from pathlib import Path
-from typing import Any, Final, Literal, Optional
+from typing import Any, Final, Literal, Optional, Self
 
 import faiss
 import numpy as np
 from pydantic_ai.embeddings import Embedder, EmbeddingSettings
 
 from knowledge.sources.base import VectorStore, VectorStoreKnowledgeSource
+from knowledge.sources.utils import embedder_for_model, retrieval_mode
 from knowledge.types import KnowledgeChunk, KnowledgeMatch, KnowledgeReadiness
+from models.config import RagConfiguration, RagStore
 
 _KV_NAMESPACE: Final[str] = "vector_io::faiss"
 _KV_VERSION: Final[str] = "v3"
@@ -166,8 +168,9 @@ class FaissKnowledgeSource(VectorStoreKnowledgeSource):
         vector_store_id: str,
         embedder: Embedder,
         embedding_settings: Optional[EmbeddingSettings] = None,
-        top_k: int = 5,
+        max_matches: int = 5,
         score_threshold: float = 0.0,
+        score_multiplier: float = 1.0,
         mode: Optional[set[Literal["tool", "auto"]]] = None,
     ) -> None:
         """Build a Faiss-backed knowledge source from a sqlite-faiss file.
@@ -178,8 +181,10 @@ class FaissKnowledgeSource(VectorStoreKnowledgeSource):
             vector_store_id: Store id inside `db_path` to load.
             embedder: Embedder used to embed search queries.
             embedding_settings: Optional settings to use for the embedding.
-            top_k: Maximum number of matches to return.
+            max_matches: Maximum number of matches to return.
             score_threshold: Minimum similarity score to return.
+            score_multiplier: Weight applied after merged matches are ranked.
+                The cutoff uses the raw score.
             mode: How this source is exposed -- `'tool'`, `'auto'`, or both.
                 Defaults to `{'tool'}`.
 
@@ -189,8 +194,9 @@ class FaissKnowledgeSource(VectorStoreKnowledgeSource):
             store=FaissVectorStore(db_path, vector_store_id),
             embedder=embedder,
             embedding_settings=embedding_settings,
-            top_k=top_k,
+            max_matches=max_matches,
             score_threshold=score_threshold,
+            score_multiplier=score_multiplier,
             mode=mode if mode is not None else {"tool"},
         )
 
@@ -205,3 +211,40 @@ class FaissKnowledgeSource(VectorStoreKnowledgeSource):
 
         """
         return KnowledgeReadiness(status="ready", message="FAISS index loaded")
+
+    @classmethod
+    def from_rag_configuration(cls, rag: RagConfiguration, store: RagStore) -> Self:
+        """Build a FAISS source for one BYOK store.
+
+        Args:
+            rag: RAG configuration. Supplies retrieval mode and the BYOK
+                chunk limit used as ``max_matches``.
+            store: FAISS store entry to load. ``score_multiplier`` weights
+                this source after merged matches are ranked; the cutoff uses
+                the raw score.
+
+        Returns:
+            A source named ``store.rag_id``.
+
+        Raises:
+            ValueError: If ``store`` is not a FAISS store or ``db_path`` is
+                missing.
+
+        """
+        if store.backend != "faiss":
+            raise ValueError(
+                f"Cannot build a FAISS knowledge source for backend {store.backend!r}"
+            )
+        if not store.db_path:
+            raise ValueError(f"db_path is required for FAISS store {store.rag_id!r}")
+        return cls(
+            name=store.rag_id,
+            db_path=store.db_path,
+            vector_store_id=store.vector_db_id,
+            embedder=embedder_for_model(store.embedding_model),
+            embedding_settings={"dimensions": store.embedding_dimension},
+            max_matches=rag.byok.max_chunks,
+            score_threshold=store.relevance_cutoff_score,
+            score_multiplier=store.score_multiplier,
+            mode=retrieval_mode(rag, store.rag_id),
+        )

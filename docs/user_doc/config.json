@@ -45,6 +45,7 @@
         "description": "API Key Token configuration.",
         "properties": {
           "api_key": {
+            "description": "API key that clients must present to authenticate.",
             "examples": [
               "some-api-key"
             ],
@@ -106,8 +107,6 @@
           "get_tools",
           "get_skills",
           "get_shields",
-          "list_providers",
-          "get_provider",
           "list_rags",
           "get_rag",
           "get_metrics",
@@ -132,22 +131,67 @@
         "title": "Action",
         "type": "string"
       },
+      "AgentStepPersistenceNoopConfiguration": {
+        "additionalProperties": false,
+        "description": "Agent step persistence disabled (no harness store).",
+        "properties": {
+          "type": {
+            "const": "noop",
+            "default": "noop",
+            "description": "Disable persistence of agent steps.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "AgentStepPersistenceNoopConfiguration",
+        "type": "object"
+      },
+      "AgentStepPersistenceSqliteConfiguration": {
+        "additionalProperties": false,
+        "description": "SQLite-backed harness step store.",
+        "properties": {
+          "type": {
+            "const": "sqlite",
+            "default": "sqlite",
+            "description": "Persist agent steps in a SQLite database.",
+            "title": "Type",
+            "type": "string"
+          },
+          "sqlite": {
+            "$ref": "`#/components/schemas/`SQLiteDatabaseConfiguration",
+            "description": "SQLite file for harness step persistence.",
+            "title": "SQLite database"
+          }
+        },
+        "required": [
+          "sqlite"
+        ],
+        "title": "AgentStepPersistenceSqliteConfiguration",
+        "type": "object"
+      },
       "AllowedModel": {
         "additionalProperties": false,
         "description": "Configuration for an allowed inference model.\n\nAccepts string IDs or dictionaries. String IDs populate both `name` and\n`provider_model_id`; dictionary inputs default `name` to `provider_model_id`.",
         "properties": {
           "name": {
+            "description": "Model name exposed by Lightspeed.",
             "minLength": 1,
             "title": "Local model name",
             "type": "string"
           },
           "provider_model_id": {
+            "description": "Model identifier expected by the inference provider.",
             "minLength": 1,
             "title": "Backend model id",
             "type": "string"
           },
           "model_type": {
             "type": "string",
+            "enum": [
+              "llm",
+              "embedding",
+              "rerank"
+            ],
             "nullable": true,
             "default": null,
             "description": "Optional capability override (llm, embedding, or rerank).",
@@ -199,6 +243,7 @@
             "default": 300,
             "description": "Seconds before pending approval requests expire",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Approval timeout",
             "type": "integer"
           },
@@ -206,6 +251,7 @@
             "default": 30,
             "description": "Days to retain decided approvals before cleanup",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Retention period",
             "type": "integer"
           }
@@ -219,11 +265,13 @@
         "properties": {
           "module": {
             "default": "noop",
+            "description": "Authentication module used to verify incoming requests.",
             "title": "Module",
             "type": "string"
           },
           "skip_tls_verification": {
             "default": false,
+            "description": "Skip TLS certificate verification for Kubernetes authentication requests.",
             "title": "Skip Tls Verification",
             "type": "boolean"
           },
@@ -241,14 +289,19 @@
           },
           "k8s_cluster_api": {
             "type": "string",
+            "format": "uri",
+            "minLength": 1,
             "nullable": true,
             "default": null,
+            "description": "URL of the Kubernetes API server used for authentication.",
             "title": "K8S Cluster Api"
           },
           "k8s_ca_cert_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the CA certificate used to verify the Kubernetes API server.",
             "title": "K8S Ca Cert Path"
           },
           "jwk_config": {
@@ -260,7 +313,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Settings for JWT authentication using JSON Web Keys."
           },
           "api_key_config": {
             "anyOf": [
@@ -271,7 +325,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Settings for API key token authentication."
           },
           "rh_identity_config": {
             "anyOf": [
@@ -282,7 +337,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Settings for Red Hat Identity header authentication."
           },
           "trusted_proxy_config": {
             "anyOf": [
@@ -293,7 +349,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Settings for authentication through a trusted proxy."
           }
         },
         "title": "AuthenticationConfiguration",
@@ -320,18 +377,21 @@
         "description": "Microsoft Entra ID authentication attributes for Azure.",
         "properties": {
           "tenant_id": {
+            "description": "Microsoft Entra tenant ID used to request access tokens.",
             "format": "password",
             "title": "Tenant ID",
             "type": "string",
             "writeOnly": true
           },
           "client_id": {
+            "description": "Application client ID used to authenticate with Microsoft Entra ID.",
             "format": "password",
             "title": "Client ID",
             "type": "string",
             "writeOnly": true
           },
           "client_secret": {
+            "description": "Application client secret used to authenticate with Microsoft Entra ID.",
             "format": "password",
             "title": "Client secret",
             "type": "string",
@@ -360,18 +420,23 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Azure OpenAI endpoint URL for inference requests.",
             "title": "Azure OpenAI endpoint"
           },
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
+            "description": "API key used to authenticate requests to Azure OpenAI.",
             "title": "API key"
           },
           "api_version": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Azure OpenAI API version used for requests.",
             "title": "API version"
           },
           "entra_id": {
@@ -396,15 +461,18 @@
         "description": "Azure OpenAI inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -413,8 +481,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -426,6 +496,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -458,16 +529,20 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "AWS region used for Bedrock requests.",
             "title": "AWS region"
           },
           "profile_name": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "AWS credentials profile used to authenticate Bedrock requests.",
             "title": "AWS profile"
           },
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
             "description": "Optional Bedrock bearer token (alternative to SigV4).",
@@ -482,15 +557,18 @@
         "description": "AWS Bedrock inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -499,8 +577,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -512,6 +592,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -544,6 +625,7 @@
             "default": 10,
             "description": "Maximum total number of chunks returned across all BYOK stores.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Max BYOK chunks",
             "type": "integer"
           },
@@ -664,6 +746,10 @@
           },
           "config_format_version": {
             "type": "string",
+            "enum": [
+              "legacy",
+              "unified"
+            ],
             "nullable": true,
             "default": null,
             "description": "Optional explicit marker of the configuration format. When set, it must agree with the shape detected from the configuration body: 'unified' requires a synthesis input (a non-empty inference.providers, a non-empty vector_store.providers, or an ogx.config block), 'legacy' requires no synthesis input. Reserved as the lever for a future breaking change of the unified schema (R11).",
@@ -737,6 +823,25 @@
             "$ref": "`#/components/schemas/`ConversationHistoryConfiguration",
             "title": "Conversation history configuration"
           },
+          "agent_step_persistence": {
+            "description": "Pydantic AI harness StepPersistence storage for agent run history.",
+            "discriminator": {
+              "mapping": {
+                "noop": "`#/components/schemas/`AgentStepPersistenceNoopConfiguration",
+                "sqlite": "`#/components/schemas/`AgentStepPersistenceSqliteConfiguration"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "`#/components/schemas/`AgentStepPersistenceNoopConfiguration"
+              },
+              {
+                "$ref": "`#/components/schemas/`AgentStepPersistenceSqliteConfiguration"
+              }
+            ],
+            "title": "Agent step persistence"
+          },
           "compaction": {
             "$ref": "`#/components/schemas/`CompactionConfiguration",
             "description": "Controls when conversation history is summarized to keep the model's input below the context window limit. Disabled by default — when disabled, requests that exceed the window continue to surface as HTTP 413.",
@@ -771,7 +876,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Legacy Microsoft Entra ID settings for Azure OpenAI authentication."
           },
           "rlsapi_v1": {
             "$ref": "`#/components/schemas/`RlsapiV1Configuration",
@@ -867,6 +973,12 @@
         "properties": {
           "type": {
             "type": "string",
+            "enum": [
+              "noop",
+              "memory",
+              "sqlite",
+              "postgres"
+            ],
             "nullable": true,
             "default": null,
             "description": "Type of database where the conversation history is to be stored.",
@@ -947,40 +1059,50 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Path to the service customization profile.",
             "title": "Profile Path"
           },
           "disable_query_system_prompt": {
             "default": false,
+            "description": "Reject custom system prompts in query requests.",
             "title": "Disable Query System Prompt",
             "type": "boolean"
           },
           "disable_shield_ids_override": {
             "default": false,
+            "description": "Reject shield ID overrides in query requests.",
             "title": "Disable Shield Ids Override",
             "type": "boolean"
           },
           "system_prompt_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing the service system prompt.",
             "title": "System Prompt Path"
           },
           "system_prompt": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "System prompt text configured for the service.",
             "title": "System Prompt"
           },
           "agent_card_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing the A2A agent card.",
             "title": "Agent Card Path"
           },
           "agent_card_config": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
+            "description": "A2A agent card configuration loaded from the agent card file.",
             "title": "Agent Card Config"
           },
           "custom_profile": {
@@ -992,10 +1114,11 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Service customization profile loaded from the configured path."
           },
           "responses_request_max_size": {
-            "default": 131072,
+            "default": 1048576,
             "description": "Maximum character length for the serialized /v1/response responses request body",
             "title": "Maximum character length for the serialized responses request body",
             "type": "integer"
@@ -1057,6 +1180,7 @@
           "embedding_dimension": {
             "description": "Dimensionality of embedding vectors for this provider.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Embedding dimension",
             "type": "integer"
           },
@@ -1116,6 +1240,8 @@
           },
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
             "description": "API key for the inference",
@@ -1125,6 +1251,7 @@
             "default": 2,
             "description": "Maximun number of retries",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "maximum": 5,
             "title": "Max retries",
             "type": "integer"
@@ -1133,6 +1260,7 @@
             "default": 30,
             "description": "Request timeout in seconds",
             "minimum": 5,
+            "exclusiveMinimum": true,
             "maximum": 300,
             "title": "Timeout",
             "type": "integer"
@@ -1177,6 +1305,7 @@
             "default": 50,
             "description": "For risks with `output` in `points`, re-check the response against those risks approximately every N generated output tokens while streaming, plus once more over any remaining text once generation completes. Ignored when no configured risk targets the `output` point.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Streaming output check interval (tokens)",
             "type": "integer"
           }
@@ -1224,6 +1353,7 @@
           "max_entries": {
             "description": "Maximum number of entries stored in the in-memory cache",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Max entries",
             "type": "integer"
           }
@@ -1255,6 +1385,7 @@
           "context_windows": {
             "additionalProperties": {
               "minimum": 0,
+              "exclusiveMinimum": true,
               "type": "integer"
             },
             "description": "Deprecated: set metadata.context_window on the model's inference.providers[].allowed_models entry instead. Map of fully-qualified model identifier (e.g., \"openai/gpt-5.6-luna\") to context window size in tokens, used by conversation compaction when the model's catalog metadata has no context_window.",
@@ -1305,6 +1436,8 @@
           },
           "max_infer_iters": {
             "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
             "nullable": true,
             "default": 10,
             "description": "Server-side default for the maximum number of inference iterations a model can perform in a single request. Prevents small models from looping indefinitely on tool calls. Per-request values take precedence over this default. Set to None to disable the limit.",
@@ -1312,6 +1445,8 @@
           },
           "max_tool_calls": {
             "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
             "nullable": true,
             "default": 30,
             "description": "Server-side default for the maximum number of tool calls allowed in a single response. Prevents small models from exhausting the context window with repeated tool calls. Per-request values take precedence over this default. Set to None to disable the limit.",
@@ -1480,6 +1615,8 @@
           },
           "timeout": {
             "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
             "nullable": true,
             "default": null,
             "description": "Timeout in seconds for requests to the MCP server. If not specified, the default timeout from OGX will be used. Note: This field is reserved for future use when OGX adds timeout support.",
@@ -1515,6 +1652,8 @@
         "properties": {
           "url": {
             "type": "string",
+            "format": "uri",
+            "minLength": 1,
             "nullable": true,
             "default": null,
             "description": "URL to OGX service; used when library mode is disabled. Must be a valid HTTP or HTTPS URL.",
@@ -1522,6 +1661,8 @@
           },
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
             "description": "API key to access OGX service",
@@ -1545,6 +1686,7 @@
             "default": 180,
             "description": "Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Request timeout",
             "type": "integer"
           },
@@ -1552,6 +1694,7 @@
             "default": 5,
             "description": "Maximum number of connection attempts before giving up. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Maximum number of connection attempts before giving up",
             "type": "integer"
           },
@@ -1559,15 +1702,9 @@
             "default": 2,
             "description": "Delay in seconds between retry attempts. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Delay in seconds between retry attempts",
             "type": "integer"
-          },
-          "allow_degraded_mode": {
-            "type": "boolean",
-            "nullable": true,
-            "default": false,
-            "description": "If enabled, Lightspeed Core can be started even when OGX is not accessible (valid for server mode only)",
-            "title": "Allow degraded mode"
           },
           "config": {
             "anyOf": [
@@ -1592,6 +1729,8 @@
         "properties": {
           "rhokp_url": {
             "type": "string",
+            "format": "uri",
+            "minLength": 1,
             "nullable": true,
             "default": null,
             "description": "Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.",
@@ -1612,6 +1751,11 @@
           },
           "search_mode": {
             "type": "string",
+            "enum": [
+              "semantic",
+              "hybrid",
+              "keyword"
+            ],
             "nullable": true,
             "default": null,
             "description": "Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid').",
@@ -1621,6 +1765,7 @@
             "default": 5,
             "description": "Maximum number of chunks fetched from OKP.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Max OKP chunks",
             "type": "integer"
           }
@@ -1634,14 +1779,18 @@
         "properties": {
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
+            "description": "API key used to authenticate requests to OpenAI.",
             "title": "API key"
           },
           "base_url": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Base URL for OpenAI API requests.",
             "title": "Base URL"
           }
         },
@@ -1653,15 +1802,18 @@
         "description": "OpenAI inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -1670,8 +1822,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -1683,6 +1837,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -1726,6 +1881,7 @@
           "embedding_dimension": {
             "description": "Dimensionality of embedding vectors for this provider.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Embedding dimension",
             "type": "integer"
           },
@@ -1794,6 +1950,8 @@
           },
           "password": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
             "description": "PostgreSQL password. Defaults to ${env.POSTGRES_PASSWORD}.",
@@ -1817,6 +1975,7 @@
             "default": 5432,
             "description": "Database server port",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Port",
             "type": "integer"
           },
@@ -1839,6 +1998,7 @@
           },
           "namespace": {
             "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "nullable": true,
             "default": "public",
             "description": "Database namespace",
@@ -1871,6 +2031,7 @@
           },
           "ca_cert_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
             "description": "Path to CA certificate",
@@ -2049,6 +2210,7 @@
             "default": 1,
             "description": "Quota scheduler period specified in seconds",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Period",
             "type": "integer"
           },
@@ -2056,6 +2218,7 @@
             "default": 10,
             "description": "Database reconnection count on startup. When database for quota is not available on startup, the service tries to reconnect N times with specified delay.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Database reconnection count on startup",
             "type": "integer"
           },
@@ -2063,6 +2226,7 @@
             "default": 1,
             "description": "Database reconnection delay specified in seconds. When database for quota is not available on startup, the service tries to reconnect N times with specified delay.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Database reconnection delay",
             "type": "integer"
           }
@@ -2076,6 +2240,9 @@
         "properties": {
           "required_entitlements": {
             "type": "array",
+            "items": {
+              "type": "string"
+            },
             "nullable": true,
             "default": null,
             "description": "List of all required entitlements.",
@@ -2085,6 +2252,7 @@
             "default": 8192,
             "description": "Maximum allowed size in bytes for the base64-encoded x-rh-identity header. Headers exceeding this size are rejected before decoding.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Maximum header size",
             "type": "integer"
           }
@@ -2143,6 +2311,7 @@
             "default": 768,
             "description": "Dimensionality of embedding vectors.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Embedding dimension",
             "type": "integer"
           },
@@ -2163,6 +2332,7 @@
             "default": 1.0,
             "description": "Multiplier applied to relevance scores from this vector store. Used to weight results when querying multiple knowledge sources. Values > 1 boost this store's results; values < 1 reduce them.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Score multiplier",
             "type": "number"
           },
@@ -2170,6 +2340,7 @@
             "default": 0.3,
             "description": "Minimum raw similarity score to consider a result relevant. Results with a similarity score below this threshold are not returned.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Relevance cutoff score",
             "type": "number"
           },
@@ -2212,6 +2383,8 @@
           },
           "password": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
             "description": "PostgreSQL password for pgvector backend. Defaults to ${env.POSTGRES_PASSWORD} when backend is pgvector.",
@@ -2315,10 +2488,16 @@
             "title": "Reranker enabled",
             "type": "boolean"
           },
+          "provider": {
+            "default": "sentence_transformers",
+            "description": "The `id` of the inference provider in `inference.providers` that loads this cross-encoder (typically `sentence_transformers`).",
+            "title": "Rerank model provider",
+            "type": "string"
+          },
           "model": {
             "default": "cross-encoder/ms-marco-MiniLM-L6-v2",
-            "description": "Cross-encoder model name for reranking RAG chunks. Defaults to 'cross-encoder/ms-marco-MiniLM-L6-v2' from sentence-transformers.",
-            "title": "Reranker model",
+            "description": "Hugging Face cross-encoder model id used for reranking. When it matches `provider`, the sentence-transformers provider also registers it in its catalog at startup (`name` and backend id both set to this value) if not already listed in `allowed_models`.",
+            "title": "Cross-encoder model id",
             "type": "string"
           }
         },
@@ -2359,6 +2538,7 @@
             "default": 10,
             "description": "Maximum number of chunks returned by this retrieval strategy.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Max chunks",
             "type": "integer"
           },
@@ -2454,6 +2634,11 @@
           },
           "quota_subject": {
             "type": "string",
+            "enum": [
+              "user_id",
+              "org_id",
+              "system_id"
+            ],
             "nullable": true,
             "default": null,
             "description": "Identity field used as the quota subject for /v1/infer. When set, token quota enforcement is enabled for this endpoint. Requires quota_handlers to be configured. \"org_id\" and \"system_id\" require rh-identity authentication; falls back to user_id when rh-identity data is unavailable.",
@@ -2487,6 +2672,7 @@
             "default": 50,
             "description": "Maximum number of saved prompts a user can create. Defaults to 50. Cannot exceed 200.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "maximum": 200,
             "title": "Max prompts per user",
             "type": "integer"
@@ -2495,6 +2681,7 @@
             "default": 255,
             "description": "Maximum character length for prompt display name (title). Defaults to 255. Cannot exceed 255.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "maximum": 255,
             "title": "Max display name length",
             "type": "integer"
@@ -2503,6 +2690,7 @@
             "default": 10000,
             "description": "Maximum character length for the prompt content body. Defaults to 10000. Cannot exceed 30000.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "maximum": 30000,
             "title": "Max content length",
             "type": "integer"
@@ -2519,12 +2707,14 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Device on which to run sentence-transformers models.",
             "title": "Device"
           },
           "cache_dir": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Directory where Hugging Face model files are cached.",
             "title": "Hugging Face cache directory"
           }
         },
@@ -2536,15 +2726,18 @@
         "description": "Local sentence-transformers inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -2553,8 +2746,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -2566,6 +2761,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -2604,6 +2800,7 @@
             "default": 8080,
             "description": "Service port",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Port",
             "type": "integer"
           },
@@ -2624,6 +2821,7 @@
             "default": 1,
             "description": "Number of Uvicorn worker processes to start",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Number of workers",
             "type": "integer"
           },
@@ -2631,6 +2829,7 @@
             "default": 5,
             "description": "Maximum number of file uploads (POST /v1/files) processed concurrently per worker. Each in-flight upload can hold up to the configured maximum file size in memory, so this bounds worst-case memory usage from concurrent uploads. Additional uploads are rejected with 429 until a slot frees up.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Maximum concurrent file uploads",
             "type": "integer"
           },
@@ -2638,6 +2837,7 @@
             "default": 5,
             "description": "Maximum number of vector store file attachments (POST /v1/vector-stores/{id}/files) processed concurrently per worker. Each in-flight attachment re-reads and chunks the source file, so this bounds worst-case memory usage independently of max_concurrent_file_uploads. Additional attachments are rejected with 429 until a slot frees up.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Maximum concurrent vector store file attachments",
             "type": "integer"
           },
@@ -2715,6 +2915,7 @@
           },
           "token_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
             "description": "Path to file containing the Splunk HEC authentication token.",
@@ -2737,6 +2938,7 @@
             "default": 5,
             "description": "HTTP timeout in seconds for HEC requests.",
             "minimum": 0,
+            "exclusiveMinimum": true,
             "title": "Timeout",
             "type": "integer"
           },
@@ -2756,6 +2958,7 @@
         "properties": {
           "tls_certificate_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
             "description": "SSL/TLS certificate file path for HTTPS support.",
@@ -2763,6 +2966,7 @@
           },
           "tls_key_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
             "description": "SSL/TLS private key file path for HTTPS support.",
@@ -2770,6 +2974,7 @@
           },
           "tls_key_password": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
             "description": "Path to file containing the password to decrypt the SSL/TLS private key.",
@@ -2791,6 +2996,9 @@
           },
           "allowed_service_accounts": {
             "type": "array",
+            "items": {
+              "$ref": "`#/components/schemas/`TrustedProxyServiceAccount"
+            },
             "nullable": true,
             "default": null,
             "description": "Optional allowlist of Kubernetes ServiceAccount identities permitted to act as trusted proxies. When set to null/omitted, any ServiceAccount with a valid token is accepted. When set to a non-empty list, only the listed ServiceAccounts are allowed. An empty list behaves the same as null (no restriction).",
@@ -2933,12 +3141,14 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Google Cloud project ID used for Vertex AI requests.",
             "title": "GCP project"
           },
           "location": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Google Cloud location used for Vertex AI requests.",
             "title": "GCP location"
           }
         },
@@ -2950,15 +3160,18 @@
         "description": "Vertex AI inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -2967,8 +3180,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -2980,6 +3195,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -3012,12 +3228,16 @@
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Base URL for the vLLM API.",
             "title": "Base URL"
           },
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
+            "description": "API key used to authenticate requests to vLLM.",
             "title": "API key"
           }
         },
@@ -3029,15 +3249,18 @@
         "description": "vLLM inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -3046,8 +3269,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -3059,6 +3284,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",
@@ -3089,20 +3315,25 @@
         "properties": {
           "api_key": {
             "type": "string",
+            "format": "password",
+            "writeOnly": true,
             "nullable": true,
             "default": null,
+            "description": "API key used to authenticate requests to watsonx.ai.",
             "title": "API key"
           },
           "project_id": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "IBM Cloud project ID used for watsonx.ai requests.",
             "title": "Project ID"
           },
           "base_url": {
             "type": "string",
             "nullable": true,
             "default": null,
+            "description": "Base URL for the watsonx.ai API.",
             "title": "Base URL"
           }
         },
@@ -3114,15 +3345,18 @@
         "description": "WatsonX inference provider.",
         "properties": {
           "id": {
+            "description": "Identifier for this inference provider instance.",
             "title": "Provider ID",
             "type": "string"
           },
           "skip_model_discovery": {
             "default": false,
+            "description": "Disable automatic model discovery for this provider.",
             "title": "Skip model discovery",
             "type": "boolean"
           },
           "allowed_models": {
+            "description": "Models explicitly made available through this provider.",
             "items": {
               "$ref": "`#/components/schemas/`AllowedModel"
             },
@@ -3131,8 +3365,10 @@
           },
           "model_profiles_path": {
             "type": "string",
+            "format": "file-path",
             "nullable": true,
             "default": null,
+            "description": "Path to the file containing model profiles for this provider.",
             "title": "Model profiles path"
           },
           "api_key_env": {
@@ -3144,6 +3380,7 @@
           },
           "extra": {
             "type": "object",
+            "additionalProperties": true,
             "nullable": true,
             "default": null,
             "description": "Deprecated escape hatch for unmodeled provider knobs.",

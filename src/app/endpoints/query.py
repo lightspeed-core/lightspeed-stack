@@ -28,6 +28,7 @@ from models.api.responses.error import (
     UnprocessableEntityResponse,
 )
 from models.api.responses.successful import QueryResponse
+from models.common.agents import public_context_status
 from models.config import Action
 from utils.agents.query import retrieve_agent_response
 from utils.conversation_compaction import (
@@ -57,15 +58,12 @@ from utils.query import (
     validate_model_provider_override,
 )
 from utils.quota_utils import check_tokens_available, get_available_quotas
-from utils.responses import (
-    deduplicate_referenced_documents,
-    maybe_get_topic_summary,
-    prepare_responses_params,
-)
-from utils.shields import validate_shield_ids_override
+from utils.rag.vector_search import build_rag_context
+from utils.referenced_documents import deduplicate_referenced_documents
+from utils.responses import maybe_get_topic_summary, prepare_responses_params
+from utils.shields import request_redactor, validate_shield_ids_override
 from utils.suid import normalize_conversation_id
 from utils.types import Responses
-from utils.vector_search import build_rag_context
 
 logger = get_logger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -241,6 +239,7 @@ async def _handle_query_with_tracing(
         responses_params,
         configuration.inference,
         configuration.compaction,
+        redact=request_redactor(configuration.shields, query_request.shield_ids),
         cache=configured_conversation_cache(),
         user_id=user_id,
         skip_user_id_check=_skip_userid_check,
@@ -270,7 +269,7 @@ async def _handle_query_with_tracing(
     async with pending_turn(
         client, responses_params, compaction.original_input
     ) as turn:
-        turn_summary = await retrieve_agent_response(
+        turn_summary, agent_artifacts = await retrieve_agent_response(
             client,
             responses_params,
             endpoint_path,
@@ -334,16 +333,25 @@ async def _handle_query_with_tracing(
         attachments=query_request.attachments,
         skip_userid_check=_skip_userid_check,
         topic_summary=topic_summary,
+        artifacts=agent_artifacts,
     )
     # Emit turn persisted event immediately after storing
     add_span_event(root_span, SpanEvents.TURN_PERSISTED)
 
     logger.info("Building final response")
 
+    # The agent run's own compaction (LCORE-4694) counts as much as the
+    # pre-agent one.
+    context_status = public_context_status(
+        compaction.context_status, agent_artifacts.run_context_status()
+    )
+
     # Set final root-span attributes (llm.* attrs live on the llm.inference span)
     set_span_attributes(
         root_span,
-        root_span_turn_attributes(turn_summary, conversation_id, compaction.compacted),
+        root_span_turn_attributes(
+            turn_summary, conversation_id, context_status == "summarized"
+        ),
     )
 
     # Emit LLM response completed event
@@ -357,7 +365,7 @@ async def _handle_query_with_tracing(
         rag_chunks=turn_summary.rag_chunks,
         referenced_documents=turn_summary.referenced_documents,
         truncated=False,
-        context_status=compaction.context_status,
+        context_status=context_status,
         input_tokens=reported_usage.input_tokens,
         output_tokens=reported_usage.output_tokens,
         available_quotas=available_quotas,

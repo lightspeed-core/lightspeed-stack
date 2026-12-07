@@ -1,7 +1,13 @@
 @startuml classes
 set namespaceSeparator none
+class "AgentRunDeps" as src.models.common.agents.run_deps.AgentRunDeps {
+  context_status : TypeAliasType
+  model_config : ConfigDict
+  referenced_documents : list[ReferencedDocument]
+}
 class "AgentTurnAccumulator" as src.models.common.agents.turn_accumulator.AgentTurnAccumulator {
   chunk_id : int
+  conversation_id : Optional[str]
   emitted_tool_call_ids : set[str]
   emitted_tool_result_ids : set[str]
   rag_id_mapping : Final[dict[str, str]]
@@ -10,9 +16,16 @@ class "AgentTurnAccumulator" as src.models.common.agents.turn_accumulator.AgentT
   seen_docs : set[tuple[str, str]]
   text_parts : list[str]
   tool_round : int
-  turn_summary
+  turn_summary : TurnSummary
   vector_store_ids : Final[list[str]]
   increment_round_if_pending() -> None
+}
+class "AgentTurnArtifacts" as src.models.common.agents.turn_artifacts.AgentTurnArtifacts {
+  deps : AgentRunDeps
+  run : AgentRunOutcome
+  is_recorded() -> bool
+  record(run: AgentRunOutcome, deps: AgentRunDeps) -> None
+  run_context_status() -> AgentRunContextStatus
 }
 class "Attachment" as src.models.common.query.Attachment {
   attachment_type : str
@@ -52,6 +65,15 @@ class "CatalogToolParameter" as src.models.common.tools.CatalogToolParameter {
   parameter_type : str
   required : bool
 }
+class "CompactionEventData" as src.models.common.agents.stream_payloads.CompactionEventData {
+  conversation_id : str
+  status : Literal['started']
+}
+class "CompactionStreamPayload" as src.models.common.agents.stream_payloads.CompactionStreamPayload {
+  data
+  event : Literal['compaction']
+  create() -> Self
+}
 class "ConversationData" as src.models.common.conversation.ConversationData {
   conversation_id : str
   last_message_timestamp : float
@@ -66,6 +88,9 @@ class "ConversationDetails" as src.models.common.conversation.ConversationDetail
   message_count : Optional[int]
   topic_summary : Optional[str]
 }
+class "ConversationListItemV2" as src.models.common.conversation.ConversationListItemV2 {
+  last_message_timestamp : Optional[float]
+}
 class "ConversationTurn" as src.models.common.conversation.ConversationTurn {
   completed_at : str
   messages : list[Message]
@@ -76,7 +101,7 @@ class "ConversationTurn" as src.models.common.conversation.ConversationTurn {
   tool_results : list[ToolResultSummary]
 }
 class "EndEventData" as src.models.common.agents.stream_payloads.EndEventData {
-  context_status
+  context_status : TypeAliasType
   input_tokens : int
   output_tokens : int
   referenced_documents : list[ReferencedDocument]
@@ -168,11 +193,11 @@ class "ReferencedDocument" as src.models.common.turn_summary.ReferencedDocument 
   source : Optional[str]
 }
 class "ResponseGeneratorContext" as src.models.common.responses.contexts.ResponseGeneratorContext {
-  client
+  client : AsyncOgxClient
   conversation_id : str
-  inline_rag_context
+  inline_rag_context : RAGContext
   model_id : str
-  query_request
+  query_request : QueryRequest
   rag_id_mapping : dict[str, str]
   request_id : str
   skip_userid_check : bool
@@ -184,7 +209,7 @@ class "ResponsesApiParams" as src.models.common.responses.responses_api_params.R
   conversation : str
   extra_headers : Optional[dict[str, str]]
   include : Optional[list[IncludeParameter]]
-  input
+  input : TypeAliasType
   instructions : Optional[str]
   max_infer_iters : Optional[int]
   max_output_tokens : Optional[int]
@@ -210,24 +235,24 @@ class "ResponsesApiParams" as src.models.common.responses.responses_api_params.R
 class "ResponsesContext" as src.models.common.responses.contexts.ResponsesContext {
   auth : tuple[str, str, bool, str]
   background_tasks : Optional[BackgroundTasks]
-  client
+  client : AsyncOgxClient
   compacted_original_input : Optional[ResponseInput]
   endpoint_path : str
   filter_server_tools : bool
   generate_topic_summary : bool
-  inline_rag_context
+  inline_rag_context : RAGContext
   input_text : str
-  model_config
+  model_config : ConfigDict
   moderation_result
   rh_identity_context : tuple[str, str]
-  root_span
+  root_span : Span
   started_at : datetime
   user_agent : Optional[str]
 }
 class "ResponsesConversationContext" as src.models.common.responses.responses_conversation_context.ResponsesConversationContext {
   conversation : str
   generate_topic_summary : bool
-  model_config
+  model_config : ConfigDict
   user_conversation : Optional[UserConversation]
 }
 class "ShieldModerationBlocked" as src.models.common.moderation.ShieldModerationBlocked {
@@ -246,7 +271,7 @@ class "SkillMetadata" as src.models.common.skills.SkillMetadata {
 class "SolrVectorSearchRequest" as src.models.common.query.SolrVectorSearchRequest {
   filters : Optional[dict[str, Any]]
   mode : Optional[Literal['semantic', 'hybrid', 'lexical', 'keyword']]
-  model_config
+  model_config : ConfigDict
   coerce_legacy_plain_dict(data: Any) -> Any
 }
 class "StartEventData" as src.models.common.agents.stream_payloads.StartEventData {
@@ -259,7 +284,7 @@ class "StartStreamPayload" as src.models.common.agents.stream_payloads.StartStre
   create() -> Self
 }
 class "StreamPayloadBase" as src.models.common.agents.stream_payloads.StreamPayloadBase {
-  model_config
+  model_config : ConfigDict
   serialize_json() -> str
   serialize_text() -> str
 }
@@ -274,7 +299,7 @@ class "TokenStreamPayload" as src.models.common.agents.stream_payloads.TokenStre
   serialize_text() -> str
 }
 class "ToolCallStreamPayload" as src.models.common.agents.stream_payloads.ToolCallStreamPayload {
-  data
+  data : ToolCallSummary
   event : Literal['tool_call']
   serialize_text() -> str
 }
@@ -290,7 +315,7 @@ class "ToolInfoSummary" as src.models.common.turn_summary.ToolInfoSummary {
   name : str
 }
 class "ToolResultStreamPayload" as src.models.common.agents.stream_payloads.ToolResultStreamPayload {
-  data
+  data : ToolResultSummary
   event : Literal['tool_result']
   serialize_text() -> str
 }
@@ -334,10 +359,11 @@ class "TurnSummary" as src.models.common.turn_summary.TurnSummary {
   partial_tokens : list[str]
   rag_chunks : list[RAGChunk]
   referenced_documents : list[ReferencedDocument]
-  token_usage
+  token_usage : TokenCounter
   tool_calls : list[ToolCallSummary]
   tool_results : list[ToolResultSummary]
 }
+src.models.common.agents.stream_payloads.CompactionStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
 src.models.common.agents.stream_payloads.EndStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
 src.models.common.agents.stream_payloads.ErrorStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
 src.models.common.agents.stream_payloads.InterruptedStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
@@ -346,6 +372,8 @@ src.models.common.agents.stream_payloads.TokenStreamPayload --|> src.models.comm
 src.models.common.agents.stream_payloads.ToolCallStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
 src.models.common.agents.stream_payloads.ToolResultStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
 src.models.common.agents.stream_payloads.TurnCompleteStreamPayload --|> src.models.common.agents.stream_payloads.StreamPayloadBase
+src.models.common.conversation.ConversationListItemV2 --|> src.models.common.conversation.ConversationDetails
+src.models.common.agents.stream_payloads.CompactionStreamPayload --> src.models.common.agents.stream_payloads.CompactionEventData : data
 src.models.common.agents.stream_payloads.EndStreamPayload --> src.models.common.agents.stream_payloads.EndEventData : data
 src.models.common.agents.stream_payloads.ErrorStreamPayload --> src.models.common.agents.stream_payloads.ErrorEventData : data
 src.models.common.agents.stream_payloads.InterruptedStreamPayload --> src.models.common.agents.stream_payloads.InterruptedEventData : data

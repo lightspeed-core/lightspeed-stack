@@ -41,7 +41,7 @@ def _active_fixture_path(context: Context) -> str:
         "no lightspeed-stack configuration applied yet; "
         "run 'The service uses the ... configuration' first"
     )
-    mode_dir = "library-mode" if context.is_library_mode else "server-mode"
+    mode_dir = "library-mode"
     raw_base = getattr(context, "lightspeed_stack_config_directory", None)
     base = str(raw_base).strip().rstrip("/") if raw_base else "tests/e2e/configuration"
     mode_base = os.path.join(base, mode_dir)

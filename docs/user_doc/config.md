@@ -3,7 +3,6 @@
 
 
 
-
 ---
 
 # 📋 Configuration schema
@@ -28,10 +27,10 @@ Attributes:
     postgres: PostgreSQL database configuration for A2A state storage.
 
 
-| Field    | Type   | Description                                              |
-|----------|--------|--------------                                            |
-| sqlite   |        | SQLite database configuration for A2A state storage.     |
-| postgres |        | PostgreSQL database configuration for A2A state storage. |
+| Field    | Type | Description                                              |
+|----------|------|----------------------------------------------------------|
+| sqlite   |      | SQLite database configuration for A2A state storage.     |
+| postgres |      | PostgreSQL database configuration for A2A state storage. |
 
 
 ## APIKeyTokenConfiguration
@@ -40,9 +39,9 @@ Attributes:
 API Key Token configuration.
 
 
-| Field   | Type   | Description   |
-|---------|--------|---------------|
-| api_key | string |               |
+| Field   | Type   | Description                                        |
+|---------|--------|----------------------------------------------------|
+| api_key | string | API key that clients must present to authenticate. |
 
 
 ## AccessRule
@@ -52,7 +51,7 @@ Rule defining what actions a role can perform.
 
 
 | Field   | Type   | Description                   |
-|---------|--------|--------------                 |
+|---------|--------|-------------------------------|
 | role    | string | Name of the role              |
 | actions | array  | Allowed actions for this role |
 
@@ -67,6 +66,29 @@ Note: this is not a real model, just an enumeration of all action names.
 
 
 
+## AgentStepPersistenceNoopConfiguration
+
+
+Agent step persistence disabled (no harness store).
+
+
+| Field | Type   | Description                         |
+|-------|--------|-------------------------------------|
+| type  | string | Disable persistence of agent steps. |
+
+
+## AgentStepPersistenceSqliteConfiguration
+
+
+SQLite-backed harness step store.
+
+
+| Field  | Type   | Description                               |
+|--------|--------|-------------------------------------------|
+| type   | string | Persist agent steps in a SQLite database. |
+| sqlite |        | SQLite file for harness step persistence. |
+
+
 ## AllowedModel
 
 
@@ -77,9 +99,9 @@ Accepts string IDs or dictionaries. String IDs populate both `name` and
 
 
 | Field             | Type   | Description                                                                                                       |
-|--------           |--------|--------------                                                                                                     |
-| name              | string |                                                                                                                   |
-| provider_model_id | string |                                                                                                                   |
+|-------------------|--------|-------------------------------------------------------------------------------------------------------------------|
+| name              | string | Model name exposed by Lightspeed.                                                                                 |
+| provider_model_id | string | Model identifier expected by the inference provider.                                                              |
 | model_type        | string | Optional capability override (llm, embedding, or rerank).                                                         |
 | metadata          | object | Optional catalog metadata. context_window: the model's context window in tokens, used by conversation compaction. |
 
@@ -94,10 +116,10 @@ Attributes:
     never: Tool names that never require approval (pre-approved).
 
 
-| Field   | Type   | Description                                           |
-|---------|--------|--------------                                         |
-| always  | array  | List of tool names that always require human approval |
-| never   | array  | List of tool names that never require approval        |
+| Field  | Type  | Description                                           |
+|--------|-------|-------------------------------------------------------|
+| always | array | List of tool names that always require human approval |
+| never  | array | List of tool names that never require approval        |
 
 
 ## ApprovalsConfiguration
@@ -113,7 +135,7 @@ Attributes:
 
 
 | Field                    | Type    | Description                                     |
-|--------                  |---------|--------------                                   |
+|--------------------------|---------|-------------------------------------------------|
 | approval_timeout_seconds | integer | Seconds before pending approval requests expire |
 | approval_retention_days  | integer | Days to retain decided approvals before cleanup |
 
@@ -124,18 +146,18 @@ Attributes:
 Authentication configuration.
 
 
-| Field                  | Type    | Description                                          |
-|--------                |---------|--------------                                        |
-| module                 | string  |                                                      |
-| skip_tls_verification  | boolean |                                                      |
-| skip_for_health_probes | boolean | Skip authorization for readiness and liveness probes |
-| skip_for_metrics       | boolean | Skip authorization for the /metrics endpoint         |
-| k8s_cluster_api        | string  |                                                      |
-| k8s_ca_cert_path       | string  |                                                      |
-| jwk_config             |         |                                                      |
-| api_key_config         |         |                                                      |
-| rh_identity_config     |         |                                                      |
-| trusted_proxy_config   |         |                                                      |
+| Field                  | Type    | Description                                                               |
+|------------------------|---------|---------------------------------------------------------------------------|
+| module                 | string  | Authentication module used to verify incoming requests.                   |
+| skip_tls_verification  | boolean | Skip TLS certificate verification for Kubernetes authentication requests. |
+| skip_for_health_probes | boolean | Skip authorization for readiness and liveness probes                      |
+| skip_for_metrics       | boolean | Skip authorization for the /metrics endpoint                              |
+| k8s_cluster_api        | string  | URL of the Kubernetes API server used for authentication.                 |
+| k8s_ca_cert_path       | string  | Path to the CA certificate used to verify the Kubernetes API server.      |
+| jwk_config             |         | Settings for JWT authentication using JSON Web Keys.                      |
+| api_key_config         |         | Settings for API key token authentication.                                |
+| rh_identity_config     |         | Settings for Red Hat Identity header authentication.                      |
+| trusted_proxy_config   |         | Settings for authentication through a trusted proxy.                      |
 
 
 ## AuthorizationConfiguration
@@ -144,9 +166,9 @@ Authentication configuration.
 Authorization configuration.
 
 
-| Field        | Type   | Description                         |
-|--------------|--------|--------------                       |
-| access_rules | array  | Rules for role-based access control |
+| Field        | Type  | Description                         |
+|--------------|-------|-------------------------------------|
+| access_rules | array | Rules for role-based access control |
 
 
 ## AzureEntraIdConfiguration
@@ -156,10 +178,10 @@ Microsoft Entra ID authentication attributes for Azure.
 
 
 | Field         | Type   | Description                                                                                          |
-|---------------|--------|--------------                                                                                        |
-| tenant_id     | string |                                                                                                      |
-| client_id     | string |                                                                                                      |
-| client_secret | string |                                                                                                      |
+|---------------|--------|------------------------------------------------------------------------------------------------------|
+| tenant_id     | string | Microsoft Entra tenant ID used to request access tokens.                                             |
+| client_id     | string | Application client ID used to authenticate with Microsoft Entra ID.                                  |
+| client_secret | string | Application client secret used to authenticate with Microsoft Entra ID.                              |
 | scope         | string | Azure Cognitive Services scope for token requests. Override only if using a different Azure service. |
 
 
@@ -170,10 +192,10 @@ Connection settings for an Azure OpenAI inference provider.
 
 
 | Field       | Type   | Description                                                                                                    |
-|--------     |--------|--------------                                                                                                  |
-| base_url    | string |                                                                                                                |
-| api_key     | string |                                                                                                                |
-| api_version | string |                                                                                                                |
+|-------------|--------|----------------------------------------------------------------------------------------------------------------|
+| base_url    | string | Azure OpenAI endpoint URL for inference requests.                                                              |
+| api_key     | string | API key used to authenticate requests to Azure OpenAI.                                                         |
+| api_version | string | Azure OpenAI API version used for requests.                                                                    |
 | entra_id    |        | Preferred Entra ID auth for this provider. Takes precedence over the legacy top-level Azure Entra ID settings. |
 
 
@@ -183,16 +205,16 @@ Connection settings for an Azure OpenAI inference provider.
 Azure OpenAI inference provider.
 
 
-| Field                | Type    | Description                                           |
-|--------              |---------|--------------                                         |
-| id                   | string  |                                                       |
-| skip_model_discovery | boolean |                                                       |
-| allowed_models       | array   |                                                       |
-| model_profiles_path  | string  |                                                       |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.    |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs. |
-| type                 | string  | Azure OpenAI remote inference provider.               |
-| config               |         | Endpoint, API key or Entra ID, and API version.       |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | Azure OpenAI remote inference provider.                       |
+| config               |         | Endpoint, API key or Entra ID, and API version.               |
 
 
 ## BedrockInferenceProviderConfig
@@ -201,11 +223,11 @@ Azure OpenAI inference provider.
 Connection settings for an AWS Bedrock inference provider.
 
 
-| Field        | Type   | Description                                           |
-|--------      |--------|--------------                                         |
-| region       | string |                                                       |
-| profile_name | string |                                                       |
-| api_key      | string | Optional Bedrock bearer token (alternative to SigV4). |
+| Field        | Type   | Description                                                    |
+|--------------|--------|----------------------------------------------------------------|
+| region       | string | AWS region used for Bedrock requests.                          |
+| profile_name | string | AWS credentials profile used to authenticate Bedrock requests. |
+| api_key      | string | Optional Bedrock bearer token (alternative to SigV4).          |
 
 
 ## BedrockInferenceProviderEntry
@@ -214,16 +236,16 @@ Connection settings for an AWS Bedrock inference provider.
 AWS Bedrock inference provider.
 
 
-| Field                | Type    | Description                                              |
-|--------              |---------|--------------                                            |
-| id                   | string  |                                                          |
-| skip_model_discovery | boolean |                                                          |
-| allowed_models       | array   |                                                          |
-| model_profiles_path  | string  |                                                          |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.       |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.    |
-| type                 | string  | AWS Bedrock remote inference provider.                   |
-| config               |         | AWS region, optional profile, and optional bearer token. |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | AWS Bedrock remote inference provider.                        |
+| config               |         | AWS region, optional profile, and optional bearer token.      |
 
 
 ## ByokConfiguration
@@ -233,7 +255,7 @@ BYOK (Bring Your Own Knowledge) configuration.
 
 
 | Field      | Type    | Description                                                     |
-|------------|---------|--------------                                                   |
+|------------|---------|-----------------------------------------------------------------|
 | max_chunks | integer | Maximum total number of chunks returned across all BYOK stores. |
 | stores     | array   | List of BYOK RAG store configurations.                          |
 
@@ -255,7 +277,7 @@ Useful resources:
 
 
 | Field             | Type    | Description                                                                                                                                                                                                                                    |
-|-------------------|---------|--------------                                                                                                                                                                                                                                  |
+|-------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | allow_origins     | array   | A list of origins allowed for cross-origin requests. An origin is the combination of protocol (http, https), domain (myapp.com, localhost, localhost.tiangolo.com), and port (80, 443, 8080). Use ['*'] to allow all origins.                  |
 | allow_credentials | boolean | Indicate that cookies should be supported for cross-origin requests                                                                                                                                                                            |
 | allow_methods     | array   | A list of HTTP methods that should be allowed for cross-origin requests. You can use ['*'] to allow all standard methods.                                                                                                                      |
@@ -296,7 +318,7 @@ Attributes:
 
 
 | Field            | Type    | Description                                                                                                                                                                                                                                                                 |
-|------------------|---------|--------------                                                                                                                                                                                                                                                               |
+|------------------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | enabled          | boolean | When true, older conversation turns are summarized when estimated tokens approach the context window limit.                                                                                                                                                                 |
 | threshold_ratio  | number  | Trigger compaction when estimated tokens exceed this fraction of the model's context window (0.0-1.0).                                                                                                                                                                      |
 | token_floor      | integer | Minimum token count before compaction can trigger. Prevents triggering on very small context windows.                                                                                                                                                                       |
@@ -312,7 +334,7 @@ Global service configuration.
 
 
 | Field                  | Type   | Description                                                                                                                                                                                                                                                                                                                                                                                  |
-|--------                |--------|--------------                                                                                                                                                                                                                                                                                                                                                                                |
+|------------------------|--------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name                   | string | Name of the service. That value will be used in REST API endpoints.                                                                                                                                                                                                                                                                                                                          |
 | config_format_version  | string | Optional explicit marker of the configuration format. When set, it must agree with the shape detected from the configuration body: 'unified' requires a synthesis input (a non-empty inference.providers, a non-empty vector_store.providers, or an ogx.config block), 'legacy' requires no synthesis input. Reserved as the lever for a future breaking change of the unified schema (R11). |
 | service                |        | This section contains Lightspeed Core Stack service configuration.                                                                                                                                                                                                                                                                                                                           |
@@ -325,12 +347,13 @@ Global service configuration.
 | customization          |        | It is possible to customize Lightspeed Core Stack via this section. System prompt can be customized and also different parts of the service can be replaced by custom Python modules.                                                                                                                                                                                                        |
 | inference              |        | One LLM provider and one its model might be selected as default ones. When no provider+model pair is specified in REST API calls (query endpoints), the default provider and model are used.                                                                                                                                                                                                 |
 | conversation_cache     |        |                                                                                                                                                                                                                                                                                                                                                                                              |
+| agent_step_persistence |        | Pydantic AI harness StepPersistence storage for agent run history.                                                                                                                                                                                                                                                                                                                           |
 | compaction             |        | Controls when conversation history is summarized to keep the model's input below the context window limit. Disabled by default — when disabled, requests that exceed the window continue to surface as HTTP 413.                                                                                                                                                                             |
 | approvals              |        | Settings for human-in-the-loop approval of MCP tool invocations                                                                                                                                                                                                                                                                                                                              |
 | vector_store           |        | Dynamic vector-store provider capacity for runtime POST /v1/vector-stores creates. Not the same as rag.byok.stores (static registered corpora). When providers is non-empty, default_provider is required and must match one of providers[].id. Applied in unified synthesis only.                                                                                                           |
 | a2a_state              |        | Configuration for A2A protocol persistent state storage.                                                                                                                                                                                                                                                                                                                                     |
 | quota_handlers         |        | Quota handlers configuration                                                                                                                                                                                                                                                                                                                                                                 |
-| azure_entra_id         |        |                                                                                                                                                                                                                                                                                                                                                                                              |
+| azure_entra_id         |        | Legacy Microsoft Entra ID settings for Azure OpenAI authentication.                                                                                                                                                                                                                                                                                                                          |
 | rlsapi_v1              |        | Configuration for the rlsapi v1 /infer endpoint used by the RHEL Lightspeed Command Line Assistant (CLA).                                                                                                                                                                                                                                                                                    |
 | splunk                 |        | Splunk HEC configuration for sending telemetry events.                                                                                                                                                                                                                                                                                                                                       |
 | observability          |        | OpenTelemetry and observability configuration collected from OTEL_* environment variables.                                                                                                                                                                                                                                                                                                   |
@@ -348,7 +371,7 @@ Conversation history configuration.
 
 
 | Field    | Type   | Description                                                      |
-|----------|--------|--------------                                                    |
+|----------|--------|------------------------------------------------------------------|
 | type     | string | Type of database where the conversation history is to be stored. |
 | memory   |        | In-memory cache configuration                                    |
 | sqlite   |        | SQLite database configuration                                    |
@@ -362,7 +385,7 @@ Custom profile customization for prompts and validation.
 
 
 | Field   | Type   | Description                                       |
-|---------|--------|--------------                                     |
+|---------|--------|---------------------------------------------------|
 | path    | string | Path to Python modules containing custom profile. |
 | prompts | object | Dictionary containing map of system prompts       |
 
@@ -373,16 +396,16 @@ Custom profile customization for prompts and validation.
 Service customization.
 
 
-| Field                       | Type    | Description   |
-|--------                     |---------|---------------|
-| profile_path                | string  |               |
-| disable_query_system_prompt | boolean |               |
-| disable_shield_ids_override | boolean |               |
-| system_prompt_path          | string  |               |
-| system_prompt               | string  |               |
-| agent_card_path             | string  |               |
-| agent_card_config           | object  |               |
-| custom_profile              |         |               |
+| Field                       | Type    | Description                                                                     |
+|-----------------------------|---------|---------------------------------------------------------------------------------|
+| profile_path                | string  | Path to the service customization profile.                                      |
+| disable_query_system_prompt | boolean | Reject custom system prompts in query requests.                                 |
+| disable_shield_ids_override | boolean | Reject shield ID overrides in query requests.                                   |
+| system_prompt_path          | string  | Path to the file containing the service system prompt.                          |
+| system_prompt               | string  | System prompt text configured for the service.                                  |
+| agent_card_path             | string  | Path to the file containing the A2A agent card.                                 |
+| agent_card_config           | object  | A2A agent card configuration loaded from the agent card file.                   |
+| custom_profile              |         | Service customization profile loaded from the configured path.                  |
 | responses_request_max_size  | integer | Maximum character length for the serialized /v1/response responses request body |
 
 
@@ -392,10 +415,10 @@ Service customization.
 Database configuration.
 
 
-| Field    | Type   | Description                       |
-|----------|--------|--------------                     |
-| sqlite   |        | SQLite database configuration     |
-| postgres |        | PostgreSQL database configuration |
+| Field    | Type | Description                       |
+|----------|------|-----------------------------------|
+| sqlite   |      | SQLite database configuration     |
+| postgres |      | PostgreSQL database configuration |
 
 
 ## FaissVectorStoreProvider
@@ -405,7 +428,7 @@ Dynamic FAISS vector-store provider (runtime create capacity).
 
 
 | Field               | Type    | Description                                                                                   |
-|---------------------|---------|--------------                                                                                 |
+|---------------------|---------|-----------------------------------------------------------------------------------------------|
 | id                  | string  | OGX vector_io provider_id. Surrounding whitespace is stripped before validation and emission. |
 | embedding_model     | string  | Embedding model identification used for stores created against this provider.                 |
 | embedding_dimension | integer | Dimensionality of embedding vectors for this provider.                                        |
@@ -419,9 +442,9 @@ Dynamic FAISS vector-store provider (runtime create capacity).
 Storage config for a FAISS dynamic vector-store provider.
 
 
-| Field   | Type   | Description                                  |
-|---------|--------|--------------                                |
-| path    | string | On-disk FAISS/SQLite path for this provider. |
+| Field | Type   | Description                                  |
+|-------|--------|----------------------------------------------|
+| path  | string | On-disk FAISS/SQLite path for this provider. |
 
 
 ## GraniteGuardianConfig
@@ -430,19 +453,16 @@ Storage config for a FAISS dynamic vector-store provider.
 Configuration for the Granite Guardian moderation guardrail.
 
 
-| Field       | Type    | Description                                                                                                                                                                         |
-|-------------|---------|--------------                                                                                                                                                                       |
-| url         | string  | Base URL of the OpenAI-compatible inference endpoint.                                                                                                                               |
-| model_id    | string  | Model name sent to the inference server. Override when the server registers the model under a different name (e.g. an Ollama tag). The prompt template is built for the 4.1 format. |
-| api_key     | string  | API key for the inference                                                                                                                                                           |
-| max_retries | integer | Maximun number of retries                                                                                                                                                           |
-| timeout     | integer | Request timeout in seconds                                                                                                                                                          |
-| verify_ssl  |         | SSL certificate verification. Can be:                                                                                                                                               |
-  - True: Verify using system CA bundle (default, recommended)
-  - False: Disable verification (insecure, for dev only)
-  - str: Path to custom CA bundle file (for internal PKI) |
-| parallel                               |         | True to run all risk checks in parallel, False to run sequentially, or an integer 1-10 for explicit batch size. |
-| risks                                  | array   | Risks to be considered while applying this guardrail                                                            |
+| Field                                  | Type    | Description                                                                                                                                                                                                                                                                 |
+|----------------------------------------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| url                                    | string  | Base URL of the OpenAI-compatible inference endpoint.                                                                                                                                                                                                                       |
+| model_id                               | string  | Model name sent to the inference server. Override when the server registers the model under a different name (e.g. an Ollama tag). The prompt template is built for the 4.1 format.                                                                                         |
+| api_key                                | string  | API key for the inference                                                                                                                                                                                                                                                   |
+| max_retries                            | integer | Maximun number of retries                                                                                                                                                                                                                                                   |
+| timeout                                | integer | Request timeout in seconds                                                                                                                                                                                                                                                  |
+| verify_ssl                             |         | SSL certificate verification. Can be:<br />- True: Verify using system CA bundle (default, recommended)<br />- False: Disable verification (insecure, for dev only)<br />- str: Path to custom CA bundle file (for internal PKI)                                            |
+| parallel                               |         | True to run all risk checks in parallel, False to run sequentially, or an integer 1-10 for explicit batch size.                                                                                                                                                             |
+| risks                                  | array   | Risks to be considered while applying this guardrail                                                                                                                                                                                                                        |
 | streaming_output_check_interval_tokens | integer | For risks with `output` in `points`, re-check the response against those risks approximately every N generated output tokens while streaming, plus once more over any remaining text once generation completes. Ignored when no configured risk targets the `output` point. |
 
 
@@ -458,7 +478,7 @@ Attributes:
 
 
 | Field       | Type   | Description                                                  |
-|-------------|--------|--------------                                                |
+|-------------|--------|--------------------------------------------------------------|
 | name        | string | Unique, user-facing name identifying this shield instance.   |
 | provider_id | string | Discriminator identifying this as a granite-guardian shield. |
 | config      |        | Granite-guardian-specific configuration for this shield      |
@@ -471,7 +491,7 @@ In-memory cache configuration.
 
 
 | Field       | Type    | Description                                             |
-|-------------|---------|--------------                                           |
+|-------------|---------|---------------------------------------------------------|
 | max_entries | integer | Maximum number of entries stored in the in-memory cache |
 
 
@@ -481,46 +501,14 @@ In-memory cache configuration.
 Inference configuration.
 
 
-| Field            | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-|------------------|---------|--------------                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| default_model    | string  | Identification of default model used when no other model is specified.                                                                                                                                                                                                                                                                                                                                                                                   |
-| default_provider | string  | Identification of default provider used when no other model is specified.                                                                                                                                                                                                                                                                                                                                                                                |
-| context_windows  | object  | Deprecated: set metadata.context_window on the model's inference.providers[].allowed_models entry instead. Map of fully-qualified model identifier (e.g., "openai/gpt-5.6-luna") to context window size in tokens, used by conversation compaction when the model's catalog metadata has no context_window.                                                                                                                                               |
-| providers        | array   | Unified-mode synthesis input (Decision S5): a high-level, backend-agnostic list of inference providers the synthesizer expands into OGX provider entries. Lives at the configuration root so it survives a future backend change. A non-empty list signals unified mode. Empty (the default) leaves legacy/remote modes unaffected. The sibling default_model / default_provider keep their query-time routing meaning and are independent of this list. |
-| max_infer_iters  | integer | Server-side default for the maximum number of inference iterations a model can perform in a single request. Prevents small models from looping indefinitely on tool calls. Per-request values take precedence over this default. Set to None to disable the limit.                                                                                                                                                                                       |
-| max_tool_calls   | integer | Server-side default for the maximum number of tool calls allowed in a single response. Prevents small models from exhausting the context window with repeated tool calls. Per-request values take precedence over this default. Set to None to disable the limit.                                                                                                                                                                                        |
-
-
-## GraniteGuardianConfig
-
-
-Configuration for the Granite Guardian moderation guardrail.
-
-
-| Field       | Type    | Description |
-|-------------|---------|-------------|
-| url         | string  | Base URL of the OpenAI-compatible Granite Guardian API. |
-| model_id    | string  | Model name sent to the inference server (default `ibm-granite/granite-guardian-4.1-8b`); override when the server registers the model under a different name. |
-| api_key     | string  | API key for the inference endpoint (optional). |
-| max_retries | integer | Maximum number of retries for transient errors (0–5, default 2). |
-| timeout     | integer | Request timeout in seconds (5–300, default 30). |
-| verify_ssl  | boolean or string | TLS verification: `true`, `false`, or path to a CA bundle (default `true`). |
-| batch_size  | integer | Number of risk checks to run in parallel per batch (1–10, default 3). |
-| risks       | array   | List of [RiskDefinition](#riskdefinition) entries to evaluate. |
-| streaming_output_check_interval_tokens | integer | For risks with `output` in `points`, re-check the response against those risks approximately every N generated output tokens while streaming, plus once more over any remaining text once generation completes (default 50). Ignored when no configured risk targets the `output` point. |
-
-
-## GraniteGuardianShieldConfiguration
-
-
-Configuration for a named Granite Guardian guardrail shield.
-
-
-| Field       | Type   | Description |
-|-------------|--------|-------------|
-| name        | string | Unique, user-facing name identifying this shield instance. |
-| provider_id | string | Must be `granite_guardian`. |
-| config      |        | [GraniteGuardianConfig](#graniteguardianconfig) for this shield. |
+| Field            | Type    | Description                                                                                                                                                                                                                                                                                                 |
+|------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| default_model    | string  | Identification of default model used when no other model is specified.                                                                                                                                                                                                                                      |
+| default_provider | string  | Identification of default provider used when no other model is specified.                                                                                                                                                                                                                                   |
+| context_windows  | object  | Deprecated: set metadata.context_window on the model's inference.providers[].allowed_models entry instead. Map of fully-qualified model identifier (e.g., "openai/gpt-5.6-luna") to context window size in tokens, used by conversation compaction when the model's catalog metadata has no context_window. |
+| providers        | array   | Discriminated list of inference providers. Empty by default. The sibling default_model / default_provider keep their query-time routing meaning and are independent of this list.                                                                                                                           |
+| max_infer_iters  | integer | Server-side default for the maximum number of inference iterations a model can perform in a single request. Prevents small models from looping indefinitely on tool calls. Per-request values take precedence over this default. Set to None to disable the limit.                                          |
+| max_tool_calls   | integer | Server-side default for the maximum number of tool calls allowed in a single response. Prevents small models from exhausting the context window with repeated tool calls. Per-request values take precedence over this default. Set to None to disable the limit.                                           |
 
 
 ## JsonPathOperator
@@ -548,7 +536,7 @@ Useful resources:
 
 
 | Field             | Type   | Description                                                    |
-|-------------------|--------|--------------                                                  |
+|-------------------|--------|----------------------------------------------------------------|
 | url               | string | HTTPS URL of the JWK (JSON Web Key) set used to validate JWTs. |
 | jwt_configuration |        | JWT (JSON Web Token) configuration                             |
 
@@ -574,7 +562,7 @@ Useful resources:
 
 
 | Field          | Type   | Description                                                    |
-|----------------|--------|--------------                                                  |
+|----------------|--------|----------------------------------------------------------------|
 | user_id_claim  | string | JWT claim name that uniquely identifies the user (subject ID). |
 | username_claim | string | JWT claim name that provides the human-readable username.      |
 | role_rules     | array  | Rules for extracting roles from JWT claims                     |
@@ -587,7 +575,7 @@ Rule for extracting roles from JWT claims.
 
 
 | Field    | Type    | Description                                             |
-|----------|---------|--------------                                           |
+|----------|---------|---------------------------------------------------------|
 | jsonpath | string  | JSONPath expression to evaluate against the JWT payload |
 | operator |         | JSON path comparison operator                           |
 | negate   | boolean | If set to true, the meaning of the rule is negated      |
@@ -614,7 +602,7 @@ Useful resources:
 
 
 | Field                 | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-|-----------------------|---------|--------------                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|-----------------------|---------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name                  | string  | MCP server name that must be unique                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | provider_id           | string  | MCP provider identification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | url                   | string  | URL of the MCP server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -636,9 +624,9 @@ Attributes:
     otel: Dictionary of OTEL_* environment variables with secrets redacted.
 
 
-| Field   | Type   | Description                                                          |
-|---------|--------|--------------                                                        |
-| otel    | object | Active OpenTelemetry configuration from OTEL_* environment variables |
+| Field | Type   | Description                                                          |
+|-------|--------|----------------------------------------------------------------------|
+| otel  | object | Active OpenTelemetry configuration from OTEL_* environment variables |
 
 
 ## OgxConfiguration
@@ -659,7 +647,7 @@ Useful resources:
 
 
 | Field                      | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-|--------                    |---------|--------------                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+|----------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | url                        | string  | URL to OGX service; used when library mode is disabled. Must be a valid HTTP or HTTPS URL.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | api_key                    | string  | API key to access OGX service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | use_as_library_client      | boolean | When set to true OGX will be used in library mode, not in server mode (default)                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -667,7 +655,6 @@ Useful resources:
 | timeout                    | integer | Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries.                                                                                                                                                                                                                                                                                                                                                                                             |
 | max_retries                | integer | Maximum number of connection attempts before giving up. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                                                                                                                                                                                                             |
 | retry_delay                | integer | Delay in seconds between retry attempts. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                                                                                                                                                                                                                            |
-| allow_degraded_mode        | boolean | If enabled, Lightspeed Core can be started even when OGX is not accessible (valid for server mode only)                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | config                     |         | Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here. Mutually exclusive with library_client_config_path; that cross-field check lives on the root Configuration model. When set in library mode, library_client_config_path is not required. |
 
 
@@ -682,7 +669,7 @@ or ``rag.retrieval.tool.sources``.
 
 
 | Field              | Type    | Description                                                                                                                                                                                                                                    |
-|--------------------|---------|--------------                                                                                                                                                                                                                                  |
+|--------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | rhokp_url          | string  | Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.                                                                            |
 | offline            | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs.                                                                                                                                       |
 | chunk_filter_query | string  | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'.                                                                                                      |
@@ -696,10 +683,10 @@ or ``rag.retrieval.tool.sources``.
 Connection settings for an OpenAI inference provider.
 
 
-| Field    | Type   | Description   |
-|----------|--------|---------------|
-| api_key  | string |               |
-| base_url | string |               |
+| Field    | Type   | Description                                      |
+|----------|--------|--------------------------------------------------|
+| api_key  | string | API key used to authenticate requests to OpenAI. |
+| base_url | string | Base URL for OpenAI API requests.                |
 
 
 ## OpenAIInferenceProviderEntry
@@ -708,16 +695,16 @@ Connection settings for an OpenAI inference provider.
 OpenAI inference provider.
 
 
-| Field                | Type    | Description                                           |
-|--------              |---------|--------------                                         |
-| id                   | string  |                                                       |
-| skip_model_discovery | boolean |                                                       |
-| allowed_models       | array   |                                                       |
-| model_profiles_path  | string  |                                                       |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.    |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs. |
-| type                 | string  | OpenAI remote inference provider.                     |
-| config               |         | API key and optional base URL.                        |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | OpenAI remote inference provider.                             |
+| config               |         | API key and optional base URL.                                |
 
 
 ## PgvectorVectorStoreProvider
@@ -727,7 +714,7 @@ Dynamic pgvector vector-store provider (runtime create capacity).
 
 
 | Field               | Type    | Description                                                                                   |
-|---------------------|---------|--------------                                                                                 |
+|---------------------|---------|-----------------------------------------------------------------------------------------------|
 | id                  | string  | OGX vector_io provider_id. Surrounding whitespace is stripped before validation and emission. |
 | embedding_model     | string  | Embedding model identification used for stores created against this provider.                 |
 | embedding_dimension | integer | Dimensionality of embedding vectors for this provider.                                        |
@@ -742,7 +729,7 @@ Storage config for a pgvector dynamic vector-store provider.
 
 
 | Field    | Type   | Description                                                                                        |
-|----------|--------|--------------                                                                                      |
+|----------|--------|----------------------------------------------------------------------------------------------------|
 | host     | string | PostgreSQL host. Defaults to ${env.POSTGRES_HOST}.                                                 |
 | port     |        | PostgreSQL port. Defaults to ${env.POSTGRES_PORT}. Accepts string placeholders and integer values. |
 | db       | string | PostgreSQL database name. Defaults to ${env.POSTGRES_DATABASE}.                                    |
@@ -767,7 +754,7 @@ Useful resources:
 
 
 | Field        | Type    | Description                                                                                                             |
-|--------------|---------|--------------                                                                                                           |
+|--------------|---------|-------------------------------------------------------------------------------------------------------------------------|
 | host         | string  | Database server host or socket directory                                                                                |
 | port         | integer | Database server port                                                                                                    |
 | db           | string  | Database name to connect to                                                                                             |
@@ -786,7 +773,7 @@ Configuration for the question validity guardrail.
 
 
 | Field                     | Type   | Description                                                                |
-|--------                   |--------|--------------                                                              |
+|---------------------------|--------|----------------------------------------------------------------------------|
 | model_id                  | string | The model_id to use for the guard                                          |
 | model_prompt              | string | The default prompt sent to the LLM used to validate the Users' question.   |
 | invalid_question_response | string | The default response when the Users' question is determined to be invalid. |
@@ -804,7 +791,7 @@ Attributes:
 
 
 | Field       | Type   | Description                                                   |
-|-------------|--------|--------------                                                 |
+|-------------|--------|---------------------------------------------------------------|
 | name        | string | Unique, user-facing name identifying this shield instance.    |
 | provider_id | string | Discriminator identifying this as a question-validity shield. |
 | config      |        | Question-validity-specific configuration for this shield.     |
@@ -822,7 +809,7 @@ _quota limiter_. It can be of type `user_limiter` or `cluster_limiter`
 
 
 | Field                | Type    | Description                                           |
-|----------------------|---------|--------------                                         |
+|----------------------|---------|-------------------------------------------------------|
 | sqlite               |         | SQLite database configuration                         |
 | postgres             |         | PostgreSQL database configuration                     |
 | limiters             | array   | Quota limiters configuration                          |
@@ -857,7 +844,7 @@ There are two basic use cases:
 
 
 | Field          | Type    | Description                                                |
-|----------------|---------|--------------                                              |
+|----------------|---------|------------------------------------------------------------|
 | type           | string  | Quota limiter type, either user_limiter or cluster_limiter |
 | name           | string  | Human readable quota limiter name                          |
 | initial_quota  | integer | Quota set at beginning of the period                       |
@@ -872,7 +859,7 @@ Quota scheduler configuration.
 
 
 | Field                       | Type    | Description                                                                                                                                                         |
-|--------                     |---------|--------------                                                                                                                                                       |
+|-----------------------------|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | period                      | integer | Quota scheduler period specified in seconds                                                                                                                         |
 | database_reconnection_count | integer | Database reconnection count on startup. When database for quota is not available on startup, the service tries to reconnect N times with specified delay.           |
 | database_reconnection_delay | integer | Database reconnection delay specified in seconds. When database for quota is not available on startup, the service tries to reconnect N times with specified delay. |
@@ -885,7 +872,7 @@ Red Hat Identity authentication configuration.
 
 
 | Field                 | Type    | Description                                                                                                                          |
-|-----------------------|---------|--------------                                                                                                                        |
+|-----------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------|
 | required_entitlements | array   | List of all required entitlements.                                                                                                   |
 | max_header_size       | integer | Maximum allowed size in bytes for the base64-encoded x-rh-identity header. Headers exceeding this size are rejected before decoding. |
 
@@ -899,11 +886,11 @@ Groups all RAG-related settings: BYOK stores, OKP provider, and
 retrieval strategies (inline and tool).
 
 
-| Field     | Type   | Description                                                                                                  |
-|-----------|--------|--------------                                                                                                |
-| byok      |        | Bring Your Own Knowledge store configurations and settings.                                                  |
-| okp       |        | OKP provider settings. Only used when 'okp' is listed in retrieval.inline.sources or retrieval.tool.sources. |
-| retrieval |        | Inline and tool retrieval strategy settings.                                                                 |
+| Field     | Type | Description                                                                                                  |
+|-----------|------|--------------------------------------------------------------------------------------------------------------|
+| byok      |      | Bring Your Own Knowledge store configurations and settings.                                                  |
+| okp       |      | OKP provider settings. Only used when 'okp' is listed in retrieval.inline.sources or retrieval.tool.sources. |
+| retrieval |      | Inline and tool retrieval strategy settings.                                                                 |
 
 
 ## RagStore
@@ -913,7 +900,7 @@ BYOK (Bring Your Own Knowledge) RAG store configuration.
 
 
 | Field                  | Type    | Description                                                                                                                                                                                    |
-|--------                |---------|--------------                                                                                                                                                                                  |
+|------------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | rag_id                 | string  | Unique RAG ID                                                                                                                                                                                  |
 | backend                | string  | Type of RAG database (e.g. 'faiss', 'pgvector').                                                                                                                                               |
 | embedding_model        | string  | Embedding model identification                                                                                                                                                                 |
@@ -944,7 +931,7 @@ Attributes:
 
 
 | Field          | Type    | Description                                          |
-|----------------|---------|--------------                                        |
+|----------------|---------|------------------------------------------------------|
 | rules          | array   | Ordered list of PII redaction rules                  |
 | case_sensitive | boolean | When False, patterns are compiled with re.IGNORECASE |
 
@@ -963,7 +950,7 @@ Attributes:
 
 
 | Field          | Type    | Description                                                                    |
-|----------------|---------|--------------                                                                  |
+|----------------|---------|--------------------------------------------------------------------------------|
 | pattern        | string  | Regex pattern to match sensitive data                                          |
 | replacement    | string  | Replacement string for matched text                                            |
 | case_sensitive | boolean | Per-rule case sensitivity override. When None, the global config flag applies. |
@@ -981,7 +968,7 @@ Attributes:
 
 
 | Field       | Type   | Description                                                |
-|-------------|--------|--------------                                              |
+|-------------|--------|------------------------------------------------------------|
 | name        | string | Unique, user-facing name identifying this shield instance. |
 | provider_id | string | Discriminator identifying this as a redaction shield.      |
 | config      |        | Redaction-specific configuration for this shield.          |
@@ -993,10 +980,11 @@ Attributes:
 Reranker configuration for RAG chunk reranking.
 
 
-| Field   | Type    | Description                                                                                                                      |
-|---------|---------|--------------                                                                                                                    |
-| enabled | boolean | When True, reranking applied to RAG chunks. When False, reranking is disabled and original scoring used.                         |
-| model   | string  | Cross-encoder model name for reranking RAG chunks. Defaults to 'cross-encoder/ms-marco-MiniLM-L6-v2' from sentence-transformers. |
+| Field    | Type    | Description                                                                                                                                                                                                                                                  |
+|----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| enabled  | boolean | When True, reranking applied to RAG chunks. When False, reranking is disabled and original scoring used.                                                                                                                                                     |
+| provider | string  | The `id` of the inference provider in `inference.providers` that loads this cross-encoder (typically `sentence_transformers`).                                                                                                                               |
+| model    | string  | Hugging Face cross-encoder model id used for reranking. When it matches `provider`, the sentence-transformers provider also registers it in its catalog at startup (`name` and backend id both set to this value) if not already listed in `allowed_models`. |
 
 
 ## RetrievalConfiguration
@@ -1005,10 +993,10 @@ Reranker configuration for RAG chunk reranking.
 Configuration for inline and tool retrieval strategies.
 
 
-| Field   | Type   | Description                                          |
-|---------|--------|--------------                                        |
-| inline  |        | Inline RAG: context injected before the LLM request. |
-| tool    |        | Tool RAG: LLM can call file_search on demand.        |
+| Field  | Type | Description                                          |
+|--------|------|------------------------------------------------------|
+| inline |      | Inline RAG: context injected before the LLM request. |
+| tool   |      | Tool RAG: LLM can call file_search on demand.        |
 
 
 ## RetrievalStrategyConfiguration
@@ -1018,7 +1006,7 @@ Configuration for a single retrieval strategy (inline or tool).
 
 
 | Field      | Type    | Description                                                                              |
-|------------|---------|--------------                                                                            |
+|------------|---------|------------------------------------------------------------------------------------------|
 | sources    | array   | RAG IDs to use for this retrieval strategy. Use 'okp' to include the OKP vector store.   |
 | max_chunks | integer | Maximum number of chunks returned by this retrieval strategy.                            |
 | reranker   |         | Neural reranking of RAG chunks using cross-encoder. Only applicable to inline retrieval. |
@@ -1052,7 +1040,7 @@ Note:
 
 
 | Field             | Type    | Description                                                                                                                                            |
-|-------------------|---------|--------------                                                                                                                                          |
+|-------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name              | string  | Unique identifier for this risk (e.g., 'liability', 'competitor_mention')                                                                              |
 | description       | string  | Risk definition text passed to Granite Guardian as custom_criteria                                                                                     |
 | threshold         | number  | Score threshold for flagging (lower = more sensitive)                                                                                                  |
@@ -1073,7 +1061,7 @@ sections so that CLA-specific options do not affect other endpoints.
 
 
 | Field               | Type    | Description                                                                                                                                                                                                                                                                                |
-|---------------------|---------|--------------                                                                                                                                                                                                                                                                              |
+|---------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | allow_verbose_infer | boolean | Allow /v1/infer to return extended metadata (tool_calls, rag_chunks, token_usage) when the client sends "include_metadata": true. Should NOT be enabled in production. If production use is needed, consider RBAC-based access control via an Action.RLSAPI_V1_INFER authorization rule.   |
 | quota_subject       | string  | Identity field used as the quota subject for /v1/infer. When set, token quota enforcement is enabled for this endpoint. Requires quota_handlers to be configured. "org_id" and "system_id" require rh-identity authentication; falls back to user_id when rh-identity data is unavailable. |
 
@@ -1085,7 +1073,7 @@ SQLite database configuration.
 
 
 | Field   | Type   | Description                                  |
-|---------|--------|--------------                                |
+|---------|--------|----------------------------------------------|
 | db_path | string | Path to file where SQLite database is stored |
 
 
@@ -1105,7 +1093,7 @@ Attributes:
 
 
 | Field                   | Type    | Description                                                                                   |
-|--------                 |---------|--------------                                                                                 |
+|-------------------------|---------|-----------------------------------------------------------------------------------------------|
 | max_prompts_per_user    | integer | Maximum number of saved prompts a user can create. Defaults to 50. Cannot exceed 200.         |
 | max_display_name_length | integer | Maximum character length for prompt display name (title). Defaults to 255. Cannot exceed 255. |
 | max_content_length      | integer | Maximum character length for the prompt content body. Defaults to 10000. Cannot exceed 30000. |
@@ -1117,10 +1105,10 @@ Attributes:
 Settings for the local sentence-transformers inference provider.
 
 
-| Field     | Type   | Description   |
-|--------   |--------|---------------|
-| device    | string |               |
-| cache_dir | string |               |
+| Field     | Type   | Description                                          |
+|-----------|--------|------------------------------------------------------|
+| device    | string | Device on which to run sentence-transformers models. |
+| cache_dir | string | Directory where Hugging Face model files are cached. |
 
 
 ## SentenceTransformersInferenceProviderEntry
@@ -1129,16 +1117,16 @@ Settings for the local sentence-transformers inference provider.
 Local sentence-transformers inference provider.
 
 
-| Field                | Type    | Description                                                |
-|--------              |---------|--------------                                              |
-| id                   | string  |                                                            |
-| skip_model_discovery | boolean |                                                            |
-| allowed_models       | array   |                                                            |
-| model_profiles_path  | string  |                                                            |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.         |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.      |
-| type                 | string  | Local sentence-transformers embedding and rerank provider. |
-| config               |         | Optional device and Hugging Face cache directory.          |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | Local sentence-transformers embedding and rerank provider.    |
+| config               |         | Optional device and Hugging Face cache directory.             |
 
 
 ## ServiceConfiguration
@@ -1153,7 +1141,7 @@ the service can handle requests concurrently.
 
 
 | Field                                 | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-|--------                               |---------|--------------                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|---------------------------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | host                                  | string  | Service hostname                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | port                                  | integer | Service port                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | base_url                              | string  | Externally reachable base URL for the service; needed for A2A support.                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1184,9 +1172,9 @@ Each path can point to either:
 Paths are validated at startup to ensure they exist and contain valid SKILL.md files.
 
 
-| Field   | Type   | Description                                                                |
-|---------|--------|--------------                                                              |
-| paths   | array  | Paths to skill directories or directories containing skill subdirectories. |
+| Field | Type  | Description                                                                |
+|-------|-------|----------------------------------------------------------------------------|
+| paths | array | Paths to skill directories or directories containing skill subdirectories. |
 
 
 ## SplunkConfiguration
@@ -1205,7 +1193,7 @@ Useful resources:
 
 
 | Field      | Type    | Description                                                  |
-|------------|---------|--------------                                                |
+|------------|---------|--------------------------------------------------------------|
 | enabled    | boolean | Enable or disable Splunk HEC integration.                    |
 | url        | string  | Splunk HEC endpoint URL.                                     |
 | token_path | string  | Path to file containing the Splunk HEC authentication token. |
@@ -1234,7 +1222,7 @@ Useful resources:
 
 
 | Field                | Type   | Description                                                              |
-|----------------------|--------|--------------                                                            |
+|----------------------|--------|--------------------------------------------------------------------------|
 | tls_certificate_path | string | SSL/TLS certificate file path for HTTPS support.                         |
 | tls_key_path         | string | SSL/TLS private key file path for HTTPS support.                         |
 | tls_key_password     | string | Path to file containing the password to decrypt the SSL/TLS private key. |
@@ -1247,7 +1235,7 @@ Configuration for trusted-proxy auth module.
 
 
 | Field                    | Type   | Description                                                                                                                                                                                                                                                                                                      |
-|--------                  |--------|--------------                                                                                                                                                                                                                                                                                                    |
+|--------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | user_header              | string | HTTP header containing the forwarded user identity.                                                                                                                                                                                                                                                              |
 | allowed_service_accounts | array  | Optional allowlist of Kubernetes ServiceAccount identities permitted to act as trusted proxies. When set to null/omitted, any ServiceAccount with a valid token is accepted. When set to a non-empty list, only the listed ServiceAccounts are allowed. An empty list behaves the same as null (no restriction). |
 
@@ -1259,7 +1247,7 @@ A Kubernetes ServiceAccount identity for trusted-proxy allowlist.
 
 
 | Field     | Type   | Description                                 |
-|-----------|--------|--------------                               |
+|-----------|--------|---------------------------------------------|
 | namespace | string | Kubernetes namespace of the ServiceAccount. |
 | name      | string | Name of the Kubernetes ServiceAccount.      |
 
@@ -1292,10 +1280,10 @@ Attributes:
         auto-registered from `inference.providers[].allowed_models`.
 
 
-| Field           | Type   | Description                                                                                                                                                                                                                    |
-|-----------------|--------|--------------                                                                                                                                                                                                                  |
-| baseline        | string | Synthesis starting point: 'default' uses LCORE's built-in baseline including the conditional OpenAI provider, 'byo-llm' uses the same baseline without that OpenAI row, 'empty' starts from {}. Ignored when 'profile' is set. |
-| profile         | string | Path to a run.yaml-shaped baseline file. Relative paths resolve against the directory of the loaded lightspeed-stack.yaml.                                                                                                     |
+| Field           | Type   | Description                                                                                                                                                                                                                                    |
+|-----------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| baseline        | string | Synthesis starting point: 'default' uses LCORE's built-in baseline including the conditional OpenAI provider, 'byo-llm' uses the same baseline without that OpenAI row, 'empty' starts from {}. Ignored when 'profile' is set.                 |
+| profile         | string | Path to a run.yaml-shaped baseline file. Relative paths resolve against the directory of the loaded lightspeed-stack.yaml.                                                                                                                     |
 | native_override | object | Raw OGX schema deep-merged last (maps merge recursively; lists and scalars replace). Note: setting registered_resources.models here replaces, not merges with, any LLM models LCORE auto-registered from inference.providers[].allowed_models. |
 
 
@@ -1306,7 +1294,7 @@ User data collection configuration.
 
 
 | Field               | Type    | Description                                                                        |
-|---------------------|---------|--------------                                                                      |
+|---------------------|---------|------------------------------------------------------------------------------------|
 | feedback_enabled    | boolean | When set to true the user feedback is stored and later sent for analysis.          |
 | feedback_storage    | string  | Path to directory where feedback will be saved for further processing.             |
 | transcripts_enabled | boolean | When set to true the conversation history is stored and later sent for analysis.   |
@@ -1332,7 +1320,7 @@ Attributes:
 
 
 | Field            | Type   | Description                                                                                                                                         |
-|------------------|--------|--------------                                                                                                                                       |
+|------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 | default_provider | string | Provider id used for vector_stores.default_* in the synthesized OGX config. Required when providers is non-empty; must match one of providers[].id. |
 | providers        | array  | Dynamic vector-store provider capacity for runtime POST /v1/vector-stores creates. Not the same as rag.byok.stores (static registered corpora).     |
 
@@ -1347,10 +1335,10 @@ GOOGLE_APPLICATION_CREDENTIALS in the environment when a credentials file
 is required; there is no credentials path field in config.
 
 
-| Field    | Type   | Description   |
-|----------|--------|---------------|
-| project  | string |               |
-| location | string |               |
+| Field    | Type   | Description                                          |
+|----------|--------|------------------------------------------------------|
+| project  | string | Google Cloud project ID used for Vertex AI requests. |
+| location | string | Google Cloud location used for Vertex AI requests.   |
 
 
 ## VertexAIInferenceProviderEntry
@@ -1359,16 +1347,16 @@ is required; there is no credentials path field in config.
 Vertex AI inference provider.
 
 
-| Field                | Type    | Description                                           |
-|--------              |---------|--------------                                         |
-| id                   | string  |                                                       |
-| skip_model_discovery | boolean |                                                       |
-| allowed_models       | array   |                                                       |
-| model_profiles_path  | string  |                                                       |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.    |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs. |
-| type                 | string  | Google Vertex AI remote inference provider.           |
-| config               |         | GCP project and location.                             |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | Google Vertex AI remote inference provider.                   |
+| config               |         | GCP project and location.                                     |
 
 
 ## VllmInferenceProviderConfig
@@ -1377,10 +1365,10 @@ Vertex AI inference provider.
 Connection settings for a vLLM inference provider.
 
 
-| Field    | Type   | Description   |
-|----------|--------|---------------|
-| base_url | string |               |
-| api_key  | string |               |
+| Field    | Type   | Description                                    |
+|----------|--------|------------------------------------------------|
+| base_url | string | Base URL for the vLLM API.                     |
+| api_key  | string | API key used to authenticate requests to vLLM. |
 
 
 ## VllmInferenceProviderEntry
@@ -1389,16 +1377,16 @@ Connection settings for a vLLM inference provider.
 vLLM inference provider.
 
 
-| Field                | Type    | Description                                           |
-|--------              |---------|--------------                                         |
-| id                   | string  |                                                       |
-| skip_model_discovery | boolean |                                                       |
-| allowed_models       | array   |                                                       |
-| model_profiles_path  | string  |                                                       |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.    |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs. |
-| type                 | string  | vLLM OpenAI-compatible remote inference provider.     |
-| config               |         | Base URL and optional API key.                        |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | vLLM OpenAI-compatible remote inference provider.             |
+| config               |         | Base URL and optional API key.                                |
 
 
 ## WatsonxInferenceProviderConfig
@@ -1407,11 +1395,11 @@ vLLM inference provider.
 Connection settings for a WatsonX inference provider.
 
 
-| Field      | Type   | Description   |
-|--------    |--------|---------------|
-| api_key    | string |               |
-| project_id | string |               |
-| base_url   | string |               |
+| Field      | Type   | Description                                          |
+|------------|--------|------------------------------------------------------|
+| api_key    | string | API key used to authenticate requests to watsonx.ai. |
+| project_id | string | IBM Cloud project ID used for watsonx.ai requests.   |
+| base_url   | string | Base URL for the watsonx.ai API.                     |
 
 
 ## WatsonxInferenceProviderEntry
@@ -1420,13 +1408,13 @@ Connection settings for a WatsonX inference provider.
 WatsonX inference provider.
 
 
-| Field                | Type    | Description                                           |
-|--------              |---------|--------------                                         |
-| id                   | string  |                                                       |
-| skip_model_discovery | boolean |                                                       |
-| allowed_models       | array   |                                                       |
-| model_profiles_path  | string  |                                                       |
-| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.    |
-| extra                | object  | Deprecated escape hatch for unmodeled provider knobs. |
-| type                 | string  | IBM WatsonX remote inference provider.                |
-| config               |         | API key, project ID, and base URL.                    |
+| Field                | Type    | Description                                                   |
+|----------------------|---------|---------------------------------------------------------------|
+| id                   | string  | Identifier for this inference provider instance.              |
+| skip_model_discovery | boolean | Disable automatic model discovery for this provider.          |
+| allowed_models       | array   | Models explicitly made available through this provider.       |
+| model_profiles_path  | string  | Path to the file containing model profiles for this provider. |
+| api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
+| extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
+| type                 | string  | IBM WatsonX remote inference provider.                        |
+| config               |         | API key, project ID, and base URL.                            |

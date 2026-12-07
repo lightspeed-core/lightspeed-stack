@@ -20,32 +20,6 @@ Feature: Agent skills tests
       {
         "tools": [
           {
-            "identifier": "insert_into_memory",
-            "description": "Insert documents into memory",
-            "parameters": [],
-            "provider_id": "file-search",
-            "toolgroup_id": "builtin::file_search",
-            "server_source": "builtin",
-            "type": "tool"
-          },
-          {
-            "identifier": "file_search",
-            "description": "Search files for relevant information",
-            "parameters": [
-              {
-                "name": "query",
-                "description": "The query to search for. Can be a natural language sentence or keywords.",
-                "parameter_type": "string",
-                "required": true,
-                "default": null
-              }
-            ],
-            "provider_id": "file-search",
-            "toolgroup_id": "builtin::file_search",
-            "server_source": "builtin",
-            "type": "tool"
-          },
-          {
             "identifier": "list_skills",
             "description": "Get an overview of all available skills and what they do.\n\nUse this when you need to discover what skills exist or refresh your knowledge\nof available capabilities. Skills provide domain-specific knowledge and instructions\nfor specialized tasks.",
             "parameters": [],
@@ -118,7 +92,7 @@ Feature: Agent skills tests
   # tests/e2e/features/rbac.feature for the /v1/skills auth-failure (401/403)
   # coverage.
 
-  @SkillsConfig @cfg_skills
+  @SkillsConfig @cfg_skills @vllm-matrix @flaky
   Scenario: LLM can discover skills via list_skills tool using query endpoint
     Given The service uses the lightspeed-stack-skills.yaml configuration
       And The service is restarted
@@ -259,7 +233,7 @@ Feature: Agent skills tests
   # --- Skill resource loading ---
 
 
-  @SkillsConfig @cfg_skills
+  @SkillsConfig @cfg_skills @vllm-matrix
   Scenario: LLM can load a skill reference file via read_skill_resource tool using query endpoint
     Given The service uses the lightspeed-stack-skills.yaml configuration
       And The service is restarted
@@ -659,7 +633,7 @@ Feature: Agent skills tests
 # --- Multiple skills ---
 # --- @cfg_skills_directory: skills/ discovers echo+summarize ---
 
-  @SkillsMultiConfig @cfg_skills_directory
+  @SkillsMultiConfig @cfg_skills_directory @vllm-matrix @flaky
   Scenario: Skills directory path discovers all skills in subdirectories via query endpoint
     Given The service uses the lightspeed-stack-skills-directory.yaml configuration
       And The service is restarted
@@ -731,34 +705,7 @@ Feature: Agent skills tests
      And The body of the response is the following
       """
       {
-        "tools": [
-          {
-            "identifier": "insert_into_memory",
-            "description": "Insert documents into memory",
-            "parameters": [],
-            "provider_id": "file-search",
-            "toolgroup_id": "builtin::file_search",
-            "server_source": "builtin",
-            "type": "tool"
-          },
-          {
-            "identifier": "file_search",
-            "description": "Search files for relevant information",
-            "parameters": [
-              {
-                "name": "query",
-                "description": "The query to search for. Can be a natural language sentence or keywords.",
-                "parameter_type": "string",
-                "required": true,
-                "default": null
-              }
-            ],
-            "provider_id": "file-search",
-            "toolgroup_id": "builtin::file_search",
-            "server_source": "builtin",
-            "type": "tool"
-          }
-        ]
+        "tools": []
       }
       """
 

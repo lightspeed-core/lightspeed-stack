@@ -1,0 +1,10 @@
+# List of source files stored in `src/app/exceptions/mappings` directory
+
+## [__init__.py](__init__.py)
+
+HTTP mappings for application exceptions, one module per API domain.
+
+## [conversations.py](conversations.py)
+
+Map conversation history domain errors to OpenAPI HTTP error bodies.
+

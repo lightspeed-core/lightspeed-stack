@@ -2,11 +2,18 @@
 
 """Unit tests for all successful response models."""
 
+from datetime import UTC, datetime
+
 import pytest
 from pydantic import AnyHttpUrl, AnyUrl, ConfigDict, ValidationError
 from pydantic_core import SchemaError
 
+from conversations.display_history.agentic.models.conversation import (
+    ConversationMetadata,
+)
 from models.api.responses.successful import (
+    AgenticConversationGetResponse,
+    AgenticConversationListResponse,
     AuthorizedResponse,
     ConfigurationResponse,
     ConversationDeleteResponse,
@@ -20,8 +27,6 @@ from models.api.responses.successful import (
     LivenessResponse,
     MCPClientAuthOptionsResponse,
     ModelsResponse,
-    ProviderResponse,
-    ProvidersListResponse,
     QueryResponse,
     RAGInfoResponse,
     RAGListResponse,
@@ -33,8 +38,8 @@ from models.api.responses.successful import (
 )
 from models.api.responses.successful.bases import AbstractSuccessfulResponse
 from models.common import (
-    ConversationData,
     ConversationDetails,
+    ConversationListItemV2,
     HealthStatus,
     MCPServerAuthInfo,
     ProviderHealthStatus,
@@ -224,95 +229,6 @@ class TestShieldsResponse:
         assert expected_count == 1
 
 
-class TestProvidersListResponse:
-    """Test cases for ProvidersListResponse."""
-
-    def test_constructor(self) -> None:
-        """Test ProvidersListResponse with valid providers dict."""
-        providers = {
-            "inference": [{"provider_id": "openai", "provider_type": "remote::openai"}]
-        }
-        response = ProvidersListResponse(providers=providers)
-        assert isinstance(response, AbstractSuccessfulResponse)
-        assert response.providers == providers
-
-    def test_empty_providers(self) -> None:
-        """Test ProvidersListResponse with empty providers dict."""
-        response = ProvidersListResponse(providers={})
-        assert response.providers == {}
-
-    def test_missing_required_parameter(self) -> None:
-        """Test ProvidersListResponse raises ValidationError when providers is missing."""
-        with pytest.raises(ValidationError):
-            ProvidersListResponse()  # pyright: ignore[reportCallIssue]
-
-    def test_openapi_response(self) -> None:
-        """Test ProvidersListResponse.openapi_response() method.
-
-        Verify ProvidersListResponse.openapi_response() returns a Successful
-        response structure and that the model schema contains exactly one
-        example.
-
-        Asserts that:
-        - the OpenAPI response description equals "Successful response",
-        - the `model` is ProvidersListResponse,
-        - `content["application/json"]` contains an `example`,
-        - the ProvidersListResponse JSON schema includes exactly one example.
-        """
-        schema = ProvidersListResponse.model_json_schema()
-        model_examples = schema.get("examples", [])
-        expected_count = len(model_examples)
-
-        result = ProvidersListResponse.openapi_response()
-        assert result["description"] == "Successful response"
-        assert result["model"] == ProvidersListResponse
-        assert "example" in result["content"]["application/json"]
-
-        # Verify example count matches schema examples count (should be 1)
-        assert expected_count == 1
-
-
-class TestProviderResponse:
-    """Test cases for ProviderResponse."""
-
-    def test_constructor(self) -> None:
-        """Test ProviderResponse with all required fields."""
-        response = ProviderResponse(
-            api="inference",
-            config={"api_key": "test"},
-            health={"status": "OK"},
-            provider_id="openai",
-            provider_type="remote::openai",
-        )
-        assert isinstance(response, AbstractSuccessfulResponse)
-        assert response.api == "inference"
-        assert response.config == {"api_key": "test"}
-        assert response.health == {"status": "OK"}
-        assert response.provider_id == "openai"
-        assert response.provider_type == "remote::openai"
-
-    def test_missing_required_parameters(self) -> None:
-        """Test ProviderResponse raises ValidationError when required fields are missing."""
-        with pytest.raises(ValidationError):
-            ProviderResponse()  # pyright: ignore[reportCallIssue]
-        with pytest.raises(ValidationError):
-            ProviderResponse(api="inference")  # pyright: ignore[reportCallIssue]
-
-    def test_openapi_response(self) -> None:
-        """Test ProviderResponse.openapi_response() method."""
-        schema = ProviderResponse.model_json_schema()
-        model_examples = schema.get("examples", [])
-        expected_count = len(model_examples)
-
-        result = ProviderResponse.openapi_response()
-        assert result["description"] == "Successful response"
-        assert result["model"] == ProviderResponse
-        assert "example" in result["content"]["application/json"]
-
-        # Verify example count matches schema examples count (should be 1)
-        assert expected_count == 1
-
-
 class TestQueryResponse:
     """Test cases for QueryResponse."""
 
@@ -487,7 +403,7 @@ class TestReadinessResponse:
         Asserts the returned mapping has description "Successful response", the
         `model` is ReadinessResponse, and `content["application/json"]`
         contains an "example". Also verifies the number of examples in
-        ReadinessResponse.model_json_schema() equals 2 (healthy and degraded).
+        ReadinessResponse.model_json_schema() equals 1 (healthy).
         """
         schema = ReadinessResponse.model_json_schema()
         model_examples = schema.get("examples", [])
@@ -498,8 +414,8 @@ class TestReadinessResponse:
         assert result["model"] == ReadinessResponse
         assert "example" in result["content"]["application/json"]
 
-        # Verify example count matches schema examples count (should be 2)
-        assert expected_count == 2
+        # Verify example count matches schema examples count (should be 1)
+        assert expected_count == 1
 
 
 class TestLivenessResponse:
@@ -945,14 +861,14 @@ class TestConversationsListResponseV2:
         """Test ConversationsListResponseV2 with conversation data.
 
         Validate that ConversationsListResponseV2 stores provided
-        ConversationData entries correctly.
+        ConversationListItemV2 entries correctly.
 
-        Constructs a ConversationsListResponseV2 with a single ConversationData
-        entry and asserts the response is an AbstractSuccessfulResponse,
+        Constructs a ConversationsListResponseV2 with a single list item
+        and asserts the response is an AbstractSuccessfulResponse,
         contains one conversation, and preserves the conversation_id.
         """
         conversations = [
-            ConversationData(
+            ConversationListItemV2.model_construct(
                 conversation_id="123e4567-e89b-12d3-a456-426614174000",
                 topic_summary="Test topic",
                 last_message_timestamp=1704067200.0,
@@ -969,7 +885,7 @@ class TestConversationsListResponseV2:
     def test_conversation_with_none_topic(self) -> None:
         """Test ConversationsListResponseV2 with conversation having None topic_summary."""
         conversations = [
-            ConversationData(
+            ConversationListItemV2.model_construct(
                 conversation_id="conv-123",
                 topic_summary=None,
                 last_message_timestamp=1704067200.0,
@@ -996,6 +912,67 @@ class TestConversationsListResponseV2:
 
         # Verify example count matches schema examples count (should be 1)
         assert expected_count == 1
+
+
+class TestAgenticConversationGetResponse:
+    """Test cases for AgenticConversationGetResponse."""
+
+    def test_constructor(self) -> None:
+        """Test AgenticConversationGetResponse stores envelope fields including chat_history."""
+        response = AgenticConversationGetResponse(
+            conversation_id="123e4567-e89b-12d3-a456-426614174000",
+            created_at=datetime(2024, 1, 1, tzinfo=UTC),
+            chat_history=[],
+        )
+        assert isinstance(response, AbstractSuccessfulResponse)
+        assert response.turn_count == 0
+        assert not response.chat_history
+
+    def test_openapi_response(self) -> None:
+        """Test AgenticConversationGetResponse.openapi_response() method."""
+        schema = AgenticConversationGetResponse.model_json_schema()
+        model_examples = schema.get("examples", [])
+        result = AgenticConversationGetResponse.openapi_response()
+        assert result["description"] == "Successful response"
+        assert result["model"] == AgenticConversationGetResponse
+        assert "example" in result["content"]["application/json"]
+        assert len(model_examples) == 1
+
+
+class TestAgenticConversationListResponse:
+    """Test cases for AgenticConversationListResponse."""
+
+    def test_constructor(self) -> None:
+        """Test AgenticConversationListResponse stores conversation metadata."""
+        conversations = [
+            ConversationMetadata(
+                conversation_id="123e4567-e89b-12d3-a456-426614174000",
+                created_at=datetime(2024, 1, 1, tzinfo=UTC),
+                topic_summary="Test topic",
+            )
+        ]
+        response = AgenticConversationListResponse(conversations=conversations)
+        assert isinstance(response, AbstractSuccessfulResponse)
+        assert len(response.conversations) == 1
+        assert (
+            response.conversations[0].conversation_id
+            == "123e4567-e89b-12d3-a456-426614174000"
+        )
+
+    def test_missing_required_parameter(self) -> None:
+        """Test AgenticConversationListResponse raises when conversations is missing."""
+        with pytest.raises(ValidationError):
+            AgenticConversationListResponse()  # pyright: ignore[reportCallIssue]
+
+    def test_openapi_response(self) -> None:
+        """Test AgenticConversationListResponse.openapi_response() method."""
+        schema = AgenticConversationListResponse.model_json_schema()
+        model_examples = schema.get("examples", [])
+        result = AgenticConversationListResponse.openapi_response()
+        assert result["description"] == "Successful response"
+        assert result["model"] == AgenticConversationListResponse
+        assert "example" in result["content"]["application/json"]
+        assert len(model_examples) == 1
 
 
 class TestFeedbackStatusUpdateResponse:
@@ -1049,20 +1026,17 @@ class TestConversationUpdateResponse:
         response = ConversationUpdateResponse(
             conversation_id="123e4567-e89b-12d3-a456-426614174000",
             success=True,
-            message="Topic summary updated successfully",
         )
         assert isinstance(response, AbstractSuccessfulResponse)
         assert response.conversation_id == "123e4567-e89b-12d3-a456-426614174000"
         assert response.success is True
-        assert response.message == "Topic summary updated successfully"
+        assert response.model_dump()["message"] == "Topic summary updated successfully"
 
     def test_constructor_failure(self) -> None:
         """Test ConversationUpdateResponse with failed update."""
-        response = ConversationUpdateResponse(
-            conversation_id="conv-123", success=False, message="Update failed"
-        )
+        response = ConversationUpdateResponse(conversation_id="conv-123", success=False)
         assert response.success is False
-        assert response.message == "Update failed"
+        assert response.model_dump()["message"] == "Topic summary was not updated"
 
     def test_missing_required_parameters(self) -> None:
         """Test ConversationUpdateResponse raises ValidationError when required fields missing."""
@@ -1114,7 +1088,6 @@ class TestConfigurationResponse:
                 timeout=60,
                 max_retries=10,
                 retry_delay=10,
-                allow_degraded_mode=False,
             ),
             user_data_collection=UserDataCollection(
                 feedback_enabled=False,

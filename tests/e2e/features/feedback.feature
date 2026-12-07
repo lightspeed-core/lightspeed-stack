@@ -160,7 +160,7 @@ Feature: feedback endpoint API tests
         }
         """
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: Check if feedback endpoint is working when sentiment is negative
     And A new conversation is initialized
     And The feedback is enabled
@@ -181,7 +181,7 @@ Feature: feedback endpoint API tests
         }
         """
 
-  @cfg_authorized
+  @cfg_authorized @vllm-matrix
   Scenario: Check if feedback endpoint is working when sentiment is positive
     And A new conversation is initialized
     And The feedback is enabled

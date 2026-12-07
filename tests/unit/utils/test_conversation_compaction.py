@@ -1,15 +1,15 @@
 """Unit tests for runtime conversation compaction (LCORE-1572)."""
 
 # Tests exercise internal helpers directly.
-# pylint: disable=protected-access
+# pylint: disable=protected-access,too-many-lines
 
 import asyncio
 from types import SimpleNamespace
 from typing import Any, Optional, cast
 
 import pytest
-from fastapi import HTTPException
 from ogx_api.openai_responses import (
+    OpenAIResponseInputMessageContentImage,
     OpenAIResponseInputMessageContentText,
     OpenAIResponseMessage,
 )
@@ -20,6 +20,7 @@ from models.common.responses.responses_api_params import ResponsesApiParams
 from models.compaction import ConversationSummary
 from models.config import CompactionConfiguration, InferenceConfiguration
 from utils import conversation_compaction as cc
+from utils.blocked_turns import new_blocked_item_id
 
 MODEL = "openai/gpt-5.6-luna"
 CATALOG_MODEL = "rhaiis/granite"
@@ -29,6 +30,19 @@ CONV = "conv_abc123"
 def _msg(role: str, text: str) -> OpenAIResponseMessage:
     """Build a typed OGX message item for tests."""
     return OpenAIResponseMessage(role=cast("Any", role), content=text)
+
+
+def _msg_with_image(text: str) -> OpenAIResponseMessage:
+    """Build a user message item that carries an image next to its text."""
+    return OpenAIResponseMessage(
+        role="user",
+        content=[
+            OpenAIResponseInputMessageContentText(text=text),
+            OpenAIResponseInputMessageContentImage(
+                image_url="data:image/png;base64,AAAA"
+            ),
+        ],
+    )
 
 
 def _marker(text: str) -> OpenAIResponseMessage:
@@ -41,6 +55,13 @@ def _marker_covering(covered_items: int, text: str) -> OpenAIResponseMessage:
     return OpenAIResponseMessage(
         role="user",
         content=f"{cc.MARKER_SENTINEL} {cc.MARKER_COVERS_PREFIX}{covered_items}] {text}",
+    )
+
+
+def _blocked(role: str, text: str) -> OpenAIResponseMessage:
+    """Build a message item of a turn a shield blocked (LCORE-3788)."""
+    return OpenAIResponseMessage(
+        role=cast("Any", role), content=text, id=new_blocked_item_id()
     )
 
 
@@ -102,6 +123,21 @@ def test_is_marker_item() -> None:
     assert cc.is_marker_item(_marker("s")) is True
     assert cc.is_marker_item(_msg("user", "hello")) is False
     assert cc.is_marker_item({"type": "function_call"}) is False
+
+
+def test_blocked_message_with_the_marker_prefix_is_not_a_marker() -> None:
+    """A blocked message is never read as a summary marker (LCORE-3788).
+
+    Its text would be sent to the model as a summary, and the count in it
+    would move the boundary of the recent turns.
+    """
+    forged = _blocked("user", f"{cc.MARKER_SENTINEL} [covers:0] blocked text")
+    items = [_msg("user", "old q"), _marker_covering(1, "summary"), forged]
+
+    assert cc.is_marker_item(forged) is False
+    assert cc._marker_summaries(items) == ["summary"]
+    assert cc._items_after_last_marker(items) == [forged]
+    assert cc.exclude_marker_items(items) == [items[0], forged]
 
 
 def test_items_after_last_marker() -> None:
@@ -217,6 +253,27 @@ def test_build_explicit_input_shape() -> None:
     assert built[2].role == "assistant"
 
 
+def test_build_explicit_input_does_not_replay_earlier_images() -> None:
+    """An image sent in an earlier turn is not sent again in compacted mode.
+
+    Recent turns are rendered from their text, so the image part of a stored
+    message stays behind and every explicit item is plain text (LCORE-3789).
+    """
+    built = cc._build_explicit_input(
+        summaries=[],
+        recent_items=[
+            _msg_with_image("what is in this picture?"),
+            _msg("assistant", "a cat"),
+        ],
+        original_input="and what colour is it?",
+    )
+    assert [message.content for message in built] == [
+        "what is in this picture?",
+        "a cat",
+        "and what colour is it?",
+    ]
+
+
 def test_should_compact() -> None:
     """Trigger requires exceeding both the ratio threshold and the token floor."""
     cfg = _compaction(threshold_ratio=0.7, token_floor=100)
@@ -251,36 +308,15 @@ def test_agent_prompt_text_explicit_list_returns_last_message_text() -> None:
     assert cc.agent_prompt_text(compacted) == "new question"
 
 
-@pytest.mark.parametrize(
-    ("omit_conversation", "has_images"),
-    [(True, False), (False, True), (False, False)],
-)
-def test_reject_image_attachments_allows_supported_combinations(
-    omit_conversation: bool, has_images: bool
-) -> None:
-    """Only a compacted turn carrying images is rejected; the rest pass through."""
-    params = _params().model_copy(update={"omit_conversation": omit_conversation})
-    attachments = [object()] if has_images else None
-    cc.reject_image_attachments_in_compacted_mode(params, attachments)
-
-
-def test_reject_image_attachments_in_compacted_mode_raises_422() -> None:
-    """A compacted turn with images fails explicitly instead of ignoring them.
-
-    The explicit-input override replaces the prompt-derived request input, and
-    the explicit list is text-only, so the images would never reach the model.
-    Answering anyway would return a confident response that never saw the
-    image, with nothing telling the caller it was dropped (LCORE-3582).
-    """
-    params = _params().model_copy(update={"omit_conversation": True})
-
-    with pytest.raises(HTTPException) as exc_info:
-        cc.reject_image_attachments_in_compacted_mode(params, [object()])
-
-    assert exc_info.value.status_code == 422
-    detail = exc_info.value.detail
-    assert "Image attachments are not supported" in detail["response"]
-    assert "compacted" in detail["cause"]
+def test_agent_prompt_text_empty_query_stays_empty() -> None:
+    """An empty query (an image sent without text) does not borrow earlier text."""
+    explicit = cc._build_explicit_input(
+        ["earlier summary"], [_msg("assistant", "prior answer")], ""
+    )
+    compacted = _params().model_copy(
+        update={"input": explicit, "omit_conversation": True}
+    )
+    assert cc.agent_prompt_text(compacted) == ""
 
 
 def test_agent_prompt_text_empty_list_returns_empty() -> None:
@@ -393,6 +429,84 @@ async def test_triggers_summarization_and_writes_marker(mocker: MockerFixture) -
     texts = [m.content for m in result.params.input]
     assert "condensed earlier turns" in texts[0]
     assert texts[-1] == "follow-up"
+
+
+@pytest.mark.asyncio
+async def test_blocked_turn_is_not_replayed(mocker: MockerFixture) -> None:
+    """A turn a shield blocked is left out of the explicit input (LCORE-3788)."""
+    items = [
+        _msg("user", "old q"),
+        _blocked("user", "the blocked question"),
+        _blocked("assistant", "the refusal"),
+        _msg("user", "recent q"),
+        _msg("assistant", "recent a"),
+        # The count is an index into the stored items, blocked ones included.
+        _marker_covering(3, "the earlier conversation summary"),
+        _blocked("user", "a later blocked question"),
+        _blocked("assistant", "a later refusal"),
+    ]
+    mocker.patch.object(
+        cc, "get_all_conversation_items", mocker.AsyncMock(return_value=items)
+    )
+
+    result = await cc.apply_compaction_blocking(
+        client=mocker.AsyncMock(),
+        params=_params("brand new"),
+        inference_config=_inference(1_000_000),  # huge: no new trigger
+        compaction_config=_compaction(),
+    )
+
+    assert [cast("OpenAIResponseMessage", m).content for m in result.params.input] == [
+        "Summary of earlier conversation:\nthe earlier conversation summary",
+        "recent q",
+        "recent a",
+        "brand new",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_blocked_turn_is_not_summarized(mocker: MockerFixture) -> None:
+    """A blocked turn is not sent to the summarizer, but counts as a stored item.
+
+    The count a marker records is an index into the stored items, blocked
+    ones included: the turn kept verbatim here is the fifth stored item, so
+    the marker covers four, not the two that were summarized (LCORE-3788).
+    """
+    items = [
+        _msg("user", "q1 " * 50),
+        _msg("assistant", "a1 " * 50),
+        _blocked("user", "the blocked question"),
+        _blocked("assistant", "the refusal"),
+        _msg("user", "q2"),
+        _msg("assistant", "a2"),
+    ]
+    mocker.patch.object(
+        cc, "get_all_conversation_items", mocker.AsyncMock(return_value=items)
+    )
+    client = mocker.AsyncMock()
+    client.responses.create.return_value = SimpleNamespace(
+        output=[SimpleNamespace(content=[SimpleNamespace(text="condensed")])]
+    )
+
+    result = await cc.apply_compaction_blocking(
+        client=client,
+        params=_params("follow-up"),
+        inference_config=_inference(200),  # small window forces the trigger
+        compaction_config=_compaction(threshold_ratio=0.1, buffer_turns=1),
+    )
+
+    transcript = client.responses.create.await_args.kwargs["input"]
+    assert "q1" in transcript
+    assert "the blocked question" not in transcript
+    assert "the refusal" not in transcript
+    written = client.items.create.await_args.kwargs["add_items_request"].items
+    assert cc._split_marker_text(written[0]) == (4, "condensed")
+    assert [cast("OpenAIResponseMessage", m).content for m in result.params.input] == [
+        "Summary of earlier conversation:\ncondensed",
+        "q2",
+        "a2",
+        "follow-up",
+    ]
 
 
 @pytest.mark.asyncio
@@ -524,6 +638,29 @@ async def test_needs_compaction_path_under_threshold(mocker: MockerFixture) -> N
             _params(),
             _inference(1_000_000),  # huge window: nowhere near the threshold
             _compaction(),
+        )
+        is False
+    )
+
+
+@pytest.mark.asyncio
+async def test_needs_compaction_path_does_not_count_blocked_turns(
+    mocker: MockerFixture,
+) -> None:
+    """Text that is never sent to the model does not count towards the threshold."""
+    mocker.patch.object(
+        cc,
+        "get_all_conversation_items",
+        mocker.AsyncMock(
+            return_value=[_blocked("user", "q " * 50), _blocked("assistant", "a " * 50)]
+        ),
+    )
+    assert (
+        await cc.needs_compaction_path(
+            mocker.AsyncMock(),
+            _params(),
+            _inference(100),  # over the threshold if the blocked turn counted
+            _compaction(threshold_ratio=0.1),
         )
         is False
     )
@@ -745,6 +882,20 @@ def test_estimate_response_input_tokens_counts_list_form() -> None:
     )
     assert string_tokens > 10
     assert list_tokens > 10
+
+
+def test_estimate_does_not_count_image_parts() -> None:
+    """An image part adds nothing to the estimate that triggers compaction.
+
+    Only the text of a message is counted, so a base64 payload is never run
+    through the tokenizer (LCORE-3789).
+    """
+    text = "what is in this picture?"
+    with_image = cc._estimate_response_input_tokens(
+        cast("Any", [_msg_with_image(text)]), cc.DEFAULT_ENCODING_NAME
+    )
+    text_only = cc._estimate_response_input_tokens(text, cc.DEFAULT_ENCODING_NAME)
+    assert with_image == text_only > 0
 
 
 # --- per-conversation lock (R11): ref-counted cleanup ---

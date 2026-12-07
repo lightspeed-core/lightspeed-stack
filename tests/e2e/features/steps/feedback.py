@@ -161,7 +161,7 @@ def create_conversation_with_user_id(
 
 def _lightspeed_yaml_path(context: Context, filename: str) -> str:
     """Repo-relative path to a mode-specific Lightspeed YAML (absolute on Prow)."""
-    mode = "library-mode" if context.is_library_mode else "server-mode"
+    mode = "library-mode"
     rel = os.path.join("tests/e2e/configuration", mode, filename)
     if is_prow_environment():
         return absolute_repo_path(rel)

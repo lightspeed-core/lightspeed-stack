@@ -418,7 +418,7 @@ resolved but before ResponsesApiParams is built.
 
 - Add field to `QueryResponse` and `StreamingQueryResponse` in `models/responses.py`.
 - Set to `"full"` (no compaction) or `"summarized"` (compaction occurred).
-- Update OpenAPI spec (`docs/openapi.json`).
+- Update OpenAPI spec (`docs/devel_doc/openapi.json`).
 
 **Acceptance criteria**:
 
@@ -495,7 +495,7 @@ To verify: run pytest tests/integration/ -k compaction and confirm all pass.
 ```
 Read the "API response changes" and "Configuration" sections in
 docs/design/conversation-compaction/conversation-compaction.md.
-Key files to create or modify: docs/, docs/openapi.json.
+Key files to create or modify: docs/, docs/devel_doc/openapi.json.
 To verify: check that the docs site renders correctly and OpenAPI spec validates.
 ```
 

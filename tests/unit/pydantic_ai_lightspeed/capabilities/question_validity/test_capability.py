@@ -4,7 +4,8 @@
 
 import pytest
 from pydantic import ValidationError
-from pydantic_ai import AgentRunResult, RunContext
+from pydantic_ai import RunContext
+from pydantic_ai.exceptions import SkipModelRequest
 from pydantic_ai.messages import ImageUrl, ModelResponse, TextContent, TextPart
 from pydantic_ai.models.openai import OpenAIResponsesModelSettings
 from pydantic_ai.models.test import TestModel
@@ -251,8 +252,8 @@ class TestBuildPrompt:
         assert prompt == f"Is 'my question' valid? {SUBJECT_ALLOWED}/{SUBJECT_REJECTED}"
 
 
-class TestWrapRun:
-    """Tests for QuestionValidity.wrap_run method."""
+class TestWrapModelRequest:
+    """Tests for QuestionValidity.wrap_model_request method."""
 
     @pytest.fixture(autouse=True)
     def _mock_create_model(self, mocker: MockerFixture) -> None:
@@ -273,21 +274,42 @@ class TestWrapRun:
         ctx = mocker.Mock(spec=RunContext)
         ctx.prompt = "How do I create a pod?"
         ctx.usage = RunUsage()
+        ctx.run_step = 1
         ctx.model = TestModel(settings={"extra_body": {"conversation": "conv_test"}})
         return ctx
 
+    @pytest.fixture(name="mock_request_context")
+    def mock_request_context_fixture(self, mocker: MockerFixture) -> MockType:
+        """Create a dummy ModelRequestContext passed through to the handler."""
+        return mocker.Mock()
+
     @pytest.fixture(name="mock_handler")
     def mock_handler_fixture(self, mocker: MockerFixture) -> MockType:
-        """Create a mock WrapRunHandler."""
+        """Create a mock WrapModelRequestHandler."""
         handler = mocker.AsyncMock()
-        handler.return_value = mocker.Mock(spec=AgentRunResult)
+        handler.return_value = ModelResponse(parts=[TextPart(content="main answer")])
         return handler
+
+    async def _wrap(
+        self,
+        qv: QuestionValidity,
+        mock_ctx: RunContext,
+        mock_request_context: MockType,
+        mock_handler: MockType,
+    ) -> ModelResponse:
+        """Call wrap_model_request with the shared fixtures."""
+        return await qv.wrap_model_request(
+            mock_ctx,
+            request_context=mock_request_context,
+            handler=mock_handler,
+        )
 
     @pytest.mark.asyncio
     async def test_allowed_question_calls_handler(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that an allowed question proceeds to the handler."""
@@ -302,19 +324,20 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+        result = await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
-        mock_handler.assert_awaited_once()
+        mock_handler.assert_awaited_once_with(mock_request_context)
         assert result == mock_handler.return_value
 
     @pytest.mark.asyncio
-    async def test_rejected_question_returns_rejection(
+    async def test_rejected_question_raises_skip_model_request(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
-        """Test that a rejected question short-circuits with rejection message."""
+        """Test that a rejected question skips the main model with the refusal."""
         mock_response = ModelResponse(
             parts=[TextPart(content=SUBJECT_REJECTED)],
             usage=RequestUsage(input_tokens=10, output_tokens=1),
@@ -326,17 +349,19 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+
+        with pytest.raises(SkipModelRequest) as exc_info:
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_handler.assert_not_awaited()
-        assert isinstance(result, AgentRunResult)
-        assert result.output == DEFAULT_INVALID_QUESTION_RESPONSE
+        assert exc_info.value.response.text == DEFAULT_INVALID_QUESTION_RESPONSE
 
     @pytest.mark.asyncio
     async def test_rejected_question_persists_turn_to_conversation(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
         mock_append_turn: MockType,
     ) -> None:
@@ -356,7 +381,8 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(mock_ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest):
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_append_turn.assert_awaited_once_with(
             mock_client,
@@ -370,6 +396,7 @@ class TestWrapRun:
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
         mock_append_turn: MockType,
     ) -> None:
@@ -386,16 +413,18 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest) as exc_info:
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_append_turn.assert_not_awaited()
-        assert result.output == DEFAULT_INVALID_QUESTION_RESPONSE
+        assert exc_info.value.response.text == DEFAULT_INVALID_QUESTION_RESPONSE
 
     @pytest.mark.asyncio
     async def test_allowed_question_does_not_persist_turn(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
         mock_append_turn: MockType,
     ) -> None:
@@ -411,7 +440,7 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(mock_ctx, handler=mock_handler)
+        await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_append_turn.assert_not_awaited()
 
@@ -420,6 +449,7 @@ class TestWrapRun:
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that an unexpected model response is treated as rejection."""
@@ -434,10 +464,11 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest) as exc_info:
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_handler.assert_not_awaited()
-        assert result.output == DEFAULT_INVALID_QUESTION_RESPONSE
+        assert exc_info.value.response.text == DEFAULT_INVALID_QUESTION_RESPONSE
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -449,6 +480,7 @@ class TestWrapRun:
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
         response_text: str,
     ) -> None:
@@ -464,9 +496,9 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+        result = await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
-        mock_handler.assert_awaited_once()
+        mock_handler.assert_awaited_once_with(mock_request_context)
         assert result == mock_handler.return_value
 
     @pytest.mark.asyncio
@@ -474,6 +506,7 @@ class TestWrapRun:
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that token usage from the validity check is tracked."""
@@ -489,7 +522,7 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(mock_ctx, handler=mock_handler)
+        await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         assert mock_ctx.usage.input_tokens == 50
         assert mock_ctx.usage.output_tokens == 5
@@ -499,6 +532,7 @@ class TestWrapRun:
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that token usage is tracked even when question is rejected."""
@@ -514,40 +548,18 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(mock_ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest):
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         assert mock_ctx.usage.input_tokens == 30
         assert mock_ctx.usage.output_tokens == 2
-
-    @pytest.mark.asyncio
-    async def test_rejection_result_contains_usage_in_state(
-        self,
-        mocker: MockerFixture,
-        mock_ctx: RunContext,
-        mock_handler: MockType,
-    ) -> None:
-        """Test that the rejection AgentRunResult state carries the usage."""
-        request_usage = RequestUsage(input_tokens=20, output_tokens=3)
-        mock_response = ModelResponse(
-            parts=[TextPart(content=SUBJECT_REJECTED)],
-            usage=request_usage,
-        )
-        mocker.patch(
-            "pydantic_ai_lightspeed.capabilities.question_validity._capability.model_request",
-            return_value=mock_response,
-        )
-
-        config = QuestionValidityConfig(model_id="test")
-        qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
-
-        assert result._state.usage == mock_ctx.usage
 
     @pytest.mark.asyncio
     async def test_custom_invalid_response(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that a custom rejection message is used when set."""
@@ -564,15 +576,17 @@ class TestWrapRun:
             model_id="test", invalid_question_response="Custom rejection."
         )
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(mock_ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest) as exc_info:
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
-        assert result.output == "Custom rejection."
+        assert exc_info.value.response.text == "Custom rejection."
 
     @pytest.mark.asyncio
     async def test_model_request_receives_correct_prompt(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that model_request is called with the built prompt."""
@@ -586,7 +600,7 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(mock_ctx, handler=mock_handler)
+        await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         call_kwargs = mock_model_request.call_args
         assert call_kwargs.kwargs["model"] is qv._model
@@ -595,15 +609,17 @@ class TestWrapRun:
         assert "How do I create a pod?" in str(messages[0])
 
     @pytest.mark.asyncio
-    async def test_wrap_run_with_none_prompt(
+    async def test_wrap_model_request_with_none_prompt(
         self,
         mocker: MockerFixture,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
-        """Test wrap_run when ctx.prompt is None."""
+        """Test wrap_model_request when ctx.prompt is None."""
         ctx = mocker.Mock(spec=RunContext)
         ctx.prompt = None
         ctx.usage = RunUsage()
+        ctx.run_step = 1
         ctx.model = TestModel(settings={"extra_body": {"conversation": "conv_test"}})
 
         mock_response = ModelResponse(
@@ -617,15 +633,17 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        result = await qv.wrap_run(ctx, handler=mock_handler)
+        with pytest.raises(SkipModelRequest) as exc_info:
+            await self._wrap(qv, ctx, mock_request_context, mock_handler)
 
-        assert result.output == DEFAULT_INVALID_QUESTION_RESPONSE
+        assert exc_info.value.response.text == DEFAULT_INVALID_QUESTION_RESPONSE
 
     @pytest.mark.asyncio
-    async def test_wrap_run_propagates_model_request_error(
+    async def test_wrap_model_request_propagates_model_request_error(
         self,
         mocker: MockerFixture,
         mock_ctx: RunContext,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
         """Test that model_request exceptions propagate to the caller."""
@@ -638,20 +656,22 @@ class TestWrapRun:
         qv = QuestionValidity(config=config)
 
         with pytest.raises(RuntimeError, match="connection failed"):
-            await qv.wrap_run(mock_ctx, handler=mock_handler)
+            await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
 
         mock_handler.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_wrap_run_with_sequence_prompt(
+    async def test_wrap_model_request_with_sequence_prompt(
         self,
         mocker: MockerFixture,
+        mock_request_context: MockType,
         mock_handler: MockType,
     ) -> None:
-        """Test wrap_run when ctx.prompt is a Sequence[UserContent]."""
+        """Test wrap_model_request when ctx.prompt is a Sequence[UserContent]."""
         ctx = mocker.Mock(spec=RunContext)
         ctx.prompt = ["How to", TextContent(content="scale a deployment?")]
         ctx.usage = RunUsage()
+        ctx.run_step = 1
 
         mock_model_request = mocker.patch(
             "pydantic_ai_lightspeed.capabilities.question_validity._capability.model_request",
@@ -663,12 +683,36 @@ class TestWrapRun:
 
         config = QuestionValidityConfig(model_id="test")
         qv = QuestionValidity(config=config)
-        await qv.wrap_run(ctx, handler=mock_handler)
+        await self._wrap(qv, ctx, mock_request_context, mock_handler)
 
         messages = mock_model_request.call_args.kwargs["messages"]
         prompt_str = str(messages[0])
         assert "How to" in prompt_str
         assert "scale a deployment?" in prompt_str
+
+    @pytest.mark.asyncio
+    async def test_later_run_step_skips_classification(
+        self,
+        mocker: MockerFixture,
+        mock_ctx: RunContext,
+        mock_request_context: MockType,
+        mock_handler: MockType,
+        mock_append_turn: MockType,
+    ) -> None:
+        """Test that tool-loop model steps skip the validity classifier."""
+        mock_ctx.run_step = 2
+        mock_model_request = mocker.patch(
+            "pydantic_ai_lightspeed.capabilities.question_validity._capability.model_request",
+        )
+
+        config = QuestionValidityConfig(model_id="test")
+        qv = QuestionValidity(config=config)
+        result = await self._wrap(qv, mock_ctx, mock_request_context, mock_handler)
+
+        mock_model_request.assert_not_called()
+        mock_handler.assert_awaited_once_with(mock_request_context)
+        mock_append_turn.assert_not_awaited()
+        assert result == mock_handler.return_value
 
 
 class TestQuestionValidityRun:
