@@ -45,6 +45,20 @@ class KnowledgeReadiness:
 
 
 @dataclass(frozen=True)
+class KnowledgeDocument:
+    """A document to chunk, embed, and store in a knowledge source."""
+
+    content: str
+    """Document text, treated as Markdown."""
+
+    url: str
+    """Citation string, usually the upload filename."""
+
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    """Unique identifier for this document."""
+
+
+@dataclass(frozen=True)
 class KnowledgeChunk:
     """A chunk of knowledge."""
 
@@ -59,3 +73,29 @@ class KnowledgeChunk:
 
     metadata: Mapping[str, Any] = field(default_factory=dict)
     """Optional backend-specific metadata carried alongside the chunk."""
+
+
+@dataclass(frozen=True)
+class VectorStoreDetails:
+    """Name, expiry, and usage recorded for one runtime vector store."""
+
+    id: str
+    """Public source name, ``dynamic-<store name>``."""
+
+    name: str
+    """Display name from the create or rename request."""
+
+    created_at: int
+    """Unix timestamp when the store was created."""
+
+    last_active_at: Optional[int]
+    """Unix timestamp of the last write, or None when unset."""
+
+    expires_at: Optional[int]
+    """Unix expiry timestamp. Stored and not swept."""
+
+    usage_bytes: int
+    """UTF-8 size of the store's chunk text."""
+
+    metadata: dict[str, Any]
+    """Caller metadata stored with the store."""
