@@ -370,8 +370,41 @@ async def test_cancelled_run_ends_with_suffix_and_interrupted() -> None:
     ]
     assert events[-1]["data"] == {"request_id": REQUEST_ID}
     assert events[-2]["data"]["id"] == 2
+    assert stream.state.turn_summary.next_chunk_id == 3
     assert stream.state.turn_summary.llm_response.startswith("Partial answer")
     assert stream.cancelled is not None
+
+
+@pytest.mark.asyncio
+async def test_failed_return_of_a_tool_that_ran_is_a_tool_result(
+    mocker: MockerFixture,
+) -> None:
+    """A failed return the tool produced, with the run going on, is reported."""
+    stream = _stream()
+    call = ToolCallPart(tool_name="fn", args={}, tool_call_id="call-1")
+    lines = await _project(
+        stream,
+        [
+            PartEndEvent(index=0, part=call),
+            FunctionToolResultEvent(
+                part=ToolReturnPart(
+                    tool_name="fn",
+                    content="no such record",
+                    tool_call_id="call-1",
+                    outcome="failed",
+                )
+            ),
+            AgentRunResultEvent(result=_run_result(mocker, content="Sorry")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "tool_call",
+        "tool_result",
+        "turn_complete",
+    ]
+    assert [res.id for res in stream.state.turn_summary.tool_results] == ["call-1"]
 
 
 @pytest.mark.asyncio

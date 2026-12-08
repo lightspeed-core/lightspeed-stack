@@ -33,7 +33,7 @@ from pydantic_ai.messages import (
     ToolCallPart,
     ToolReturnPart,
 )
-from pydantic_ai.ui import UIEventStream
+from pydantic_ai.ui import NativeEvent, OnCancelFunc, OnCompleteFunc, UIEventStream
 
 from constants import MEDIA_TYPE_JSON
 from log import get_logger
@@ -96,6 +96,38 @@ class StreamingQueryEventStream(
     media_type: str = MEDIA_TYPE_JSON
     model_id: str = ""
     state: AgentTurnAccumulator = field(default_factory=_fresh_accumulator)
+    _run_failed: bool = field(default=False, init=False, repr=False)
+
+    async def transform_stream(
+        self,
+        stream: AsyncIterator[NativeEvent],
+        on_complete: OnCompleteFunc[StreamEventPayload] | None = None,
+        on_cancel: OnCancelFunc[StreamEventPayload] | None = None,
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Project the run's events, noting when the run itself failed.
+
+        pydantic-ai closes the tool calls still pending when a run fails with
+        synthetic ``failed`` returns before ``on_error``. The note lets
+        ``handle_function_tool_result`` tell those from a failed return a tool
+        produced.
+        """
+        async for event in super().transform_stream(
+            self._noting_failure(stream), on_complete, on_cancel
+        ):
+            yield event
+
+    async def _noting_failure(
+        self, stream: AsyncIterator[NativeEvent]
+    ) -> AsyncIterator[NativeEvent]:
+        """Pass the run's events through; remember if the run raised."""
+        try:
+            async for event in stream:
+                yield event
+        except RunCancelled:
+            raise
+        except Exception:
+            self._run_failed = True
+            raise
 
     def encode_event(self, event: StreamEventPayload) -> str:
         """Serialize a payload as an SSE ``data:`` line or as plain text."""
@@ -184,10 +216,14 @@ class StreamingQueryEventStream(
         part = event.part
         if not isinstance(part, ToolReturnPart):
             return
-        if part.outcome in ("failed", "interrupted"):
+        if part.outcome == "interrupted" or (
+            part.outcome == "failed" and self._run_failed
+        ):
             # pydantic-ai closes a dispatched call the run did not finish with a
-            # synthetic return before the error or interrupted event; the
+            # synthetic return before the interrupted or error event; the
             # client gets that event, not a tool_result the tool never produced.
+            # A failed return the tool itself produced, while the run went on,
+            # is reported like any other.
             return
         if result := process_function_tool_result(self.state, part):
             yield ToolResultStreamPayload(data=result)
@@ -234,7 +270,8 @@ class StreamingQueryEventStream(
             self.state.turn_summary.partial_tokens
         )
         self.state.turn_summary.llm_response = full_text
-        yield TokenStreamPayload.create(chunk_id=self.state.chunk_id, token=suffix)
+        payload = TokenStreamPayload.create(chunk_id=self.state.chunk_id, token=suffix)
         self.state.chunk_id += 1
         self.state.turn_summary.next_chunk_id = self.state.chunk_id
+        yield payload
         yield InterruptedStreamPayload.create(request_id=self.request_id)
