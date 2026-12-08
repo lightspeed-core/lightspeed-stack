@@ -158,7 +158,7 @@ class TestToolClassification:
         [
             ("get_weather", "get_weather", "function"),
             ("load_skill", "load_skill", "skills"),
-            ("mcp_lookup_topic", "lookup_topic", "mcp"),
+            ("mcp__jira__lookup_topic", "lookup_topic", "mcp"),
             ("search_knowledge", "search_knowledge", "file_search"),
         ],
     )
@@ -188,6 +188,12 @@ class TestToolClassification:
         assert result.toolset.type == toolset_type
         assert result.content == "ok"
         assert result.status == "success"
+        if toolset_type == "mcp":
+            assert call.toolset.label == "jira"
+            assert result.toolset.label == "jira"
+        else:
+            assert call.toolset.label is None
+            assert result.toolset.label is None
 
     def test_dict_tool_result_stays_a_dict(self) -> None:
         """JSON-object tool returns are kept as dicts."""

@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastmcp.exceptions import AuthorizationError
 from mcp.client.auth.exceptions import OAuthFlowError
-from pydantic_ai.capabilities import MCP
+from pydantic_ai.capabilities import MCP, PrefixTools
 from pytest_mock import MockerFixture
 
 from agent.capabilities.mcp.factory import (
@@ -97,11 +97,16 @@ def _install_capability_builder(mocker: MockerFixture) -> list[dict[str, object]
 
     def fake_mcp(**kwargs: object) -> SimpleNamespace:
         captured.append(kwargs)
-        return SimpleNamespace(
+        capability = SimpleNamespace(
             id=kwargs["id"],
             url=kwargs["url"],
             local=_ProbeToolset(server_info="docs"),
+            defer_loading=False,
         )
+        capability.prefix_tools = lambda prefix: PrefixTools(
+            wrapped=capability, prefix=prefix
+        )
+        return capability
 
     mocker.patch("agent.capabilities.mcp.factory.MCP", side_effect=fake_mcp)
     return captured
@@ -432,6 +437,30 @@ class TestMCPFactory:
                 "authorization_token": "Bearer secret",
                 "headers": {"X-Trace": "trace"},
                 "allowed_tools": ["search", "read"],
+            }
+        ]
+
+    @pytest.mark.asyncio
+    async def test_prefixes_local_tools_with_server_label(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Local MCP tools are registered as mcp__{label}__{bare}."""
+        captured = _install_capability_builder(mocker)
+
+        capability = await MCPFactory.build_capability(
+            MCPSettings(id="jira", url="https://mcp.example/jira")
+        )
+
+        assert isinstance(capability, PrefixTools)
+        assert capability.prefix == "mcp__jira_"
+        assert capability.id == "jira"
+        assert captured == [
+            {
+                "id": "jira",
+                "url": "https://mcp.example/jira",
+                "authorization_token": None,
+                "headers": None,
+                "allowed_tools": None,
             }
         ]
 

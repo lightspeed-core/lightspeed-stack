@@ -46,9 +46,13 @@ from conversations.display_history.agentic.models.turn_items import (
 from conversations.display_history.agentic.models.types import ToolResultBody
 from knowledge.types import KnowledgeMatch
 from models.common.turn_summary import ReferencedDocument
+from responses.projector.classify import (
+    ProjectedToolKind,
+    classify_tool,
+    mcp_tool_name,
+)
 
 _IMAGE_MEDIA_PREFIX: Final[str] = "image/"
-_MCP_NAME_PREFIX: Final[str] = "mcp_"
 _KNOWLEDGE_TOOL_NAME: Final[str] = "search_knowledge"
 _SKILLS_TOOL_NAMES: Final[frozenset[str]] = frozenset(
     {"list_skills", "load_skill", "read_skill_resource", "run_skill_script"}
@@ -231,8 +235,9 @@ def _tool_result_item(
 def _classify_tool(tool_name: str) -> tuple[str, ToolsetInfo]:
     """Return the display name and tool family for a function tool.
 
-    Skills and search_knowledge match exact names. Local MCP tools use the
-    mcp_ prefix. Any other name is a generic function tool.
+    Skills match exact names. Local MCP tools use the PAI PrefixTools form
+    ``mcp__{label}__{bare}``. search_knowledge is file search. Any other
+    name is a generic function tool.
 
     Args:
         tool_name: Tool name recorded on the agent run.
@@ -241,13 +246,13 @@ def _classify_tool(tool_name: str) -> tuple[str, ToolsetInfo]:
         Display name and tool family for the UI.
 
     """
-    if tool_name == _KNOWLEDGE_TOOL_NAME:
-        return tool_name, ToolsetInfo(type="file_search")
     if tool_name in _SKILLS_TOOL_NAMES:
         return tool_name, ToolsetInfo(type="skills")
-    if tool_name.startswith(_MCP_NAME_PREFIX):
-        display_name = tool_name.removeprefix(_MCP_NAME_PREFIX)
-        return display_name, ToolsetInfo(type="mcp")
+    kind, label = classify_tool(tool_name)
+    if kind is ProjectedToolKind.FILE_SEARCH:
+        return tool_name, ToolsetInfo(type="file_search")
+    if kind is ProjectedToolKind.MCP:
+        return mcp_tool_name(tool_name), ToolsetInfo(type="mcp", label=label)
     return tool_name, ToolsetInfo(type="function")
 
 
