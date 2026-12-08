@@ -27,12 +27,10 @@ from pydantic_ai import AgentRunError, AgentRunResultEvent
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import (
     CapabilityEvent,
-    FunctionToolCallEvent,
     FunctionToolResultEvent,
-    NativeToolCallPart,
-    NativeToolReturnPart,
     TextPart,
     TextPartDelta,
+    ToolCallPart,
     ToolReturnPart,
 )
 from pydantic_ai.ui import UIEventStream
@@ -58,8 +56,6 @@ from utils.agents.error_handler import map_agent_inference_error
 from utils.agents.tool_processor import (
     process_function_tool_call,
     process_function_tool_result,
-    process_native_tool_call,
-    process_native_tool_result,
 )
 from utils.stream_interrupts import build_interrupted_response
 from utils.tiered_compaction import CompactionStartedEvent
@@ -167,31 +163,24 @@ class StreamingQueryEventStream(
         self.state.turn_summary.next_chunk_id = self.state.chunk_id
         yield payload
 
-    async def handle_builtin_tool_call_end(
-        self, part: NativeToolCallPart
+    async def handle_tool_call_end(
+        self, part: ToolCallPart
     ) -> AsyncIterator[StreamEventPayload]:
-        """Emit a ``tool_call`` for a native tool (web search, file search, MCP)."""
-        if summary := process_native_tool_call(self.state, part):
-            yield ToolCallStreamPayload(data=summary)
+        """Emit a ``tool_call`` when the model's tool-call part is complete.
 
-    async def handle_builtin_tool_return(
-        self, part: NativeToolReturnPart
-    ) -> AsyncIterator[StreamEventPayload]:
-        """Emit a ``tool_result`` for a native tool, recording its documents and chunks."""
-        if result := process_native_tool_result(self.state, part):
-            yield ToolResultStreamPayload(data=result)
-
-    async def handle_function_tool_call(
-        self, event: FunctionToolCallEvent
-    ) -> AsyncIterator[StreamEventPayload]:
-        """Emit a ``tool_call`` for a function tool the agent dispatched."""
-        if summary := process_function_tool_call(self.state, event.part):
+        Every tool of the agent is a function tool: MCP servers and file search
+        run inside the agent loop as function tools (migration design
+        ``docs/design/inference-backend-migration/pai-tools-mcp-filesearch-summary.md``),
+        so their calls arrive as ``ToolCallPart``, not as native tool parts. The
+        base class's native-tool hooks are left alone and emit nothing.
+        """
+        if summary := process_function_tool_call(self.state, part):
             yield ToolCallStreamPayload(data=summary)
 
     async def handle_function_tool_result(
         self, event: FunctionToolResultEvent
     ) -> AsyncIterator[StreamEventPayload]:
-        """Emit a ``tool_result`` for a function tool's return."""
+        """Emit a ``tool_result`` for a tool's return (``ToolReturnPart``)."""
         part = event.part
         if not isinstance(part, ToolReturnPart):
             return

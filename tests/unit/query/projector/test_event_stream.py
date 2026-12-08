@@ -184,10 +184,75 @@ async def test_text_end_without_content_folds_the_streamed_chunks(
 
 
 @pytest.mark.asyncio
-async def test_native_tool_call_and_return_project_as_today(
+async def test_tool_call_part_and_return_project_as_today(
     mocker: MockerFixture,
 ) -> None:
-    """A web search call and its return become tool_call and tool_result, recorded on the turn."""
+    """A completed tool-call part and the tool's return become tool_call and tool_result."""
+    stream = _stream()
+    call = ToolCallPart(tool_name="fn", args={"x": 1}, tool_call_id="call-1")
+    lines = await _project(
+        stream,
+        [
+            PartStartEvent(index=0, part=call),
+            PartEndEvent(index=0, part=call),
+            FunctionToolCallEvent(part=call),
+            FunctionToolResultEvent(
+                part=ToolReturnPart(
+                    tool_name="fn", content={"ok": True}, tool_call_id="call-1"
+                )
+            ),
+            PartStartEvent(index=1, part=TextPart(content="Answer")),
+            PartEndEvent(index=1, part=TextPart(content="Answer")),
+            AgentRunResultEvent(result=_run_result(mocker, content="Answer")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "tool_call",
+        "tool_result",
+        "token",
+        "turn_complete",
+    ]
+    assert events[1]["data"]["id"] == "call-1"
+    assert events[1]["data"]["name"] == "fn"
+    assert events[2]["data"]["id"] == "call-1"
+    assert [call.id for call in stream.state.turn_summary.tool_calls] == ["call-1"]
+    assert [res.id for res in stream.state.turn_summary.tool_results] == ["call-1"]
+    # The result is recorded in round 1; the text that follows opens round 2.
+    assert stream.state.turn_summary.tool_results[0].round == 1
+    assert stream.state.tool_round == 2
+
+
+@pytest.mark.asyncio
+async def test_tool_call_is_emitted_once_per_call(mocker: MockerFixture) -> None:
+    """Two tool calls of one response are two tool_call events, each emitted once."""
+    stream = _stream()
+    first = ToolCallPart(tool_name="fn", args={"x": 1}, tool_call_id="call-1")
+    second = ToolCallPart(tool_name="fn", args={"x": 2}, tool_call_id="call-2")
+    lines = await _project(
+        stream,
+        [
+            PartEndEvent(index=0, part=first),
+            PartEndEvent(index=1, part=second),
+            FunctionToolCallEvent(part=first),
+            FunctionToolCallEvent(part=second),
+            AgentRunResultEvent(result=_run_result(mocker, content="done")),
+        ],
+    )
+    events = _parsed(lines)
+    assert [e["event"] for e in events] == [
+        "start",
+        "tool_call",
+        "tool_call",
+        "turn_complete",
+    ]
+    assert [e["data"]["id"] for e in events[1:3]] == ["call-1", "call-2"]
+
+
+@pytest.mark.asyncio
+async def test_native_tool_parts_emit_nothing(mocker: MockerFixture) -> None:
+    """Native tool parts are not projected: every tool of the agent is a function tool."""
     stream = _stream()
     lines = await _project(
         stream,
@@ -208,78 +273,11 @@ async def test_native_tool_call_and_return_project_as_today(
                     content={"status": "success"},
                 ),
             ),
-            PartStartEvent(index=2, part=TextPart(content="Answer")),
-            PartEndEvent(index=2, part=TextPart(content="Answer")),
-            AgentRunResultEvent(result=_run_result(mocker, content="Answer")),
-        ],
-    )
-    events = _parsed(lines)
-    assert [e["event"] for e in events] == [
-        "start",
-        "tool_call",
-        "tool_result",
-        "token",
-        "turn_complete",
-    ]
-    assert events[1]["data"]["id"] == "ws-1"
-    assert events[2]["data"]["id"] == "ws-1"
-    assert [call.id for call in stream.state.turn_summary.tool_calls] == ["ws-1"]
-    assert [res.id for res in stream.state.turn_summary.tool_results] == ["ws-1"]
-
-
-@pytest.mark.asyncio
-async def test_function_tool_call_and_result_project_as_today(
-    mocker: MockerFixture,
-) -> None:
-    """A function tool the agent dispatched becomes tool_call and tool_result."""
-    stream = _stream()
-    call = ToolCallPart(tool_name="fn", args={"x": 1}, tool_call_id="call-1")
-    lines = await _project(
-        stream,
-        [
-            FunctionToolCallEvent(part=call),
-            FunctionToolResultEvent(
-                part=ToolReturnPart(
-                    tool_name="fn", content={"ok": True}, tool_call_id="call-1"
-                )
-            ),
-            AgentRunResultEvent(result=_run_result(mocker, content="done")),
-        ],
-    )
-    events = _parsed(lines)
-    assert [e["event"] for e in events] == [
-        "start",
-        "tool_call",
-        "tool_result",
-        "turn_complete",
-    ]
-    assert events[1]["data"]["name"] == "fn"
-    assert stream.state.tool_round == 1
-    assert stream.state.round_increment_pending is True
-
-
-@pytest.mark.asyncio
-async def test_unknown_native_tool_is_skipped(mocker: MockerFixture) -> None:
-    """A native tool the projector does not know emits nothing, as today."""
-    mocker.patch("utils.agents.tool_processor.logger.warning")
-    stream = _stream()
-    lines = await _project(
-        stream,
-        [
-            PartEndEvent(
-                index=0,
-                part=NativeToolCallPart(tool_name="unknown", args={}, tool_call_id="u"),
-            ),
-            PartStartEvent(
-                index=1,
-                part=NativeToolReturnPart(
-                    tool_name="unknown", tool_call_id="u", content={"status": "ok"}
-                ),
-            ),
             AgentRunResultEvent(result=_run_result(mocker)),
         ],
     )
     assert [e["event"] for e in _parsed(lines)] == ["start", "turn_complete"]
+    assert stream.state.turn_summary.tool_calls == []
 
 
 async def _events_then_raise(items: list[Any], error: Exception) -> AsyncIterator[Any]:
@@ -379,13 +377,10 @@ async def test_cancelled_run_ends_with_suffix_and_interrupted() -> None:
 @pytest.mark.asyncio
 async def test_synthetic_tool_closeout_on_error_emits_no_tool_result() -> None:
     """A call pydantic-ai closes for us on error is not reported as a tool result."""
+    call = ToolCallPart(tool_name="fn", args={}, tool_call_id="call-1")
     lines = await _project_failing(
         _stream(),
-        [
-            FunctionToolCallEvent(
-                part=ToolCallPart(tool_name="fn", args={}, tool_call_id="call-1")
-            )
-        ],
+        [PartEndEvent(index=0, part=call), FunctionToolCallEvent(part=call)],
         AgentRunError("boom"),
     )
     assert [e["event"] for e in _parsed(lines)] == ["start", "tool_call", "error"]
