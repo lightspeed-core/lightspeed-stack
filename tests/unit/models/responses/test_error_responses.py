@@ -542,7 +542,7 @@ class TestNotFoundResponse:
 
         # Verify example count matches schema examples count
         assert len(examples) == expected_count
-        assert expected_count == 11
+        assert expected_count == 12
 
         # Verify all labeled examples are present
         assert "conversation" in examples

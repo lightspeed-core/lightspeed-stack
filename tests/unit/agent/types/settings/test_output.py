@@ -196,8 +196,9 @@ class TestDeferredToolRequests:
 
 def test_agent_settings_default_to_plain_text() -> None:
     """A query answers in plain text with no deferred client tools."""
-    assert AgentSettings().output == OutputSettings()
-    assert AgentSettings().output.output_type_for(NATIVE) is str
+    settings = AgentSettings(provider="openai", model="gpt-x")
+    assert settings.output == OutputSettings()
+    assert settings.output.output_type_for(NATIVE) is str
 
 
 def test_hand_built_json_schema_settings_without_a_schema_are_rejected() -> None:
