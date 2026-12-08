@@ -11,25 +11,25 @@ coherent-licensed==0.5.2
     #   jaraco-context
     #   jaraco-functools
     #   keyring
-docutils==0.23
+docutils==0.23.1
     # via readme-renderer
-dunamai==1.26.3
+dunamai==1.26.5
     # via uv-dynamic-versioning
 flit-core==3.12.0
     # via
     #   coherent-licensed
     #   docutils
     #   id
+    #   jeepney
     #   jinja2
-    #   markdown-it-py
     #   mdurl
 flit-core==4.2.0
     # via
     #   idna
+    #   markdown-it-py
     #   more-itertools
     #   packaging
     #   pathspec
-    #   pypdf
     #   wheel
 hatch-vcs==0.5.0
     # via
@@ -37,10 +37,19 @@ hatch-vcs==0.5.0
     #   urllib3
 hatchling==1.33.0
     # via
-    #   genai-prices
     #   hatch-vcs
-    #   logfire
-    #   logfire-sdk
+    #   opentelemetry-distro
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-grpc
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-exporter-prometheus
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-proto
+    #   opentelemetry-sdk
     #   pydantic-ai
     #   pydantic-ai-harness
     #   pydantic-ai-skills
@@ -72,6 +81,10 @@ requests-toolbelt==1.0.0
     # via twine
 rfc3986==2.0.0
     # via twine
+semantic-version==2.10.0
+    # via setuptools-rust
+setuptools-rust==1.14.0
+    # via maturin
 setuptools-scm==10.3.4
     # via
     #   hatch-vcs
@@ -82,9 +95,11 @@ setuptools-scm==10.3.4
     #   ogx
     #   ogx-api
     #   pluggy
+    #   setuptools-rust
+    #   setuptools-scm
     #   twine
     #   urllib3
-tomlkit==0.15.2
+tomlkit==0.15.3
     # via
     #   hatchling
     #   uv-dynamic-versioning
@@ -94,7 +109,6 @@ twine==7.0.0
     # via google-genai
 uv-dynamic-versioning==0.14.1
     # via
-    #   genai-prices
     #   pydantic-ai
     #   pydantic-ai-harness
     #   pydantic-ai-slim

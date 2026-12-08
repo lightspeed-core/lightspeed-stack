@@ -28,6 +28,7 @@ def run_migrations_online() -> None:
                 "No engine in config.attributes and no sqlalchemy.url set; "
                 "cannot run migrations"
             )
+
         engine = create_engine(url)
     with engine.connect() as connection:
         context.configure(
