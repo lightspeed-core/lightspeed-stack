@@ -6,7 +6,7 @@ from uuid import uuid4
 from app.database import get_session
 from log import get_logger
 from models.database.prompts import Prompt, PromptVersion
-from prompts.exceptions import PromptNotFoundError
+from prompts.exceptions import PromptNotFoundError, PromptVersionNotFoundError
 from prompts.template import validate_template
 
 logger = get_logger(__name__)
@@ -62,18 +62,17 @@ def get_prompt(prompt_id: str, version: Optional[int] = None) -> PromptVersion:
         PromptVersion: The matching version row.
 
     Raises:
-        PromptNotFoundError: If the prompt or requested version does not exist.
+        PromptNotFoundError: If the prompt does not exist.
+        PromptVersionNotFoundError: If the requested version does not exist.
 
     """
     with get_session() as session:
+        prompt = session.query(Prompt).filter_by(id=prompt_id).first()
+        if prompt is None:
+            logger.debug("Prompt id=%s not found", prompt_id)
+            raise PromptNotFoundError(prompt_id)
 
-        # Grab default version from Prompt if version is not provided
         if version is None:
-            prompt = session.query(Prompt).filter_by(id=prompt_id).first()
-            if prompt is None:
-                logger.debug("Prompt id=%s not found", prompt_id)
-                raise PromptNotFoundError(f"Prompt id={prompt_id} not found")
-
             version = prompt.default_version
 
         prompt_version = (
@@ -84,9 +83,7 @@ def get_prompt(prompt_id: str, version: Optional[int] = None) -> PromptVersion:
 
         if prompt_version is None:
             logger.debug("Version %s of prompt id=%s not found", version, prompt_id)
-            raise PromptNotFoundError(
-                f"Version {version} of prompt id={prompt_id} not found"
-            )
+            raise PromptVersionNotFoundError(prompt_id, version)
 
         return prompt_version
 
@@ -135,9 +132,7 @@ def update_prompt(
         )
         if max_prompt_version is None:
             logger.debug("No available version found for prompt id=%s", prompt_id)
-            raise PromptNotFoundError(
-                f"No available version found for prompt id={prompt_id}"
-            )
+            raise PromptNotFoundError(prompt_id)
 
         max_version = max_prompt_version.version
 
@@ -156,7 +151,7 @@ def update_prompt(
             prompt = session.query(Prompt).filter_by(id=prompt_id).first()
             if prompt is None:
                 logger.debug("Prompt id=%s not found", prompt_id)
-                raise PromptNotFoundError(f"Prompt id={prompt_id} not found")
+                raise PromptNotFoundError(prompt_id)
 
             prompt.default_version = prompt_version.version
 
@@ -179,7 +174,7 @@ def delete_prompt(prompt_id: str) -> None:
     with get_session() as session:
         prompt = session.query(Prompt).filter_by(id=prompt_id).first()
         if prompt is None:
-            raise PromptNotFoundError(f"Prompt id={prompt_id} not found")
+            raise PromptNotFoundError(prompt_id)
 
         # This cover the situation when FK enforcement is not on
         session.query(PromptVersion).filter_by(prompt_id=prompt_id).delete()
