@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 from pydantic_ai import Agent
-from pydantic_ai.tools import DeferredToolRequests
 
 from agent.capabilities.client_function.factory import ClientFunctionToolFactory
 from agent.capabilities.compaction.factory import CompactionFactory
@@ -42,10 +41,11 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
         ``settings.provider`` and ``settings.model``. MCP servers, shields,
         skills, knowledge sources, client function tools, compaction, and
         step persistence are attached as capabilities from the same
-        settings. A factory result of ``None`` is omitted. Client function
-        tools are deferred for the client to run, so the output type includes
-        DeferredToolRequests when any are present. Configuration must
-        already be loaded.
+        settings. A factory result of ``None`` is omitted. The output type
+        comes from the output settings (``text.format``) and includes
+        DeferredToolRequests when client function tools are present, since
+        those are deferred for the client to run. Configuration must already
+        be loaded.
 
         Parameters:
             settings: Provider, model, instructions, and capability settings
@@ -88,8 +88,10 @@ class AgentFactory:  # pylint: disable=too-few-public-methods
         ]
 
         model_settings = settings.model_settings.to_model_settings()
-        output_type: Any = (
-            [str, DeferredToolRequests] if settings.client_function_tools else str
+        # text.format decides the output contract (LCORE-4717); client function
+        # tools add deferred tool requests to it so a call can end the run.
+        output_type = settings.output.output_type_for(
+            model.profile, client_function_tools=bool(settings.client_function_tools)
         )
 
         return Agent(
