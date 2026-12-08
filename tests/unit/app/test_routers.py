@@ -20,7 +20,7 @@ from app.endpoints import (
     mcp_auth,
     mcp_servers,
     metrics,
-    models,
+    models_registry,
     prompts,
     query,
     rags,
@@ -130,7 +130,7 @@ def test_include_routers() -> None:
     assert len(app.routers) == 25
     assert root.router in app.get_routers()
     assert info.router in app.get_routers()
-    assert models.router in app.get_routers()
+    assert models_registry.router in app.get_routers()
     assert tools.router in app.get_routers()
     assert mcp_auth.router in app.get_routers()
     assert mcp_servers.router in app.get_routers()
@@ -173,7 +173,7 @@ def test_check_prefixes() -> None:
     assert len(app.routers) == 25
     assert app.get_router_prefix(root.router) == ""
     assert app.get_router_prefix(info.router) == "/v1"
-    assert app.get_router_prefix(models.router) == "/v1"
+    assert app.get_router_prefix(models_registry.router) == "/v1"
     assert app.get_router_prefix(tools.router) == "/v1"
     assert app.get_router_prefix(mcp_auth.router) == "/v1"
     assert app.get_router_prefix(mcp_servers.router) == "/v1"

@@ -15,7 +15,7 @@ from app.endpoints import (
     mcp_auth,
     mcp_servers,
     metrics,
-    models,
+    models_registry,
     prompts,
     # Query endpoints for Response API support
     query,
@@ -52,7 +52,7 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(root.router)
 
     app.include_router(info.router, prefix="/v1")
-    app.include_router(models.router, prefix="/v1")
+    app.include_router(models_registry.router, prefix="/v1")
     app.include_router(tools.router, prefix="/v1")
     app.include_router(mcp_auth.router, prefix="/v1")
     app.include_router(mcp_servers.router, prefix="/v1")
