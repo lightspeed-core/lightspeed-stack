@@ -7,6 +7,7 @@ from pytest_mock import MockerFixture, MockType
 from agent.factory import AgentFactory
 from agent.types.settings import AgentModelSettings, AgentSettings
 from agent.types.settings.client_function import ClientFunctionToolSettings
+from models.common.agents import AgentRunDeps
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
@@ -17,6 +18,21 @@ from providers.inference.errors import (
 def _patch_agent(mocker: MockerFixture) -> MockType:
     """Replace Agent so the constructor call can be asserted."""
     return mocker.patch("agent.factory.Agent")
+
+
+def _patch_model(mocker: MockerFixture, model: object) -> tuple[MockType, MockType]:
+    """Load a stub model instance for the stored catalog ids.
+
+    Returns:
+        The patched registry and provider mocks used for catalog lookup.
+
+    """
+    provider = mocker.Mock()
+    provider.get_model_instance.return_value = model
+    registry = mocker.Mock()
+    registry.get_provider.return_value = provider
+    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    return registry, provider
 
 
 def _patch_factories(  # pylint: disable=too-many-arguments
@@ -70,10 +86,8 @@ async def test_create_agent_assembles_resolved_capabilities(
 ) -> None:
     """The agent receives the resolved model and every capability that was built."""
     model = mocker.Mock()
-    registry = mocker.Mock()
-    registry.resolve_model_instance.return_value = model
-    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
     agent_cls = _patch_agent(mocker)
+    registry, provider = _patch_model(mocker, model)
     mcp_capability = mocker.Mock()
     shield_capability = mocker.Mock()
     skill_capability = mocker.Mock()
@@ -100,7 +114,8 @@ async def test_create_agent_assembles_resolved_capabilities(
     result = await AgentFactory.create_agent(settings)
 
     assert result is agent_cls.return_value
-    registry.resolve_model_instance.assert_called_once_with("llm", "openai", "gpt")
+    registry.get_provider.assert_called_once_with("openai")
+    provider.get_model_instance.assert_called_once_with("gpt", "llm")
     factories["mcp"].assert_awaited_once_with(settings.mcp_servers)
     factories["shields"].assert_called_once_with(settings.shields)
     factories["skills"].assert_called_once_with(settings.skills)
@@ -113,6 +128,7 @@ async def test_create_agent_assembles_resolved_capabilities(
         model_settings=None,
         instructions="Be helpful",
         output_type=str,
+        deps_type=AgentRunDeps,
         capabilities=[
             mcp_capability,
             shield_capability,
@@ -130,20 +146,25 @@ async def test_create_agent_omits_capabilities_that_were_not_built(
     mocker: MockerFixture,
 ) -> None:
     """Empty factory lists and ``None`` results are not passed to the agent."""
-    registry = mocker.Mock()
-    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    model = mocker.Mock()
     agent_cls = _patch_agent(mocker)
+    _patch_model(mocker, model)
     _patch_factories(mocker)
 
-    result = await AgentFactory.create_agent(AgentSettings())
+    result = await AgentFactory.create_agent(
+        AgentSettings(
+            provider="openai",
+            model="gpt",
+        )
+    )
 
     assert result is agent_cls.return_value
-    registry.resolve_model_instance.assert_called_once_with("llm", None, None)
     agent_cls.assert_called_once_with(
-        model=registry.resolve_model_instance.return_value,
+        model=model,
         model_settings=None,
         instructions=None,
         output_type=str,
+        deps_type=AgentRunDeps,
         capabilities=[],
     )
 
@@ -153,11 +174,13 @@ async def test_create_agent_passes_converted_model_settings(
     mocker: MockerFixture,
 ) -> None:
     """Generation settings are mapped and passed through; loop limits are not."""
-    registry = mocker.Mock()
-    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    model = mocker.Mock()
     agent_cls = _patch_agent(mocker)
+    _patch_model(mocker, model)
     _patch_factories(mocker)
     settings = AgentSettings(
+        provider="openai",
+        model="gpt",
         model_settings=AgentModelSettings(
             max_output_tokens=64,
             temperature=0.2,
@@ -175,7 +198,7 @@ async def test_create_agent_passes_converted_model_settings(
     await AgentFactory.create_agent(settings)
 
     agent_cls.assert_called_once_with(
-        model=registry.resolve_model_instance.return_value,
+        model=model,
         model_settings={
             "max_tokens": 64,
             "temperature": 0.2,
@@ -187,6 +210,7 @@ async def test_create_agent_passes_converted_model_settings(
             "openai_text_verbosity": "low",
         },
         instructions=None,
+        deps_type=AgentRunDeps,
         output_type=str,
         capabilities=[],
     )
@@ -197,22 +221,25 @@ async def test_create_agent_defers_client_function_tools(
     mocker: MockerFixture,
 ) -> None:
     """Client function tools become a capability and allow deferred output."""
-    registry = mocker.Mock()
-    mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
+    model = mocker.Mock()
     agent_cls = _patch_agent(mocker)
+    _patch_model(mocker, model)
     client_function_capability = mocker.Mock()
     factories = _patch_factories(mocker, client_function=client_function_capability)
     settings = AgentSettings(
-        client_function_tools=[ClientFunctionToolSettings(name="lookup")]
+        provider="openai",
+        model="gpt",
+        client_function_tools=[ClientFunctionToolSettings(name="lookup")],
     )
 
     await AgentFactory.create_agent(settings)
 
     factories["client_function"].assert_called_once_with(settings.client_function_tools)
     agent_cls.assert_called_once_with(
-        model=registry.resolve_model_instance.return_value,
+        model=model,
         model_settings=None,
         instructions=None,
+        deps_type=AgentRunDeps,
         output_type=[str, DeferredToolRequests],
         capabilities=[client_function_capability],
     )
@@ -227,19 +254,28 @@ async def test_create_agent_defers_client_function_tools(
         ModelTypeNotSupportedError("llm", "openai"),
     ],
 )
-async def test_unresolved_model_raises_runtime_error(
+async def test_create_agent_propagates_provider_resolution_errors(
     mocker: MockerFixture, error: Exception
 ) -> None:
-    """Provider and model lookup failures become a RuntimeError and stop assembly."""
+    """Provider and model lookup failures propagate and skip agent construction."""
+    agent_cls = _patch_agent(mocker)
+    provider = mocker.Mock()
     registry = mocker.Mock()
-    registry.resolve_model_instance.side_effect = error
+    registry.get_provider.return_value = provider
     mocker.patch("agent.factory.ProviderRegistry", return_value=registry)
-    factories = _patch_factories(mocker)
-    settings = AgentSettings(provider="openai", model="granite")
 
-    with pytest.raises(RuntimeError, match=r"provider=openai model=granite") as raised:
+    if isinstance(error, ProviderNotFoundError):
+        registry.get_provider.side_effect = error
+    else:
+        provider.get_model_instance.side_effect = error
+
+    _patch_factories(mocker)
+    settings = AgentSettings(
+        provider="openai",
+        model="granite",
+    )
+
+    with pytest.raises(type(error)):
         await AgentFactory.create_agent(settings)
 
-    assert raised.value.__cause__ is error
-    for factory in factories.values():
-        factory.assert_not_called()
+    agent_cls.assert_not_called()

@@ -8,7 +8,8 @@ from typing import Optional
 from configuration import configuration
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
-from utils.query import extract_provider_and_model_from_model_id
+from providers.inference.registry import ProviderRegistry
+from providers.inference.resolve import parse_responses_model_field
 
 
 @dataclass
@@ -23,9 +24,8 @@ class CompactionSettings:
     def from_query_request(cls, request: QueryRequest) -> CompactionSettings:
         """Build compaction settings from a query and loaded configuration.
 
-        The query selects the provider and model. Omitted values fall back to
-        the configured inference defaults. ``enabled`` comes from compaction
-        configuration.
+        Provider and model use the same registry resolution as inference.
+        ``enabled`` comes from compaction configuration.
 
         Parameters:
             request: Incoming query.
@@ -34,19 +34,22 @@ class CompactionSettings:
             Compaction settings for the query.
 
         """
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", request.provider, request.model
+        )
         return cls(
             enabled=configuration.compaction.enabled,
-            provider=request.provider or configuration.inference.default_provider,
-            model=request.model or configuration.inference.default_model,
+            provider=provider,
+            model=model,
         )
 
     @classmethod
     def from_responses_request(cls, request: ResponsesRequest) -> CompactionSettings:
         """Build compaction settings from a Responses request and configuration.
 
-        ``model`` is ``provider/model``. A missing provider or model falls
-        back to the configured inference default. ``enabled`` comes from
-        compaction configuration.
+        ``model`` is ``provider/model``. Resolution matches inference: explicit
+        ids, then conversation last-used, then configured defaults.
+        ``enabled`` comes from compaction configuration.
 
         Parameters:
             request: Incoming Responses request.
@@ -55,9 +58,12 @@ class CompactionSettings:
             Compaction settings for the request.
 
         """
-        provider, model = extract_provider_and_model_from_model_id(request.model or "")
+        provider_id, catalog_model = parse_responses_model_field(request.model)
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", provider_id, catalog_model, request.conversation
+        )
         return cls(
             enabled=configuration.compaction.enabled,
-            provider=provider or configuration.inference.default_provider,
-            model=model or configuration.inference.default_model,
+            provider=provider,
+            model=model,
         )

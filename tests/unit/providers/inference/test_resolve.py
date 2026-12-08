@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from providers.inference.resolve import configured_defaults, conversation_last_used
+from providers.inference.resolve import (
+    configured_defaults,
+    conversation_last_used,
+    parse_responses_model_field,
+)
 
 
 def test_conversation_last_used_returns_none_without_conversation_id() -> None:
@@ -53,3 +57,13 @@ def test_configured_defaults_soft_skips_unset(mocker: Any) -> None:
     )
 
     assert configured_defaults() is None
+
+
+def test_parse_responses_model_field_returns_none_pair_when_omitted() -> None:
+    """Omitted Responses model field parses to a pair of Nones."""
+    assert parse_responses_model_field(None) == (None, None)
+
+
+def test_parse_responses_model_field_splits_provider_and_name() -> None:
+    """Explicit Responses model values split on the first slash."""
+    assert parse_responses_model_field("watsonx/granite") == ("watsonx", "granite")
