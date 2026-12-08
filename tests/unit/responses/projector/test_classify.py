@@ -15,18 +15,18 @@ def _mcp_groups(tool_name: str) -> dict[str, str] | None:
 
 
 class TestParseMcpToolName:
-    """_parse_mcp_tool_name decodes prefix_tools(f"mcp:{label}:") names."""
+    """_parse_mcp_tool_name decodes prefix_tools(f"mcp__{label}_") names."""
 
     def test_label_and_bare_name(self) -> None:
-        """mcp:{label}:_{bare} yields the server label and MCP tool name."""
-        assert _mcp_groups("mcp:jira:_create_issue") == {
+        """mcp__{label}__{bare} yields the server label and MCP tool name."""
+        assert _mcp_groups("mcp__jira__create_issue") == {
             "label": "jira",
             "bare": "create_issue",
         }
 
     def test_underscores_in_label_and_bare_name(self) -> None:
         """Underscores inside the label or bare name stay part of that field."""
-        assert _mcp_groups("mcp:my_jira:_run_query_v2") == {
+        assert _mcp_groups("mcp__my_jira__run_query_v2") == {
             "label": "my_jira",
             "bare": "run_query_v2",
         }
@@ -36,13 +36,13 @@ class TestParseMcpToolName:
         assert _parse_mcp_tool_name("mcp_create_issue") is None
 
     def test_missing_separator_is_not_mcp(self) -> None:
-        """A colon without the PAI underscore join is not MCP."""
-        assert _parse_mcp_tool_name("mcp:jira:create_issue") is None
+        """A single underscore between label and bare name is not MCP."""
+        assert _parse_mcp_tool_name("mcp__jira_create_issue") is None
 
     def test_empty_label_or_bare_name_is_not_mcp(self) -> None:
         """Both the label and bare name must be non-empty."""
-        assert _parse_mcp_tool_name("mcp::_create_issue") is None
-        assert _parse_mcp_tool_name("mcp:jira:_") is None
+        assert _parse_mcp_tool_name("mcp____create_issue") is None
+        assert _parse_mcp_tool_name("mcp__jira__") is None
 
 
 class TestMcpToolName:
@@ -50,7 +50,7 @@ class TestMcpToolName:
 
     def test_strips_namespace_and_label(self) -> None:
         """The item name is the bare MCP tool, not the PAI-prefixed string."""
-        assert mcp_tool_name("mcp:jira:_create_issue") == "create_issue"
+        assert mcp_tool_name("mcp__jira__create_issue") == "create_issue"
 
     def test_unprefixed_name_is_unchanged(self) -> None:
         """Non-MCP names pass through for callers that do not pre-classify."""
@@ -68,13 +68,13 @@ class TestClassifyTool:
 
     def test_prefixed_mcp_tool(self) -> None:
         """Encoded MCP names project as mcp_call with the parsed server label."""
-        kind, label = classify_tool("mcp:jira:_create_issue")
+        kind, label = classify_tool("mcp__jira__create_issue")
         assert kind is ProjectedToolKind.MCP
         assert label == "jira"
 
     def test_prefixed_mcp_tool_with_underscore_label(self) -> None:
-        """Labels may contain underscores; the first :_ is the split."""
-        kind, label = classify_tool("mcp:my_jira:_lookup_topic")
+        """Labels may contain underscores; the first __ is the split."""
+        kind, label = classify_tool("mcp__my_jira__lookup_topic")
         assert kind is ProjectedToolKind.MCP
         assert label == "my_jira"
 
@@ -85,7 +85,7 @@ class TestClassifyTool:
         assert label is None
 
     def test_legacy_mcp_prefix_is_function(self) -> None:
-        """mcp_ without mcp:{label}:_ is a generic function, not MCP."""
+        """mcp_ without mcp__{label}__ is a generic function, not MCP."""
         kind, label = classify_tool("mcp_create_issue")
         assert kind is ProjectedToolKind.FUNCTION
         assert label is None

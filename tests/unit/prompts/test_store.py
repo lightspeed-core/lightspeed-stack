@@ -1,19 +1,14 @@
 """Unit tests for prompts store operations."""
 
-from collections.abc import Generator
-from contextlib import contextmanager
-from typing import Literal, Optional, overload
-
 import pytest
-from pytest_mock import MockerFixture
-from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import Session
 
-from models.database.base import Base
 from models.database.prompts import Prompt, PromptVersion
-from prompts.exceptions import PromptNotFoundError, PromptValidationError
+from prompts.exceptions import (
+    PromptNotFoundError,
+    PromptValidationError,
+    PromptVersionNotFoundError,
+)
 from prompts.store import (
     create_prompt,
     delete_prompt,
@@ -21,125 +16,21 @@ from prompts.store import (
     list_prompts,
     update_prompt,
 )
+from tests.unit.prompts.conftest import (
+    CATALOG_PROMPT_NAME,
+    CATALOG_TEMPLATE_V1,
+    CATALOG_TEMPLATE_V2,
+    CATALOG_VARIABLES_V1,
+    CATALOG_VARIABLES_V2,
+    seed_catalog_prompt,
+)
 
 DUMMY_CREATE_PROMPT_PARAMS = (
-    "test-prompt",
-    "Hello {{name}}! {{greeting}}!",
-    ["name", "greeting"],
+    CATALOG_PROMPT_NAME,
+    CATALOG_TEMPLATE_V1,
+    CATALOG_VARIABLES_V1,
 )
-DUMMY_UPDATE_PROMPT_PARAMS = ("{{a}} {{b}}", ["a", "b"])
-DUMMY_ID = "pmpt_testing"
-
-
-@overload
-def _setup_db(
-    session: Session,
-    with_v2: Literal[True],
-) -> tuple[Prompt, PromptVersion, PromptVersion]: ...
-
-
-@overload
-def _setup_db(
-    session: Session, with_v2: Literal[False] = False
-) -> tuple[Prompt, PromptVersion, None]: ...
-
-
-def _setup_db(
-    session: Session, with_v2: bool = False
-) -> tuple[Prompt, PromptVersion, Optional[PromptVersion]]:
-    """Insert a Prompt with one or two versions for test setup.
-
-    Parameters:
-        session: Active database session.
-        with_v2: If True, also insert a second version.
-
-    Returns:
-        A tuple of (Prompt, PromptVersion v1, PromptVersion v2 or None).
-
-    """
-    name, template_v1, variables_v1 = DUMMY_CREATE_PROMPT_PARAMS
-    template_v2, variables_v2 = DUMMY_UPDATE_PROMPT_PARAMS
-    version = 1
-
-    prompt = Prompt(id=DUMMY_ID, name=name, default_version=version)
-    prompt_version_v1 = PromptVersion(
-        prompt_id=DUMMY_ID,
-        version=version,
-        template=template_v1,
-        variables=variables_v1,
-    )
-
-    session.add(prompt)
-    session.add(prompt_version_v1)
-    session.commit()
-
-    session.refresh(prompt)
-    session.refresh(prompt_version_v1)
-
-    if with_v2:
-        prompt_version_v2 = PromptVersion(
-            prompt_id=DUMMY_ID,
-            version=version + 1,
-            template=template_v2,
-            variables=variables_v2,
-        )
-        session.add(prompt_version_v2)
-        session.commit()
-        session.refresh(prompt_version_v2)
-
-        return (prompt, prompt_version_v1, prompt_version_v2)
-
-    return (prompt, prompt_version_v1, None)
-
-
-@pytest.fixture(name="sqlite_engine")
-def sqlite_engine_fixture() -> Generator[Engine, None, None]:
-    """Provide an in-memory SQLite engine with all tables created.
-
-    Yields:
-        Engine: A SQLAlchemy Engine bound to an in-memory SQLite database with
-        tables created from Base.metadata.
-
-    """
-    engine = create_engine(
-        "sqlite:///:memory:",
-        echo=False,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture(name="db_session")
-def db_session_fixture(
-    mocker: MockerFixture, sqlite_engine: Engine
-) -> Generator[Session, None, None]:
-    """Provide a database session for tests.
-
-    Parameters:
-        sqlite_engine: In-memory SQLite engine fixture.
-
-    Yields:
-        Session: A SQLAlchemy Session bound to the test engine.
-
-    """
-    session_factory = sessionmaker(
-        autocommit=False, autoflush=False, bind=sqlite_engine
-    )
-    session = session_factory()
-
-    @contextmanager
-    def mock_get_session() -> Generator[Session, None, None]:
-        yield session
-
-    mocker.patch("prompts.store.get_session", mock_get_session)
-
-    try:
-        yield session
-    finally:
-        session.close()
+DUMMY_UPDATE_PROMPT_PARAMS = (CATALOG_TEMPLATE_V2, CATALOG_VARIABLES_V2)
 
 
 class TestPromptStoreOperation:
@@ -191,7 +82,8 @@ class TestPromptStoreOperation:
 
     def test_get_prompt(self, db_session: Session) -> None:
         """Test retrieving a prompt by default version and by explicit version."""
-        prompt, expected_pv_v1, expected_pv_v2 = _setup_db(db_session, True)
+        prompt, expected_pv_v1, expected_pv_v2 = seed_catalog_prompt(db_session, True)
+        assert expected_pv_v2 is not None
 
         # Version 1
         prompt_version_v1 = get_prompt(prompt.id)
@@ -209,26 +101,38 @@ class TestPromptStoreOperation:
         assert prompt_version_v2.prompt_id == expected_pv_v2.prompt_id
 
     def test_get_prompt_with_invalid_version(self, db_session: Session) -> None:
-        """Test retrieving a nonexistent version raises PromptNotFoundError."""
-        prompt, _, _ = _setup_db(db_session)
+        """Test retrieving a nonexistent version raises PromptVersionNotFoundError."""
+        prompt, _, _ = seed_catalog_prompt(db_session)
 
         with pytest.raises(
-            PromptNotFoundError, match=r"Version \d+ of prompt id=\bpmpt_\w+ not found"
+            PromptVersionNotFoundError,
+            match=r"Version \d+ of prompt id=\bpmpt_\w+ not found",
         ):
             get_prompt(prompt.id, 101)
 
     def test_get_prompt_with_nonexistent_id(self, db_session: Session) -> None:
         """Test retrieving a prompt with a nonexistent id raises PromptNotFoundError."""
-        _setup_db(db_session)
+        seed_catalog_prompt(db_session)
 
         with pytest.raises(
             PromptNotFoundError, match=r"Prompt id=\bpmpt_\w+ not found"
         ):
             get_prompt("pmpt_nonexistent")
 
+    def test_get_prompt_missing_id_with_explicit_version(
+        self, db_session: Session
+    ) -> None:
+        """Missing prompt id yields PromptNotFoundError even when version is set."""
+        seed_catalog_prompt(db_session)
+
+        with pytest.raises(
+            PromptNotFoundError, match=r"Prompt id=\bpmpt_\w+ not found"
+        ):
+            get_prompt("pmpt_nonexistent", 2)
+
     def test_update_prompt(self, db_session: Session) -> None:
         """Test updating a prompt appends an immutable version and optionally sets default."""
-        prompt, pv_1, _ = _setup_db(db_session)
+        prompt, pv_1, _ = seed_catalog_prompt(db_session)
         template_v2, variables_v2 = DUMMY_UPDATE_PROMPT_PARAMS
 
         # Since the session is not closed during the entire test, we need to save the values
@@ -270,13 +174,12 @@ class TestPromptStoreOperation:
         self, db_session: Session
     ) -> None:
         """Test updating a prompt with no existing versions raises PromptNotFoundError."""
-        prompt, _, _ = _setup_db(db_session)
+        prompt, _, _ = seed_catalog_prompt(db_session)
 
         db_session.query(PromptVersion).filter_by(prompt_id=prompt.id).delete()
 
         with pytest.raises(
-            PromptNotFoundError,
-            match=r"No available version found for prompt id=\bpmpt_\w+",
+            PromptNotFoundError, match=r"Prompt id=\bpmpt_\w+ not found"
         ):
             update_prompt(prompt.id, "{{x}} {{y}}", ["x", "y"])
 
@@ -284,7 +187,7 @@ class TestPromptStoreOperation:
         self, db_session: Session
     ) -> None:
         """Test updating with default=True when prompt is deleted raises PromptNotFoundError."""
-        prompt, _, _ = _setup_db(db_session)
+        prompt, _, _ = seed_catalog_prompt(db_session)
 
         db_session.query(Prompt).filter_by(id=prompt.id).delete()
 
@@ -295,21 +198,21 @@ class TestPromptStoreOperation:
 
     def test_update_prompt_with_duplicate_variables(self, db_session: Session) -> None:
         """Test updating a prompt with duplicate variables raises PromptValidationError."""
-        prompt, _, _ = _setup_db(db_session)
+        prompt, _, _ = seed_catalog_prompt(db_session)
 
         with pytest.raises(PromptValidationError, match="duplicate names"):
             update_prompt(prompt.id, "{{x}} {{x}}", ["x", "x"])
 
     def test_update_prompt_with_empty_template(self, db_session: Session) -> None:
         """Test updating a prompt with empty template raises PromptValidationError."""
-        prompt, _, _ = _setup_db(db_session)
+        prompt, _, _ = seed_catalog_prompt(db_session)
 
         with pytest.raises(PromptValidationError, match="must not be empty"):
             update_prompt(prompt.id, "", ["x"])
 
     def test_list_prompts(self, db_session: Session) -> None:
         """Test listing prompts returns all prompt identities."""
-        _setup_db(db_session, True)
+        seed_catalog_prompt(db_session, True)
 
         prompts = list_prompts()
 
@@ -340,7 +243,7 @@ class TestPromptStoreOperation:
 
     def test_delete_prompt(self, db_session: Session) -> None:
         """Test deleting a prompt removes the prompt and all its versions."""
-        prompt, _, _ = _setup_db(db_session, True)
+        prompt, _, _ = seed_catalog_prompt(db_session, True)
 
         prompt_counts = db_session.query(Prompt).filter_by(id=prompt.id).count()
         prompt_version_counts = (
@@ -364,7 +267,7 @@ class TestPromptStoreOperation:
         self, db_session: Session
     ) -> None:
         """Test deleting a nonexistent prompt raises PromptNotFoundError."""
-        _setup_db(db_session)
+        seed_catalog_prompt(db_session)
 
         with pytest.raises(
             PromptNotFoundError, match=r"Prompt id=\bpmpt_\w+ not found"

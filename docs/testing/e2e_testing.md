@@ -72,8 +72,8 @@ tests/e2e/
 tests/e2e-prow/
 └── rhoai/                       # RHOAI / OpenShift E2E
     ├── run-tests.sh             # Entry to run E2E in Prow
-    ├── pipeline.sh              # UNMAINTAINED: classic two-pod vLLM + behave
-    ├── pipeline-konflux.sh      # Konflux: library-mode LCS pod + run-ci.yaml + behave
+    ├── pipeline.sh              # Konflux RHOAI entry: vLLM on cluster + library-mode E2E
+    ├── pipeline-konflux.sh      # Library-mode LCS deploy + behave (called from pipeline.sh / OpenAI Tekton)
     ├── pipeline-services.sh     # Services for Prow (vLLM OGX image + LCS)
     ├── pipeline-services-konflux.sh  # Konflux: library-mode lightspeed-stack pod only
     ├── pipeline-vllm.sh         # vLLM cluster setup (called from pipeline.sh)
@@ -319,10 +319,14 @@ Configs live under `tests/e2e/configuration/library-mode/`.
 `llama-stack-config` still holds the synthesis profile `run.yaml` mounted into
 the LCS pod.
 
+**Konflux RHOAI** (`.tekton/integration-tests/pipeline/lightspeed-stack-rhoai-test.yaml`)
+provisions a GPU HyperShift cluster and runs **`pipeline.sh`** (operators, KServe vLLM,
+then `pipeline-konflux.sh` with `run-rhoai.yaml` and
+`library-mode/lightspeed-stack-rhoai.yaml`).
+
 `before_all` sets `context.deployment_mode` and `context.is_library_mode` from
 `E2E_DEPLOYMENT_MODE` (default `library`). Scenario YAML on the runner uses
-`library-mode/` when `RUNNING_PROW` is set. Classic `pipeline.sh` (two-pod vLLM)
-is **unmaintained** until follow-up work removes or rewires it.
+`library-mode/` when `RUNNING_PROW` is set. RHOAI Konflux uses `pipeline.sh` (library mode only).
 
 ---
 
@@ -335,6 +339,8 @@ All tag behaviour is implemented in **`features/environment.py`**: the hooks (`b
 | Tag                             | Effect                                                                                                                                                  |
 |---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `@skip`                         | Scenario is skipped (reason: "Marked with @skip"). Use for broken or WIP scenarios.                                                                     |
+| `@vllm-matrix`                  | RHEL AI Konflux allowlist (`E2E_BEHAVE_TAG_EXPR`). OpenAI Konflux ignores this tag and runs `--tags=-skip`.                                            |
+| `@skip-on-vllm`                 | Runtime skip when `E2E_DEFAULT_PROVIDER_OVERRIDE=vllm`. Compatibility, not the RHEL budget filter.                                                      |
 | `@konflux-only`                 | Skipped unless `E2E_KONFLUX_E2E=1`. Used by `okp_rag.feature`.                                                                           |
 | `@cfg_okp`                      | OKP Solr RAG. Konflux deploys OKP in `before_feature`. Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally).            |
 | `@local`                        | Skipped unless running in "local" mode (context flag).                                                                                                  |

@@ -1,8 +1,9 @@
-"""Tests for conversation HTTP exception mappings."""
+"""Tests for domain HTTP exception mappings."""
 
 import pytest
 
 from app.exceptions.mappings.conversations import CONVERSATION_HTTP_MAPPINGS
+from app.exceptions.mappings.prompts import PROMPT_HTTP_MAPPINGS
 from conversations.display_history.errors import (
     ConversationAccessDeniedError,
     ConversationHistoryDatabaseError,
@@ -16,13 +17,24 @@ from models.api.responses.error import (
     ForbiddenResponse,
     InternalServerErrorResponse,
     NotFoundResponse,
+    UnprocessableEntityResponse,
 )
 from models.api.responses.error.bases import AbstractErrorResponse
+from prompts.exceptions import (
+    InvalidPromptIdError,
+    PromptError,
+    PromptNotFoundError,
+    PromptRenderError,
+    PromptValidationError,
+    PromptVersionNotFoundError,
+)
 from tests.unit.app.exceptions.helpers import (
     CONVERSATION_ID,
+    PROMPT_ID,
     RESPONSE_ID,
     USER_ID,
     UnmappedConversationHistoryError,
+    UnmappedPromptError,
     http_request,
 )
 
@@ -110,3 +122,70 @@ def test_exact_type_lookup_skips_unmapped_types(
 ) -> None:
     """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
     assert exc_type not in CONVERSATION_HTTP_MAPPINGS
+
+
+class _DerivedPromptNotFound(PromptNotFoundError):
+    """Test-only subclass of a mapped prompt exception."""
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            PromptNotFoundError(PROMPT_ID),
+            NotFoundResponse(resource="prompt", resource_id=PROMPT_ID),
+        ),
+        (
+            PromptVersionNotFoundError(PROMPT_ID, 9),
+            NotFoundResponse.prompt_version(prompt_id=PROMPT_ID, version=9),
+        ),
+        (
+            InvalidPromptIdError("not_a_prompt_id"),
+            BadRequestResponse(resource="prompt", resource_id="not_a_prompt_id"),
+        ),
+        (
+            PromptValidationError("The template must not be empty"),
+            UnprocessableEntityResponse(
+                response="Invalid attribute value",
+                cause="The template must not be empty",
+            ),
+        ),
+        (
+            PromptRenderError("Missing variables: {'age'}"),
+            UnprocessableEntityResponse(
+                response="Invalid attribute value",
+                cause="Missing variables: {'age'}",
+            ),
+        ),
+    ],
+    ids=[
+        "prompt_not_found",
+        "prompt_version_not_found",
+        "invalid_prompt_id",
+        "prompt_validation",
+        "prompt_render",
+    ],
+)
+def test_prompt_mapping_matches_api_contract(
+    exc: PromptError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped prompt exception rebuilds the matching OpenAPI error model."""
+    actual = PROMPT_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [
+        PromptError,
+        UnmappedPromptError,
+        _DerivedPromptNotFound,
+    ],
+    ids=["base", "unmapped_subclass", "mapped_parent_subclass"],
+)
+def test_prompt_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[PromptError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in PROMPT_HTTP_MAPPINGS

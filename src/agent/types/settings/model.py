@@ -10,6 +10,7 @@ from pydantic_ai.settings import ModelSettings, ThinkingLevel, ToolChoice, ToolO
 from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import UsageLimits
 
+from configuration import configuration
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from responses.models import (
@@ -97,6 +98,7 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
             Model settings extracted from the request.
 
         """
+        max_infer_iters, max_tool_calls = _effective_inference_loop_limits(request)
         thinking: Optional[ThinkingLevel] = None
         reasoning_summary: Optional[ReasoningSummary] = None
         if request.reasoning is not None:
@@ -121,8 +123,8 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
             thinking=thinking,
             reasoning_summary=reasoning_summary,
             text_verbosity=text_verbosity,
-            max_tool_calls=request.max_tool_calls,
-            max_infer_iters=request.max_infer_iters,
+            max_tool_calls=max_tool_calls,
+            max_infer_iters=max_infer_iters,
             tool_choice=_tool_choice_from_request(request.tool_choice),
         )
 
@@ -323,3 +325,16 @@ def _allowed_tool_names(tools: list[dict[str, Any]]) -> list[str]:
         elif tool.get("type") == "file_search":
             names.append(_KNOWLEDGE_TOOL_NAME)
     return names
+
+
+def _effective_inference_loop_limits(
+    request: ResponsesRequest,
+) -> tuple[Optional[int], Optional[int]]:
+    """Apply configured defaults when loop-limit fields were omitted."""
+    max_infer_iters = request.max_infer_iters
+    max_tool_calls = request.max_tool_calls
+    if "max_infer_iters" not in request.model_fields_set:
+        max_infer_iters = configuration.inference.max_infer_iters
+    if "max_tool_calls" not in request.model_fields_set:
+        max_tool_calls = configuration.inference.max_tool_calls
+    return max_infer_iters, max_tool_calls

@@ -1,6 +1,6 @@
 """Prow/OpenShift-specific utility functions for E2E tests.
 
-This module contains all functions that interact with OpenShift via the `oc` CLI
+This one module contains all functions that interact with OpenShift via the `oc` CLI
 and are only used when running tests in the Prow CI environment.
 """
 
@@ -190,17 +190,58 @@ def remove_configmap_backup(backup_key: str) -> None:
         print(f"ConfigMap backup {backup_key} removed from memory")
 
 
+_VLLM_PROVIDER_BLOCK = """    - type: vllm
+      id: vllm
+      skip_model_discovery: true
+      config:
+        base_url: ${env.VLLM_URL}/v1
+        api_key: ${env.VLLM_API_KEY}
+      allowed_models:
+        - name: ${env.VLLM_MODEL}
+          provider_model_id: ${env.VLLM_MODEL}
+          model_type: llm
+"""
+
+
+def _has_vllm_inference_provider(content: str) -> bool:
+    """Return whether the YAML already defines a vLLM inference provider entry."""
+    return bool(re.search(r"^\s+-\s+type:\s+vllm\s*$", content, re.MULTILINE))
+
+
+def _inject_vllm_inference_provider(content: str) -> str:
+    """Prepend a vLLM provider under ``inference.providers`` when absent.
+
+    RHOAI/RHEL AI matrices override ``default_provider`` to ``vllm`` for configs
+    that only list OpenAI; without a matching provider block, LCS startup raises
+    ``DefaultModelNotAvailableError`` after the pod is restarted.
+    """
+    match = re.search(
+        r"(^inference:\s*\n(?:  .*\n)*?  providers:\s*\n)",
+        content,
+        re.MULTILINE,
+    )
+    if match is None:
+        return content
+    insert_at = match.end()
+    return content[:insert_at] + _VLLM_PROVIDER_BLOCK + content[insert_at:]
+
+
 def _apply_inference_overrides(content: str) -> str:
     """Override inference defaults from E2E env vars if set.
 
     When E2E_DEFAULT_MODEL_OVERRIDE or E2E_DEFAULT_PROVIDER_OVERRIDE are set,
     patch the YAML content so every config swap uses the correct model/provider
     for the current environment (e.g. vLLM instead of OpenAI in RHOAI Prow).
+
+    When the provider override is ``vllm``, also inject the standard vLLM provider
+    block if the target config does not already define one.
     """
     model = os.getenv("E2E_DEFAULT_MODEL_OVERRIDE")
     provider = os.getenv("E2E_DEFAULT_PROVIDER_OVERRIDE")
     if not model and not provider:
         return content
+    if provider == "vllm" and not _has_vllm_inference_provider(content):
+        content = _inject_vllm_inference_provider(content)
     if model:
         content = re.sub(r"(default_model:\s*).*", rf"\g<1>{model}", content)
     if provider:

@@ -11,6 +11,7 @@ Feature: A2A protocol full-flow tests
       And The service uses the lightspeed-stack-a2a.yaml configuration
       And The service is restarted
 
+  @vllm-matrix
   Scenario: Discover the agent and complete one task
     Given I authenticate as "user" user
     When I fetch the A2A agent card from "/.well-known/agent.json"
@@ -28,6 +29,7 @@ Feature: A2A protocol full-flow tests
       And The A2A task state is "completed"
       And The A2A artifact text contains "Paris"
 
+  @vllm-matrix
   Scenario: Multi-turn conversation keeps context
     Given I authenticate as "user" user
     When I send an A2A "message/send" request

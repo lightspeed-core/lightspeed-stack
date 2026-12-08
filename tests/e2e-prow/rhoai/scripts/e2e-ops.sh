@@ -254,6 +254,40 @@ verify_connectivity() {
 # Command implementations
 # ============================================================================
 
+# Fetch GET /v1/models for restart probes. ``noop`` needs no header;
+# ``noop-with-token`` needs a dummy bearer; ``jwk-token`` (a2a/rbac) needs
+# the mock-jwks admin JWT (dummy bearer is 401).
+_e2e_get_v1_models_json() {
+    local local_port="${1:?port required}"
+    local url="http://127.0.0.1:${local_port}/v1/models"
+    local tmp http_code auth_header token
+
+    tmp=$(mktemp)
+    # shellcheck disable=SC2064
+    trap "rm -f '$tmp'" RETURN
+    http_code=$(curl -sS --max-time 15 -o "$tmp" -w '%{http_code}' "$url" 2>/dev/null) || http_code="000"
+    if [[ "$http_code" == "200" ]]; then
+        cat "$tmp"
+        return 0
+    fi
+
+    auth_header="${E2E_MODELS_PROBE_AUTHORIZATION:-Bearer e2e-restart-probe}"
+    http_code=$(curl -sS --max-time 15 -o "$tmp" -w '%{http_code}' -H "Authorization: ${auth_header}" "$url" 2>/dev/null) \
+        || http_code="000"
+    if [[ "$http_code" == "200" ]]; then
+        cat "$tmp"
+        return 0
+    fi
+
+    token=$(curl -sS --max-time 5 "http://127.0.0.1:${LOCAL_JWKS_PORT:-8000}/tokens" 2>/dev/null \
+        | sed -n 's/.*"admin":[[:space:]]*"\([^"]*\)".*/\1/p')
+    [[ -n "$token" ]] || return 1
+    http_code=$(curl -sS --max-time 15 -o "$tmp" -w '%{http_code}' \
+        -H "Authorization: Bearer ${token}" "$url" 2>/dev/null) || http_code="000"
+    [[ "$http_code" == "200" ]] || return 1
+    cat "$tmp"
+}
+
 # RHEL AI matrix: after LCS restart, wait until /v1/models lists the configured vLLM model.
 _wait_for_vllm_model_in_lcs_registry() {
     if ! oc get secret vllm-url-secret -n "$NAMESPACE" &>/dev/null; then
@@ -267,9 +301,10 @@ _wait_for_vllm_model_in_lcs_registry() {
     local needle="vllm/${model_id}"
     local local_port="${LOCAL_PORT:-8080}"
     echo "[e2e-ops] Waiting for ${needle} in LCS GET /v1/models..."
-    local attempt
+    local attempt models_json
     for ((attempt=1; attempt<=60; attempt++)); do
-        if curl -sf --max-time 15 "http://127.0.0.1:${local_port}/v1/models" 2>/dev/null | grep -Fq "$needle"; then
+        if models_json="$(_e2e_get_v1_models_json "$local_port")" \
+            && grep -Fq "$needle" <<<"$models_json"; then
             echo "[e2e-ops] LCS registry lists ${needle} (attempt ${attempt})"
             return 0
         fi

@@ -2,11 +2,15 @@
 
 ## [__init__.py](__init__.py)
 
-Per-request agent settings derived from a query and loaded configuration.
+Per-request agent settings derived from API requests.
 
 ## [agent.py](agent.py)
 
-Agent settings assembled from a query request.
+Agent settings assembled from a query or Responses request.
+
+## [client_function.py](client_function.py)
+
+Client function tool settings for an agent.
 
 ## [compaction.py](compaction.py)
 
@@ -19,6 +23,10 @@ Knowledge source settings for an agent.
 ## [mcp.py](mcp.py)
 
 MCP server settings for an agent.
+
+## [model.py](model.py)
+
+Model settings for an agent.
 
 ## [shield.py](shield.py)
 

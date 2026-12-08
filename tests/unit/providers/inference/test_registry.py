@@ -543,3 +543,56 @@ async def test_resolve_model_instance_raises_when_nothing_resolvable(
         registry.resolve_model_instance("llm", conversation_id="conv-1")
 
     assert exc_info.value.model_type == "llm"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model_type", "model_id", "expected_pair"),
+    [
+        ("llm", "chat", ("openai", "chat")),
+        ("embedding", "embed", ("openai", "embed")),
+        ("rerank", "rerank", ("openai", "rerank")),
+    ],
+)
+async def test_resolve_catalog_model_ids_explicit_success(
+    model_type: ModelType,
+    model_id: str,
+    expected_pair: tuple[str, str],
+) -> None:
+    """Explicit provider/model ids return the catalog id pair."""
+    registry = await _ready_registry(_openai_entry())
+
+    assert (
+        registry.resolve_catalog_model_ids(
+            model_type,
+            provider_id="openai",
+            model_id=model_id,
+        )
+        == expected_pair
+    )
+
+
+@pytest.mark.asyncio
+async def test_resolve_catalog_model_ids_matches_soft_fallback_instance(
+    mocker: Any,
+) -> None:
+    """Soft-fallback catalog ids align with the resolved llm instance."""
+    registry = await _ready_registry(
+        _openai_entry(
+            allowed_models=[
+                _llm_model("conv-chat"),
+                _llm_model("default-chat"),
+            ]
+        )
+    )
+    _patch_conversation(mocker, last_used_model="conv-chat")
+    _patch_inference_defaults(
+        mocker, default_model="default-chat", default_provider="openai"
+    )
+
+    catalog_ids = registry.resolve_catalog_model_ids("llm", conversation_id="conv-1")
+    instance = registry.resolve_model_instance("llm", conversation_id="conv-1")
+
+    assert catalog_ids == ("openai", "conv-chat")
+    assert isinstance(instance, TestModel)
+    assert instance.model_name == catalog_ids[1]

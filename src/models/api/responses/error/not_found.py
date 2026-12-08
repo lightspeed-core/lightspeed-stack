@@ -1,6 +1,6 @@
 """OpenAPI-aligned error response models: HTTP 404 Not Found."""
 
-from typing import ClassVar, Optional
+from typing import ClassVar, Optional, Self
 
 from fastapi import status
 
@@ -106,6 +106,16 @@ class NotFoundResponse(AbstractErrorResponse):
                         ),
                     },
                 },
+                {
+                    "label": "prompt version",
+                    "detail": {
+                        "response": "Prompt version not found",
+                        "cause": (
+                            "Version 99 of prompt with ID "
+                            "pmpt_0123456789abcdef0123456789abcdef01234567 does not exist"
+                        ),
+                    },
+                },
             ]
         }
     }
@@ -127,3 +137,24 @@ class NotFoundResponse(AbstractErrorResponse):
         super().__init__(
             response=response, cause=cause, status_code=status.HTTP_404_NOT_FOUND
         )
+
+    @classmethod
+    def prompt_version(cls, *, prompt_id: str, version: int) -> Self:
+        """Create a NotFoundResponse for a missing catalog prompt version.
+
+        Args:
+            prompt_id: Identifier of the prompt whose version was requested.
+            version: Version number that does not exist for that prompt.
+
+        Returns:
+            Error response indicating the prompt exists but the version does not.
+
+        """
+        instance = cls.__new__(cls)
+        AbstractErrorResponse.__init__(
+            instance,
+            response="Prompt version not found",
+            cause=(f"Version {version} of prompt with ID {prompt_id} does not exist"),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        return instance

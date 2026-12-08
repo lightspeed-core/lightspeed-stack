@@ -58,3 +58,23 @@ def configured_defaults() -> Optional[tuple[ProviderId, str]]:
         )
         return None
     return provider_id, model_id
+
+
+def parse_responses_model_field(
+    responses_model: Optional[str],
+) -> tuple[Optional[str], Optional[str]]:
+    """Parse a Responses API model field into catalog provider and model names.
+
+    Args:
+        responses_model: Optional model value from a Responses request, in
+            provider/catalog_name form when present.
+
+    Returns:
+        A pair of provider id and catalog model name when responses_model is set,
+        otherwise (None, None) when the field was omitted.
+
+    """
+    if responses_model is None:
+        return None, None
+    provider_id, catalog_model = responses_model.split("/", 1)
+    return provider_id, catalog_model

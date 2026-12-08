@@ -554,6 +554,7 @@ class TestNotFoundResponse:
         assert "vector store" in examples
         assert "file" in examples
         assert "prompt" in examples
+        assert "prompt version" in examples
         assert "mcp server" in examples
         assert "saved prompt" in examples
 

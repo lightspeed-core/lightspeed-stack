@@ -7,29 +7,32 @@ from typing import Optional
 
 from fastapi import Request
 
+from agent.types.settings.client_function import ClientFunctionToolSettings
 from agent.types.settings.compaction import CompactionSettings
 from agent.types.settings.knowledge import KnowledgeSettings
 from agent.types.settings.mcp import MCPSettings
 from agent.types.settings.model import AgentModelSettings
+from agent.types.settings.output import OutputSettings
 from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
-from configuration import configuration
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
+from providers.inference.registry import ProviderRegistry
+from providers.inference.resolve import parse_responses_model_field
 from utils.prompts import get_system_prompt
-from utils.query import extract_provider_and_model_from_model_id
 
 
 @dataclass
 class AgentSettings:  # pylint: disable=too-many-instance-attributes
     """Settings for an agent."""
 
-    provider: Optional[str] = None
-    model: Optional[str] = None
+    provider: str
+    model: str
     model_settings: AgentModelSettings = field(default_factory=AgentModelSettings)
     instructions: Optional[str] = None
 
+    output: OutputSettings = field(default_factory=OutputSettings)
     compaction: CompactionSettings = field(default_factory=CompactionSettings)
     step_persistence: StepPersistenceSettings = field(
         default_factory=StepPersistenceSettings
@@ -39,6 +42,14 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
     shields: list[ShieldSettings] = field(default_factory=list)
     knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)
     mcp_servers: list[MCPSettings] = field(default_factory=list)
+    client_function_tools: list[ClientFunctionToolSettings] = field(
+        default_factory=list
+    )
+
+    @property
+    def model_id(self) -> str:
+        """Return provider/catalog_model for quota, telemetry, and history."""
+        return f"{self.provider}/{self.model}"
 
     @classmethod
     def from_query_request(
@@ -54,7 +65,9 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
         enabled; a provided list disables the rest. ``no_tools`` disables
         every MCP server. Skills, compaction, and step persistence come from
         configuration. The query does not select step persistence, so it stays
-        enabled and the history service decides whether a store exists.
+        enabled and the history service decides whether a store exists. A
+        query answers in plain text, so the output settings stay at their
+        default; the Responses request maps text.format (LCORE-4717).
         MCP headers are taken from the HTTP request and the auth token.
 
         Parameters:
@@ -66,8 +79,9 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             Settings for the agent that should handle the query.
 
         """
-        provider = query_request.provider or configuration.inference.default_provider
-        model = query_request.model or configuration.inference.default_model
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", query_request.provider, query_request.model
+        )
         return cls(
             provider=provider,
             model=model,
@@ -83,7 +97,10 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
 
     @classmethod
     def from_responses_request(
-        cls, request: Request, responses_request: ResponsesRequest, token: str
+        cls,
+        request: Request,
+        responses_request: ResponsesRequest,
+        token: str,
     ) -> AgentSettings:
         """Create agent settings from a Responses request and loaded configuration.
 
@@ -93,12 +110,15 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
         model settings. Shields and knowledge sources include every
         configured entry. Omitted shield ids leave those shields enabled; a
         provided list disables the rest. Omitted tools leave every knowledge
-        source enabled; file search tools select source ids. Client MCP
-        tools become MCP settings. Omitted tools add no MCP servers.
+        source enabled; file search tools select source ids.         Client MCP
+        tools become MCP settings. Client function tools become deferred
+        tools the model can call and the client runs. Omitted tools add no
+        MCP servers or client function tools.
         ``X-LCS-Merge-Server-Tools: true`` also enables every configured
         server. ``tool_choice`` does not change MCP or knowledge selection.
-        Skills come from configuration. Compaction uses the same provider
-        and model, and its enabled flag comes from configuration. Step
+        Skills come from configuration. Compaction resolves the same
+        summarizer model as inference; its enabled flag comes from
+        configuration. Step
         persistence follows ``store``. MCP headers for configured servers
         are taken from the HTTP request and the auth token.
 
@@ -112,13 +132,18 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             Settings for the agent that should handle the request.
 
         """
-        provider, model = extract_provider_and_model_from_model_id(
-            responses_request.model or ""
+        provider_id, catalog_model = parse_responses_model_field(
+            responses_request.model
         )
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", provider_id, catalog_model, responses_request.conversation
+        )
+
         return cls(
-            provider=provider or configuration.inference.default_provider,
-            model=model or configuration.inference.default_model,
+            provider=provider,
+            model=model,
             model_settings=AgentModelSettings.from_responses_request(responses_request),
+            output=OutputSettings.from_responses_request(responses_request),
             instructions=get_system_prompt(
                 responses_request.instructions, field_name="instructions"
             ),
@@ -131,5 +156,8 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             knowledge=KnowledgeSettings.from_responses_request(responses_request),
             mcp_servers=MCPSettings.from_responses_request(
                 request, responses_request, token
+            ),
+            client_function_tools=ClientFunctionToolSettings.from_responses_request(
+                responses_request
             ),
         )

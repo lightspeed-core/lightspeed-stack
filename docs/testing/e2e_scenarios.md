@@ -155,7 +155,7 @@
 
 ## [`okp_rag.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/okp_rag.feature)
 
-Konflux only (`@konflux-only`) in CI. Targeted local Behave (match YAML to OGX/LCS): [Running OKP RAG tests locally](e2e_testing.md#running-okp-rag-tests-locally).
+Konflux only (`@konflux-only`) in CI. RHEL AI Konflux runs the offline inline RAG scenario (`@vllm-matrix`); OpenAI Konflux runs the full feature. Targeted local Behave (match YAML to OGX/LCS): [Running OKP RAG tests locally](e2e_testing.md#running-okp-rag-tests-locally).
 
 * Offline mode query with inline RAG returns rag_chunks and referenced_documents
 * Online mode streaming query with inline RAG returns referenced_documents

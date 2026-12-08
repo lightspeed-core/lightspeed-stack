@@ -498,13 +498,12 @@ class TestRetrieveAgentResponse:
             return_value=mock_agent,
         )
 
-        with caplog.at_level("WARNING"):
-            with pytest.raises(HTTPException):
-                await retrieve_agent_response(
-                    client=mocker.AsyncMock(),
-                    responses_params=make_responses_params(),
-                    endpoint_path=ENDPOINT_PATH_QUERY,
-                )
+        with caplog.at_level("WARNING"), pytest.raises(HTTPException):
+            await retrieve_agent_response(
+                client=mocker.AsyncMock(),
+                responses_params=make_responses_params(),
+                endpoint_path=ENDPOINT_PATH_QUERY,
+            )
 
         assert any(
             record.levelname == "WARNING"
@@ -534,13 +533,12 @@ class TestRetrieveAgentResponse:
             return_value=mock_agent,
         )
 
-        with caplog.at_level("ERROR"):
-            with pytest.raises(HTTPException):
-                await retrieve_agent_response(
-                    client=mocker.AsyncMock(),
-                    responses_params=make_responses_params(),
-                    endpoint_path=ENDPOINT_PATH_QUERY,
-                )
+        with caplog.at_level("ERROR"), pytest.raises(HTTPException):
+            await retrieve_agent_response(
+                client=mocker.AsyncMock(),
+                responses_params=make_responses_params(),
+                endpoint_path=ENDPOINT_PATH_QUERY,
+            )
 
         matching = [
             record

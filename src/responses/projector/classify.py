@@ -6,7 +6,7 @@ from typing import Final, Optional
 
 KNOWLEDGE_TOOL_NAME = "search_knowledge"
 _MCP_TOOL_NAME: Final[re.Pattern[str]] = re.compile(
-    r"mcp:(?P<label>[^:]+):_(?P<bare>.+)"
+    r"mcp__(?P<label>.+?)__(?P<bare>.+)"
 )
 
 
@@ -19,11 +19,11 @@ class ProjectedToolKind(StrEnum):
 
 
 def _parse_mcp_tool_name(tool_name: str) -> Optional[re.Match[str]]:
-    """Parse a PAI PrefixedToolset MCP name of the form mcp:{label}:_{bare}.
+    """Parse a PAI PrefixedToolset MCP name of the form mcp__{label}__{bare}.
 
-    prefix_tools(f"mcp:{label}:") joins prefix and bare name with an underscore,
-    so the on-the-wire name is mcp:{label}:_{bare}. The server label must not
-    contain a colon; the bare MCP tool name may contain underscores.
+    prefix_tools(f"mcp__{label}_") joins prefix and bare name with an underscore,
+    so the on-the-wire name is mcp__{label}__{bare}. The server label must not
+    contain ``__``; the bare MCP tool name may contain underscores.
 
     Args:
         tool_name: Tool name on the call or return.
@@ -43,7 +43,7 @@ def mcp_tool_name(tool_name: str) -> str:
         tool_name: Tool name from the agent.
 
     Returns:
-        Bare MCP tool name after mcp:{label}:_, or tool_name if unprefixed.
+        Bare MCP tool name after mcp__{label}__, or tool_name if unprefixed.
 
     """
     if match := _parse_mcp_tool_name(tool_name):
@@ -54,8 +54,8 @@ def mcp_tool_name(tool_name: str) -> str:
 def classify_tool(tool_name: str) -> tuple[ProjectedToolKind, Optional[str]]:
     """Classify an agent tool name for OpenResponses projection.
 
-    MCP tools use the PAI prefix_tools(f"mcp:{label}:") form
-    mcp:{label}:_{bare}. The server label is taken from the name.
+    MCP tools use the PAI prefix_tools(f"mcp__{label}_") form
+    mcp__{label}__{bare}. The server label is taken from the name.
 
     Args:
         tool_name: Tool name on the call or return.

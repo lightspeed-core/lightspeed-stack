@@ -1197,6 +1197,16 @@ def _build_inference_entry(
     provider_config: dict[str, Any] = {}
     if provider.get("extra"):
         provider_config.update(provider["extra"])
+    config_block = provider.get("config")
+    if isinstance(config_block, dict):
+        for key, value in config_block.items():
+            if value is None:
+                continue
+            if key == "api_key":
+                key_field = API_KEY_FIELD_MAP.get(ls_provider_type, "api_key")
+                provider_config[key_field] = value
+            else:
+                provider_config[key] = value
     if provider.get("api_key_env"):
         key_field = API_KEY_FIELD_MAP.get(ls_provider_type, "api_key")
         provider_config[key_field] = "${env." + provider["api_key_env"] + "}"
