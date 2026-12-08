@@ -82,6 +82,7 @@ The service includes comprehensive user data collection capabilities for various
     * [Liveness Endpoint](#liveness-endpoint)
     * [Models endpoint](#models-endpoint)
     * [Skills endpoint](#skills-endpoint)
+    * [Saved prompts endpoints](#saved-prompts-endpoints)
 * [Database structure](#database-structure)
 * [Publish the service as Python package on PyPI](#publish-the-service-as-python-package-on-pypi)
     * [Generate distribution archives to be uploaded into Python registry](#generate-distribution-archives-to-be-uploaded-into-python-registry)
@@ -1329,10 +1330,53 @@ returns an empty list:
 }
 ```
 
+## Saved prompts endpoints
+
+Saved prompts are per-user prompt templates persisted in the LCS database.
+The prompt operations are scoped to the authenticated user and require the
+`MANAGE_SAVED_PROMPTS` authorization action; the config endpoint requires
+`GET_CONFIG`.
+
+**Endpoints:**
+
+- `GET /v1/saved-prompts` — list the authenticated user's saved prompts,
+  ordered by the per-user `position` field ascending (newly created prompts
+  are appended at the end of the list)
+- `GET /v1/saved-prompts/config` — retrieve the saved-prompts configuration
+  limits (maximum prompts per user, name length, and content length)
+- `POST /v1/saved-prompts` — create a saved prompt; it is appended at the
+  end of the user's list
+- `PUT /v1/saved-prompts/{prompt_id}` — update a saved prompt with
+  full-replace semantics: `name`, `content`, and `position` are all
+  required. The prompt is moved to the given position; values beyond the
+  user's prompt count move the prompt to the end, and the user's remaining
+  positions are renormalized to a dense 1..N sequence
+- `DELETE /v1/saved-prompts/{prompt_id}` — delete a saved prompt
+
+Example — rename a saved prompt and move it to the second position:
+
+```bash
+curl -X PUT http://localhost:8080/v1/saved-prompts/{prompt_id} \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Deploy to staging","content":"...","position":2}'
+```
+
+**Error responses:** `400` for a malformed prompt id, `401`/`403` for
+authentication or authorization failures (including prompts owned by
+another user), `404` if the prompt does not exist, `409` when renaming to a
+name that already exists, and `422` for validation failures.
+
 
 # Database structure
 
 Database structure is described on [this page](https://lightspeed-core.github.io/lightspeed-stack/DB/index.html)
+
+Schema changes are applied automatically at service startup: LCS runs
+[Alembic](https://alembic.sqlalchemy.org/) database migrations after the
+tables are created, stamping pre-existing databases at the baseline
+revision and upgrading them to head. For details — including how rows
+written by older service versions are healed during rolling upgrades — see
+the [schema migrations documentation](docs/devel_doc/schema_migrations.md).
 
 # Publish the service as Python package on PyPI
 
