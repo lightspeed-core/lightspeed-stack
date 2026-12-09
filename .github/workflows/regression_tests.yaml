@@ -1,0 +1,31 @@
+name: Regression tests
+
+on:
+  - push
+  - pull_request
+
+jobs:
+  unit_tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Python version
+        run: uv run python --version
+      - name: uv version
+        run: uv --version
+      - name: Install dependencies
+        run: uv pip install --python ${{ matrix.python-version }} --group ogxlibdev .
+      - name: Install pdm  # Required for dynamic version test
+        run: uv pip install pdm
+      - name: Run unit tests
+        run: uv run python -m pytest scripts/ --cov=scripts --cov-report term-missing
