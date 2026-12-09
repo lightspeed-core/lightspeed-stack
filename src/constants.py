@@ -179,6 +179,21 @@ MCP_AUTH_KUBERNETES: Final[str] = "kubernetes"
 MCP_AUTH_CLIENT: Final[str] = "client"
 MCP_AUTH_OAUTH: Final[str] = "oauth"
 
+# OAuth2 constants for the vLLM inference provider
+OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS: Final[str] = "client_credentials"
+# Supported OAuth2 grant types (RFC 6749)
+SUPPORTED_OAUTH_GRANT_TYPES: Final[frozenset[str]] = frozenset(
+    {OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS}
+)
+DEFAULT_OAUTH_GRANT_TYPE: Final[str] = OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS
+OAUTH_CLIENT_AUTH_POST_BODY: Final[str] = "post_body"
+OAUTH_CLIENT_AUTH_BASIC_AUTH: Final[str] = "basic_auth"
+# Supported OAuth2 client authentication methods (RFC 6749 §2.3.1)
+SUPPORTED_OAUTH_CLIENT_AUTH_METHODS: Final[frozenset[str]] = frozenset(
+    {OAUTH_CLIENT_AUTH_POST_BODY, OAUTH_CLIENT_AUTH_BASIC_AUTH}
+)
+DEFAULT_OAUTH_CLIENT_AUTH_METHOD: Final[str] = OAUTH_CLIENT_AUTH_POST_BODY
+
 # MCP tool_runtime provider (OGX run.yaml / unified synthesis)
 MCP_TOOL_RUNTIME_PROVIDER_ID: Final[str] = "model-context-protocol"
 MCP_TOOL_RUNTIME_PROVIDER_TYPE: Final[str] = "remote::model-context-protocol"
