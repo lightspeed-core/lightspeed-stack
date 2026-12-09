@@ -927,6 +927,7 @@ clean-ogx                         Remove container and image
 run-ogx-local                     Start OGX with enriched config (for local service mode)
 test-unit                         Run the unit tests
 test-integration                  Run integration tests tests
+test-regression                   Run regression tests for scripts
 test-e2e                          Run end to end tests for the service
 test-e2e-local                    Run end to end tests for the service (no script wrapper)
 test-e2e-tagged                   Run e2e tests with E2E_BEHAVE_TAG_EXPR (default: all @cfg_*)

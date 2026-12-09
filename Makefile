@@ -170,7 +170,7 @@ test-integration: ## Run integration tests tests
 
 test-regression: ## Run regression tests for scripts
 	@echo "Running regression tests..."
-	uv run python -m pytest scripts/
+	uv run python -m pytest scripts/ --cov=scripts --cov-report term-missing
 
 test-e2e: ## Run end to end tests for the service
 	script -q -e -c "uv run behave --color --format pretty --tags=-skip -D dump_errors=true @tests/e2e/test_list.txt"
