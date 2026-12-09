@@ -36,6 +36,11 @@ spec:
     value: |
       [
         {
+          "type": "generic",
+          "path": ".konflux",
+          "lockfile": "artifacts.lock.yaml"
+        },
+        {
           "type": "rpm",
           "path": ".konflux"
         },
