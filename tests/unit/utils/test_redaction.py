@@ -63,3 +63,76 @@ from utils.redaction import redact_shell_history
 def test_redact_shell_history(value: Any, expected: Any) -> None:
     """Test redact_shell_history replaces every <shell_history> block."""
     assert redact_shell_history(value) == expected
+
+
+REDACTED = "<shell_history>[REDACTED]</shell_history>"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param(
+            {"<shell_history>export TOKEN=s3cret</shell_history>": "x"},
+            {REDACTED: "x"},
+            id="key_redacted",
+        ),
+        pytest.param(
+            {
+                "cmd <shell_history>ls</shell_history>": "<shell_history>y</shell_history>"
+            },
+            {f"cmd {REDACTED}": REDACTED},
+            id="key_and_value_redacted",
+        ),
+        pytest.param(
+            {"name": "a", "a </shell_history> b": "b", 1: "c"},
+            {"name": "a", "a </shell_history> b": "b", 1: "c"},
+            id="ordinary_keys_unchanged",
+        ),
+        pytest.param(
+            {
+                "<shell_history>one</shell_history>": 1,
+                "<shell_history>two</shell_history>": 2,
+                "<shell_history>three</shell_history>": 3,
+            },
+            {REDACTED: 1, f"{REDACTED} (2)": 2, f"{REDACTED} (3)": 3},
+            id="redacted_keys_collide",
+        ),
+        pytest.param(
+            {"<shell_history>secret</shell_history>": 1, REDACTED: 2},
+            {f"{REDACTED} (2)": 1, REDACTED: 2},
+            id="ordinary_key_wins_collision",
+        ),
+        pytest.param(
+            {
+                "<shell_history>one</shell_history>": 1,
+                f"{REDACTED} (2)": 2,
+                "<shell_history>two</shell_history>": 3,
+            },
+            {REDACTED: 1, f"{REDACTED} (2)": 2, f"{REDACTED} (3)": 3},
+            id="suffix_skips_ordinary_key",
+        ),
+        pytest.param(
+            {"outer": [{"<shell_history>s3cret</shell_history>": {"k": "v"}}]},
+            {"outer": [{REDACTED: {"k": "v"}}]},
+            id="nested_key_redacted",
+        ),
+    ],
+)
+def test_redact_shell_history_keys(value: Any, expected: Any) -> None:
+    """Test mapping keys are redacted and post-redaction collisions keep all entries."""
+    result = redact_shell_history(value)
+    assert result == expected
+    assert list(_flatten_keys(result)) == list(_flatten_keys(expected))
+
+
+def _flatten_keys(value: Any) -> list[Any]:
+    """Return every mapping key in value, in iteration order."""
+    if isinstance(value, dict):
+        keys: list[Any] = []
+        for key, item in value.items():
+            keys.append(key)
+            keys.extend(_flatten_keys(item))
+        return keys
+    if isinstance(value, list):
+        return [key for item in value for key in _flatten_keys(item)]
+    return []

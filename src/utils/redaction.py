@@ -50,11 +50,50 @@ def _redact_shell_history_text(text: str) -> str:
     return "".join(parts)
 
 
+def _redact_mapping(mapping: dict[Any, Any]) -> dict[Any, Any]:
+    """Return a copy of mapping with <shell_history> blocks redacted in keys and values.
+
+    Keys that redaction leaves unchanged are kept exactly and take priority.
+    Each redacted key uses its redacted text if no other key has it already;
+    otherwise it gets the first free name of the form "<redacted> (2)",
+    "<redacted> (3)", and so on, assigned in iteration order. No entries
+    are dropped and the original key order is preserved.
+
+    Args:
+        mapping: The dict to redact.
+
+    Returns:
+        A new dict with redacted keys and recursively redacted values.
+
+    """
+    redacted_keys: dict[str, str] = {}
+    for key in mapping:
+        if isinstance(key, str):
+            redacted = _redact_shell_history_text(key)
+            if redacted != key:
+                redacted_keys[key] = redacted
+    taken = {key for key in mapping if key not in redacted_keys}
+    new_keys: dict[Any, Any] = {}
+    for key, redacted in redacted_keys.items():
+        candidate = redacted
+        suffix = 2
+        while candidate in taken:
+            candidate = f"{redacted} ({suffix})"
+            suffix += 1
+        taken.add(candidate)
+        new_keys[key] = candidate
+    return {
+        new_keys.get(key, key): redact_shell_history(item)
+        for key, item in mapping.items()
+    }
+
+
 def redact_shell_history(value: Any) -> Any:
     """Return a copy of value with all <shell_history> blocks redacted.
 
-    Strings are redacted; dicts and lists are processed recursively. Other
-    values are returned unchanged.
+    Strings are redacted; dicts (both string keys and values) and lists are
+    processed recursively. Other values are returned unchanged. See
+    _redact_mapping for how keys that collide after redaction are named.
 
     Args:
         value: The event payload or a value within it.
@@ -66,7 +105,7 @@ def redact_shell_history(value: Any) -> Any:
     if isinstance(value, str):
         return _redact_shell_history_text(value)
     if isinstance(value, dict):
-        return {key: redact_shell_history(item) for key, item in value.items()}
+        return _redact_mapping(value)
     if isinstance(value, list):
         return [redact_shell_history(item) for item in value]
     return value
