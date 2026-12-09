@@ -104,7 +104,7 @@ def _install_capability_builder(mocker: MockerFixture) -> list[dict[str, object]
             defer_loading=False,
         )
         capability.prefix_tools = lambda prefix: PrefixTools(
-            wrapped=capability, prefix=prefix
+            wrapped=cast(MCP, capability), prefix=prefix
         )
         return capability
 
