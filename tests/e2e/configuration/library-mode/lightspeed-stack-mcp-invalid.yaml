@@ -23,6 +23,15 @@ user_data_collection:
   transcripts_storage: "/tmp/data/transcripts"
 authentication:
   module: "noop"
+inference:
+  default_provider: openai
+  default_model: gpt-5.6-luna
+  providers:
+    - type: openai
+      id: openai
+      api_key_env: OPENAI_API_KEY
+      allowed_models:
+        - ${env.E2E_OPENAI_MODEL:=gpt-5.6-luna}
 mcp_servers:
   - name: "mcp-file"
     url: "http://mock-mcp:3000"
