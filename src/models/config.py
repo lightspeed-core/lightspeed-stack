@@ -3164,6 +3164,27 @@ class ByokConfiguration(ConfigurationBase):
         return self
 
 
+class OkpProductFilterConfiguration(ConfigurationBase):
+    """One product restriction applied to every OKP search.
+
+    The server matches ``product`` exactly and OR-combines ``versions``.
+    An empty ``versions`` list matches that product at any version.
+    Several filters on one source are OR-combined.
+    """
+
+    product: str = Field(
+        title="Product",
+        description="Product slug, for example 'openshift_container_platform'.",
+    )
+
+    versions: list[str] = Field(
+        default_factory=list,
+        title="Versions",
+        description="Versions to include, for example ['4.19', '4.20']. "
+        "An empty list matches every version of the product.",
+    )
+
+
 class OkpConfiguration(ConfigurationBase):
     """OKP (Offline Knowledge Portal) provider configuration.
 
@@ -3202,6 +3223,15 @@ class OkpConfiguration(ConfigurationBase):
         "'hybrid' combines vector + keyword search. "
         "'semantic' uses pure vector search. "
         "When unset, falls back to the global default ('hybrid').",
+    )
+
+    products: list[OkpProductFilterConfiguration] = Field(
+        default_factory=list,
+        title="OKP product filters",
+        description="Product restrictions applied to every OKP search. "
+        "Each entry names one product. Versions are OR-combined, and an empty "
+        "versions list matches every version of that product. Several entries "
+        "are OR-combined. When empty, OKP is not restricted by product.",
     )
 
     max_chunks: PositiveInt = Field(

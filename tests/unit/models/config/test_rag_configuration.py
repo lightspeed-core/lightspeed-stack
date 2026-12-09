@@ -10,6 +10,7 @@ import constants
 from models.config import (
     ByokConfiguration,
     OkpConfiguration,
+    OkpProductFilterConfiguration,
     RagConfiguration,
     RagStore,
     RetrievalConfiguration,
@@ -214,6 +215,8 @@ class TestOkpConfiguration:
         config = OkpConfiguration()
         assert config.offline is True
         assert config.chunk_filter_query is None
+        assert config.search_mode is None
+        assert config.products == []
         assert config.max_chunks == constants.DEFAULT_OKP_RAG_MAX_CHUNKS
 
     def test_offline_false(self) -> None:
@@ -225,6 +228,27 @@ class TestOkpConfiguration:
         """Test that chunk_filter_query can be customised."""
         config = OkpConfiguration(chunk_filter_query="product:*openshift*")
         assert config.chunk_filter_query == "product:*openshift*"
+
+    def test_products_parse_into_filters(self) -> None:
+        """Product entries become OKP product filters."""
+        config = OkpConfiguration.model_validate(
+            {
+                "products": [
+                    {
+                        "product": "openshift_container_platform",
+                        "versions": ["4.19", "4.20"],
+                    },
+                    {"product": "rhel"},
+                ],
+            }
+        )
+        assert config.products == [
+            OkpProductFilterConfiguration(
+                product="openshift_container_platform",
+                versions=["4.19", "4.20"],
+            ),
+            OkpProductFilterConfiguration(product="rhel"),
+        ]
 
     def test_custom_max_chunks(self) -> None:
         """Test that max_chunks can be customised."""

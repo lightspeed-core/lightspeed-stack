@@ -668,13 +668,30 @@ Only relevant when ``"okp"`` is listed in ``rag.retrieval.inline.sources``
 or ``rag.retrieval.tool.sources``.
 
 
-| Field              | Type    | Description                                                                                                                                                                                                                                    |
-|--------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| rhokp_url          | string  | Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.                                                                            |
-| offline            | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs.                                                                                                                                       |
-| chunk_filter_query | string  | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'.                                                                                                      |
-| search_mode        | string  | Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid'). |
-| max_chunks         | integer | Maximum number of chunks fetched from OKP.                                                                                                                                                                                                     |
+| Field              | Type    | Description                                                                                                                                                                                                                                                |
+|--------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| rhokp_url          | string  | Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.                                                                                        |
+| offline            | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs.                                                                                                                                                   |
+| chunk_filter_query | string  | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'.                                                                                                                  |
+| search_mode        | string  | Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid').             |
+| products           | array   | Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product. |
+| max_chunks         | integer | Maximum number of chunks fetched from OKP.                                                                                                                                                                                                                 |
+
+
+## OkpProductFilterConfiguration
+
+
+One product restriction applied to every OKP search.
+
+The server matches ``product`` exactly and OR-combines ``versions``.
+An empty ``versions`` list matches that product at any version.
+Several filters on one source are OR-combined.
+
+
+| Field    | Type   | Description                                                                                            |
+|----------|--------|--------------------------------------------------------------------------------------------------------|
+| product  | string | Product slug, for example 'openshift_container_platform'.                                              |
+| versions | array  | Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product. |
 
 
 ## OpenAIInferenceProviderConfig

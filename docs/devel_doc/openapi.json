@@ -6527,7 +6527,8 @@
                                             },
                                             "okp": {
                                                 "max_chunks": 5,
-                                                "offline": true
+                                                "offline": true,
+                                                "products": []
                                             },
                                             "retrieval": {
                                                 "inline": {
@@ -13807,7 +13808,8 @@
                                 },
                                 "okp": {
                                     "max_chunks": 5,
-                                    "offline": true
+                                    "offline": true,
+                                    "products": []
                                 },
                                 "retrieval": {
                                     "inline": {
@@ -16932,6 +16934,14 @@
                         "title": "OKP search mode",
                         "description": "Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid')."
                     },
+                    "products": {
+                        "items": {
+                            "$ref": "#/components/schemas/OkpProductFilterConfiguration"
+                        },
+                        "type": "array",
+                        "title": "OKP product filters",
+                        "description": "Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product."
+                    },
                     "max_chunks": {
                         "type": "integer",
                         "exclusiveMinimum": 0.0,
@@ -16967,6 +16977,30 @@
                 ],
                 "title": "OkpProductFilter",
                 "description": "One product restriction for the OKP MCP ``search`` tool.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` tuple matches that product at any version.\nSeveral filters on one source are OR-combined.\n\nAttributes:\n    product: Product slug, for example ``openshift_container_platform``.\n    versions: Versions to include, for example ``(\"4.19\", \"4.20\")``."
+            },
+            "OkpProductFilterConfiguration": {
+                "properties": {
+                    "product": {
+                        "type": "string",
+                        "title": "Product",
+                        "description": "Product slug, for example 'openshift_container_platform'."
+                    },
+                    "versions": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Versions",
+                        "description": "Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product."
+                    }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                    "product"
+                ],
+                "title": "OkpProductFilterConfiguration",
+                "description": "One product restriction applied to every OKP search.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` list matches that product at any version.\nSeveral filters on one source are OR-combined."
             },
             "OpenAIInferenceProviderConfig": {
                 "properties": {

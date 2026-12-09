@@ -35,6 +35,7 @@ from models.config import (
     ModelContextProtocolServer,
     OgxConfiguration,
     OkpConfiguration,
+    OkpProductFilterConfiguration,
     OpenAIInferenceProviderConfig,
     OpenAIInferenceProviderEntry,
     PgvectorVectorStoreProvider,
@@ -588,6 +589,16 @@ def build_fully_populated_config() -> Configuration:
                 offline=True,
                 chunk_filter_query=OKP_CHUNK_FILTER,
                 search_mode="hybrid",
+                products=[
+                    OkpProductFilterConfiguration.model_construct(
+                        product="openshift_container_platform",
+                        versions=["4.19", "4.20"],
+                    ),
+                    OkpProductFilterConfiguration.model_construct(
+                        product="rhel",
+                        versions=[],
+                    ),
+                ],
                 max_chunks=5,
             ),
             retrieval=RetrievalConfiguration.model_construct(
@@ -759,6 +770,8 @@ def build_minimal_config() -> Configuration:
                 rhokp_url=None,
                 offline=True,
                 chunk_filter_query=None,
+                search_mode=None,
+                products=[],
                 max_chunks=5,
             ),
             retrieval=RetrievalConfiguration.model_construct(
