@@ -272,10 +272,10 @@ LIGHTSPEED_STACK_LOG_LEVEL=DEBUG make run-ogx \
 
 ### Run Behave
 
-Comment `@konflux-only` on the Feature, leave `OKP(Solr) server is running` in Background, and **do not** use `The service is restarted` if the stack is already running with that `CONFIG` (Konflux/Prow restart via ConfigMap is separate). Example for offline inline RAG:
+Comment `@konflux-only` on the Feature, leave `OKP is reachable via MCP from LCS` out when running locally (Konflux only), and **do not** use `The service is restarted` if the stack is already running with that `CONFIG` (Konflux/Prow restart via ConfigMap is separate). Example for offline inline RAG:
 
 ```bash
-E2E_DEPLOYMENT_MODE=library uv run behave tests/e2e/features/okp_rag.feature:18
+E2E_DEPLOYMENT_MODE=library uv run behave tests/e2e/features/okp_rag.feature:23
 ```
 
 Use the matching `lightspeed-stack-okp-*.yaml` for other scenarios (`-online`, tool RAG, and so on).

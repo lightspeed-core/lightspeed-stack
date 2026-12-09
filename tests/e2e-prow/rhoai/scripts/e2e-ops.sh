@@ -17,7 +17,7 @@
 #   update-configmap <name> <file>    - Update ConfigMap from file
 #   get-configmap-content <name>      - Get ConfigMap content (outputs to stdout)
 #   dump-pod-logs <pod> [tail-lines]  - Print init + container logs
-#   check-okp-solr-from-llama         - GET Solr from inside lightspeed-stack-service (legacy name)
+#   check-okp-mcp-from-lcs            - POST initialize to OKP /mcp from lightspeed-stack-service
 #   deploy-okp-solr                   - Deploy OKP Solr (idempotent; @cfg_okp before_feature)
 #   delete-okp-solr                   - Delete OKP Solr pod
 #   disrupt-okp-solr                  - Delete OKP Solr pod to disrupt connection
@@ -526,26 +526,24 @@ cmd_dump_pod_logs() {
     e2e_ops_dump_pod_logs "${1:?pod name required}" "${2:-150}"
 }
 
-# Prove OGX can reach Solr in-cluster (same path as okp-solr.yaml probes).
-# /solr and /solr/ are the Solr Admin UI; current OKP/Mimir images return HTTP 404 there.
-cmd_check_okp_solr_from_llama() {
+# Prove LCS can reach the OKP MCP endpoint in-cluster via POST initialize
+cmd_check_okp_mcp_from_lcs() {
     local pod="lightspeed-stack-service"
     local ctr="lightspeed-stack-container"
-    local url="http://okp-solr-service-svc:8080/solr/portal-rag/select?q=*:*&rows=0"
+    local url="http://okp-solr-service-svc:8080/mcp"
+    local oc_request_timeout="20s"
 
-    echo "Checking OKP Solr from cluster at ${url} (pod=$pod)..."
-    if oc exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
-        curl -sf --max-time 10 -o /dev/null "$url" 2>/dev/null; then
-        echo "✓ Pod can reach OKP Solr"
+    echo "Checking OKP MCP from LCS pod at ${url}..."
+    if oc --request-timeout="${oc_request_timeout}" exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
+        curl -sf --max-time 10 -X POST "$url" \
+        -H "Content-Type: application/json" \
+        -H "Accept: application/json, text/event-stream" \
+        -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"lcs-e2e","version":"0.0.0"}}}' \
+        | grep -q protocolVersion; then
+        echo "✓ LCS pod can reach OKP MCP"
         return 0
     fi
-    if oc exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
-        python3 -c \
-        "import urllib.request; urllib.request.urlopen('${url}', timeout=10).read()"; then
-        echo "✓ Pod can reach OKP Solr"
-        return 0
-    fi
-    echo "ERROR: Pod cannot reach OKP Solr at $url"
+    echo "ERROR: LCS pod cannot reach OKP MCP at $url"
     return 1
 }
 
@@ -667,8 +665,12 @@ case "$COMMAND" in
     dump-pod-logs)
         cmd_dump_pod_logs "$@"
         ;;
+    check-okp-mcp-from-lcs)
+        cmd_check_okp_mcp_from_lcs
+        ;;
     check-okp-solr-from-llama)
-        cmd_check_okp_solr_from_llama
+        echo "Note: check-okp-solr-from-llama is deprecated; using check-okp-mcp-from-lcs"
+        cmd_check_okp_mcp_from_lcs
         ;;
     deploy-okp-solr)
         cmd_deploy_okp_solr
@@ -693,7 +695,7 @@ case "$COMMAND" in
         echo "  update-configmap <name> <file>  - Update ConfigMap from file"
         echo "  get-configmap-content <name>    - Get ConfigMap content (outputs to stdout)"
         echo "  dump-pod-logs <pod> [tail-lines]  - Print init + container logs"
-        echo "  check-okp-solr-from-llama       - GET Solr from inside lightspeed-stack-service"
+        echo "  check-okp-mcp-from-lcs          - POST initialize to OKP /mcp from lightspeed-stack-service"
         echo "  deploy-okp-solr                 - Deploy OKP Solr (idempotent; @cfg_okp before_feature)"
         echo "  delete-okp-solr                 - Delete OKP Solr pod"
         echo "  disrupt-okp-solr                - Delete OKP Solr pod to disrupt connection"
