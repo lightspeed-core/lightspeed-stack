@@ -17,7 +17,8 @@ so OKP can pull from `registry.redhat.io`.
 ### RHOAI E2E (`lightspeed-stack-rhoai-test.yaml`)
 
 Library-mode E2E on an ephemeral OpenShift cluster with **in-cluster** KServe vLLM (RHOAI
-operators/DSC), not an external MAPT host.
+operators/DSC), not an external MAPT host. Runs only scenarios tagged `@vllm-matrix`
+(same allowlist as RHEL AI).
 
 | Stage | Script / config |
 |-------|-----------------|

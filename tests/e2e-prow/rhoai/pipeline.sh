@@ -132,9 +132,9 @@ if [[ "$RHOAI_PIPELINE_PHASE" != "e2e" && -z "${VLLM_URL:-}" ]]; then
   # shellcheck source=/dev/null
   source "$PIPELINE_DIR/scripts/fetch-vllm-image.sh"
   "$PIPELINE_DIR/scripts/deploy-vllm.sh" "$PIPELINE_DIR"
-  "$PIPELINE_DIR/scripts/get-vllm-pod-info.sh"
   # shellcheck source=/dev/null
-  source pod.env
+  source "$PIPELINE_DIR/scripts/get-vllm-pod-info.sh"
+  get_vllm_pod_info
   export VLLM_URL="${KSVC_URL}"
   log "✅ vLLM endpoint: $VLLM_URL"
   create_secret vllm-url-secret --from-literal=key="$VLLM_URL"
