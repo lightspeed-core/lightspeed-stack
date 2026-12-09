@@ -332,22 +332,20 @@ def update_config_configmap(
             os.remove(temp_path)
 
 
-def assert_okp_reachable_from_ogx() -> None:
-    """Fail unless lightspeed-stack-service can HTTP GET in-cluster OKP Solr.
-
-    Konflux library mode: Solr is reached from the LCS pod, not a separate OGX pod.
+def assert_okp_mcp_reachable_from_lcs() -> None:
+    """Fail unless the LCS pod can reach the in-cluster OKP MCP endpoint.
 
     Raises:
-        subprocess.CalledProcessError: If the in-cluster GET fails.
+        subprocess.CalledProcessError: If the in-cluster check fails.
         subprocess.TimeoutExpired: If the operation times out.
 
     """
-    result = run_e2e_ops("check-okp-solr-from-llama", timeout=60)
+    result = run_e2e_ops("check-okp-mcp-from-lcs", timeout=90)
     print(result.stdout, end="")
     if result.returncode != 0:
         print(result.stderr, end="")
         raise subprocess.CalledProcessError(
-            result.returncode, "check-okp-solr-from-llama", result.stderr
+            result.returncode, "check-okp-mcp-from-lcs", result.stderr
         )
 
 
