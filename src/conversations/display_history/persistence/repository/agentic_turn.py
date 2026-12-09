@@ -7,6 +7,7 @@ from conversations.display_history.agentic.models.agent_turn_summary import (
 )
 from conversations.display_history.persistence.models import UserAgenticTurn
 from conversations.display_history.persistence.session import display_history_session
+from utils.redaction import redact_shell_history
 
 
 def get_agentic_turn(
@@ -41,6 +42,9 @@ def insert_agentic_turn(
 ) -> UserAgenticTurn:
     """Create an agentic turn row from a projection summary.
 
+    Any <shell_history> blocks in the input and output items are redacted
+    before they are stored.
+
     Returns:
         The persisted row.
 
@@ -57,8 +61,12 @@ def insert_agentic_turn(
             referenced_documents=[
                 doc.model_dump(mode="json") for doc in summary.referenced_documents
             ],
-            input_items=[item.model_dump(mode="json") for item in summary.input],
-            output_items=[item.model_dump(mode="json") for item in summary.output],
+            input_items=redact_shell_history(
+                [item.model_dump(mode="json") for item in summary.input]
+            ),
+            output_items=redact_shell_history(
+                [item.model_dump(mode="json") for item in summary.output]
+            ),
         )
         session.add(row)
         session.commit()
