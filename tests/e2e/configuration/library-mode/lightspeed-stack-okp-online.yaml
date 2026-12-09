@@ -41,8 +41,12 @@ rag:
         - okp
       max_chunks: 3
   okp:
-    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081/solr}
+    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081}
     offline: false
     max_chunks: 3
     search_mode: keyword
     chunk_filter_query: "product:openshift_container_platform AND product_version:4.21"
+    # products:
+    #   - product: openshift_container_platform
+    #     versions:
+    #       - "4.21"

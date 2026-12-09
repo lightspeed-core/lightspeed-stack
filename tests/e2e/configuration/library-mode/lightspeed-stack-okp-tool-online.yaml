@@ -1,7 +1,5 @@
 # @cfg_okp
-# OKP tool RAG — online mode.
-# LLM calls file_search on demand; chunks use reference_url-based URLs (access.redhat.com).
-# search_mode: keyword — the OKP image's httpd proxy times out hybrid-search
+# OKP tool RAG — online mode (Knowledge ``search_knowledge`` → OKP MCP).
 name: Lightspeed Core Service (LCS)
 service:
   host: 0.0.0.0
@@ -41,7 +39,7 @@ rag:
         - okp
       max_chunks: 3
   okp:
-    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081/solr}
+    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081}
     offline: false
     max_chunks: 5
     search_mode: keyword

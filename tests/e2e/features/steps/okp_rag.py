@@ -1,9 +1,10 @@
-"""Step definitions for OKP(Solr) RAG retrieval tests."""
+"""Step definitions for OKP MCP RAG retrieval tests."""
 
 import os
 from typing import Any
 from urllib.parse import urlparse
 
+import requests
 from behave import given, then  # pyright: ignore[reportAttributeAccessIssue]
 from behave.runner import Context
 
@@ -279,28 +280,29 @@ def _assert_has_fields(
 # ── Given steps ──
 
 
-@given("OKP(Solr) server is running")
-def okp_server_is_running(context: Context) -> None:
-    """Verify Solr is reachable from the OGX pod (Konflux in-cluster Service)."""
+@given("OKP is reachable via MCP from LCS")
+def okp_is_reachable_via_mcp_from_lcs(context: Context) -> None:
+    """Verify the in-cluster OKP ``/mcp`` endpoint is reachable from the LCS pod."""
+    _ = context
     if not is_konflux_environment():
         raise RuntimeError(
-            "OKP Solr health check is only supported in Konflux "
-            "(in-cluster GET via e2e-ops check-okp-solr-from-llama)."
+            "OKP MCP reachability is only checked in Konflux "
+            "(e2e-ops check-okp-mcp-from-lcs from the lightspeed-stack pod)."
         )
 
-    from tests.e2e.utils.prow_utils import assert_okp_reachable_from_ogx
+    from tests.e2e.utils.prow_utils import assert_okp_mcp_reachable_from_lcs
 
-    assert_okp_reachable_from_ogx()
+    assert_okp_mcp_reachable_from_lcs()
 
 
-@given("The OKP(Solr) server is stopped")
-def okp_server_is_stopped(context: Context) -> None:
-    """Stop the OKP Solr pod to simulate unavailability (Konflux only)."""
+@given("The OKP service is unavailable")
+def okp_service_is_unavailable(context: Context) -> None:
+    """Stop the OKP workload pod to simulate MCP unavailability (Konflux only)."""
     context.okp_was_running = False
 
     if not is_konflux_environment():
         raise RuntimeError(
-            "Stopping OKP Solr is only supported in Konflux "
+            "OKP disruption is only supported in Konflux "
             "(pod disruption via e2e-ops disrupt-okp-solr)."
         )
 
@@ -309,9 +311,9 @@ def okp_server_is_stopped(context: Context) -> None:
     was_running = disrupt_okp_solr_pod()
     if was_running:
         context.okp_was_running = True
-        print("✓ OKP Solr pod disrupted in Konflux environment")
+        print("✓ OKP service pod disrupted in Konflux environment")
     else:
-        print("✓ OKP Solr pod was not running")
+        print("✓ OKP service pod was not running")
 
 
 # ── Then Steps: rag_chunks Assertions ──
@@ -336,6 +338,25 @@ def check_rag_chunk_source(context: Context, source: str) -> None:
     """Assert every rag_chunk has the expected source."""
     chunks = _get_rag_chunks(context)
     _assert_field_matches(chunks, "source", source, "rag_chunks")
+
+
+@then('Each rag_chunk attributes.product is one of "{allowed_products}"')
+def check_rag_chunk_product_allowlist(context: Context, allowed_products: str) -> None:
+    """Assert every rag_chunk OKP metadata product slug is in the allowlist.
+
+    ``allowed_products`` is a comma-separated list of product slugs, for
+    example ``openshift_container_platform,ansible_automation_platform``.
+    """
+    allowlist = {slug.strip() for slug in allowed_products.split(",") if slug.strip()}
+    assert allowlist, "product allowlist must not be empty"
+    chunks = _get_rag_chunks(context)
+    assert chunks, "No rag_chunks to check"
+    for i, chunk in enumerate(chunks):
+        product = _get_nested_field(chunk, "attributes.product")
+        assert product in allowlist, (
+            f"Expected rag_chunks[{i}].attributes.product in {sorted(allowlist)!r}, "
+            f"but found {product!r}"
+        )
 
 
 @then('Each rag_chunk reference_url contains "{domain}"')
@@ -371,9 +392,27 @@ def check_referenced_document_doc_url(context: Context, domain: str) -> None:
     _assert_field_contains(docs, "doc_url", domain, "referenced_documents")
 
 
+@then("Each referenced_document online doc_url is reachable")
+def check_referenced_document_online_doc_url_reachable(context: Context) -> None:
+    """Probe unique docs.redhat.com ``doc_url`` values; expect HTTP status < 400."""
+    seen: set[str] = set()
+    for doc in _get_referenced_documents(context):
+        url = str(doc.get("doc_url") or "").strip()
+        assert url, f"referenced_document doc_url is empty: {doc!r}"
+        assert "docs.redhat.com" in url, f"unexpected doc_url {url!r}"
+        if url in seen:
+            continue
+        seen.add(url)
+        resp = requests.head(url, allow_redirects=True, timeout=15)
+        if resp.status_code == 405:
+            resp = requests.get(url, allow_redirects=True, timeout=15, stream=True)
+        assert resp.status_code < 400, f"{url!r} returned HTTP {resp.status_code}"
+        resp.close()
+
+
 @then("Each referenced_document offline doc_url uses the OKP base host")
 def check_referenced_document_offline_okp_doc_url(context: Context) -> None:
-    """Assert offline OKP doc_urls use the local or in-cluster Solr base host."""
+    """Assert offline OKP doc_urls use the local or in-cluster OKP base host."""
     docs = _get_referenced_documents(context)
     _assert_offline_okp_doc_urls(docs, "referenced_documents")
 
