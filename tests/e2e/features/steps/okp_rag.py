@@ -342,11 +342,7 @@ def check_rag_chunk_source(context: Context, source: str) -> None:
 
 @then('Each rag_chunk attributes.product is one of "{allowed_products}"')
 def check_rag_chunk_product_allowlist(context: Context, allowed_products: str) -> None:
-    """Assert every rag_chunk OKP metadata product slug is in the allowlist.
-
-    ``allowed_products`` is a comma-separated list of product slugs, for
-    example ``openshift_container_platform,ansible_automation_platform``.
-    """
+    """Assert ``attributes.product`` is in the comma-separated ``allowed_products`` list."""
     allowlist = {slug.strip() for slug in allowed_products.split(",") if slug.strip()}
     assert allowlist, "product allowlist must not be empty"
     chunks = _get_rag_chunks(context)
@@ -394,20 +390,21 @@ def check_referenced_document_doc_url(context: Context, domain: str) -> None:
 
 @then("Each referenced_document online doc_url is reachable")
 def check_referenced_document_online_doc_url_reachable(context: Context) -> None:
-    """Probe unique docs.redhat.com ``doc_url`` values; expect HTTP status < 400."""
+    """GET each unique docs.redhat.com doc_url (curl UA); expect HTTP < 400."""
+    headers = {"User-Agent": "curl/8.7.1"}  # default python-requests UA gets 403
     seen: set[str] = set()
     for doc in _get_referenced_documents(context):
         url = str(doc.get("doc_url") or "").strip()
         assert url, f"referenced_document doc_url is empty: {doc!r}"
         assert "docs.redhat.com" in url, f"unexpected doc_url {url!r}"
-        if url in seen:
+        probe = url.split("#", 1)[0]
+        if probe in seen:
             continue
-        seen.add(url)
-        resp = requests.head(url, allow_redirects=True, timeout=15)
-        if resp.status_code == 405:
-            resp = requests.get(url, allow_redirects=True, timeout=15, stream=True)
-        assert resp.status_code < 400, f"{url!r} returned HTTP {resp.status_code}"
-        resp.close()
+        seen.add(probe)
+        with requests.get(
+            probe, allow_redirects=True, timeout=15, headers=headers, stream=True
+        ) as resp:
+            assert resp.status_code < 400, f"{url!r} returned HTTP {resp.status_code}"
 
 
 @then("Each referenced_document offline doc_url uses the OKP base host")
