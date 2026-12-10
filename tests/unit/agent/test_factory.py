@@ -1,6 +1,7 @@
 """Unit tests for assembling a pydantic-ai agent from request settings."""
 
 import pytest
+from pydantic_ai.profiles import ModelProfile
 from pydantic_ai.tools import DeferredToolRequests
 from pytest_mock import MockerFixture, MockType
 
@@ -175,6 +176,7 @@ async def test_create_agent_passes_converted_model_settings(
 ) -> None:
     """Generation settings are mapped and passed through; loop limits are not."""
     model = mocker.Mock()
+    model.profile = ModelProfile()
     agent_cls = _patch_agent(mocker)
     _patch_model(mocker, model)
     _patch_factories(mocker)
@@ -279,3 +281,24 @@ async def test_create_agent_propagates_provider_resolution_errors(
         await AgentFactory.create_agent(settings)
 
     agent_cls.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_create_agent_drops_settings_the_model_profile_rules_out(
+    mocker: MockerFixture,
+) -> None:
+    """Requested settings the selected model cannot honor do not reach the agent (LCORE-4716)."""
+    model = mocker.Mock()
+    model.profile = ModelProfile(supports_thinking=False)
+    agent_cls = _patch_agent(mocker)
+    _patch_model(mocker, model)
+    _patch_factories(mocker)
+    settings = AgentSettings(
+        provider="openai",
+        model="gpt-x",
+        model_settings=AgentModelSettings(temperature=0.2, thinking="high"),
+    )
+
+    await AgentFactory.create_agent(settings)
+
+    assert agent_cls.call_args.kwargs["model_settings"] == {"temperature": 0.2}
