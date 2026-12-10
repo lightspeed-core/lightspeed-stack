@@ -94,23 +94,19 @@ def encode_basic_credentials(client_id: str, client_secret: str) -> str:
 def _error_detail(exc: httpx2.HTTPError) -> str:
     """Describe a token request failure for log messages.
 
-    Status errors keep only the status code because the httpx2 message
-    for them repeats the URL, which the log line already shows, and adds
-    a generic documentation link. Other errors carry the cause in their
-    message, for example a TLS failure or a refused connection. Those
-    errors are not tied to a response, so the message cannot contain a
-    response body.
+    Token request failures are request errors. Their messages carry the
+    cause, for example a refused connection or the HTTP status the token
+    endpoint returned. A request error is not tied to a response, so the
+    message cannot contain a response body.
 
     Parameters:
         exc: Exception raised by the token request.
 
     Returns:
-        The HTTP status code for status errors, or the exception class
-        name and message otherwise. Never includes a response body.
+        The exception class name and message, or just the class name when
+        the message is empty. Never includes a response body.
 
     """
-    if isinstance(exc, httpx2.HTTPStatusError):
-        return f"HTTP {exc.response.status_code}"
     message = str(exc)
     if not message:
         return exc.__class__.__name__
@@ -264,18 +260,23 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
             times are cached on the instance.
 
         Raises:
-            httpx2.HTTPStatusError: raise_for_status rejected the
-                response with an error status.
-            httpx2.DecodingError: The parsed response is not JSON, is not
-                a JSON object, or has no usable access_token.
-            httpx2.RequestError: The token request failed on the network.
+            httpx2.RequestError: The token request failed on the network,
+                the token endpoint returned an error status, or the
+                response has no usable token. A malformed token response
+                raises the httpx2.DecodingError subclass.
 
         """
         data, headers = self._token_request()
         response = await self._client.post(
             str(self._config.token_url), data=data, headers=headers
         )
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except httpx2.HTTPStatusError as exc:
+            raise httpx2.RequestError(
+                f"HTTP {exc.response.status_code}",
+                request=exc.request,
+            ) from exc
         token, ttl = self._parse_token_response(response)
         self._cache_token(token, ttl)
         return token

@@ -468,7 +468,7 @@ async def test_rejected_token_is_dropped_after_failed_401_refresh(
         tracked_clients, oauth_config(), token_endpoint, vllm_record, reject_token_1
     )
 
-    with pytest.raises(httpx2.HTTPStatusError):
+    with pytest.raises(httpx2.RequestError):
         await client.get(VLLM_URL)
 
     assert vllm_record == ["Bearer token-1"]
@@ -748,7 +748,7 @@ async def test_refresh_failure_with_valid_cache_uses_cached_token(
     assert fallback.status_code == 200
     assert vllm_record[-1] == "Bearer token-1"
     assert len(token_endpoint.requests) == 2
-    assert "failed (HTTP 500)" in caplog.text
+    assert "failed (RequestError: HTTP 500)" in caplog.text
 
     # The next request retries the refresh and succeeds.
     recovered = await client.get(VLLM_URL)
@@ -794,7 +794,7 @@ async def test_token_expired_during_failed_refresh_raises(
 
     # Refresh window opens at 3700. The cached token is valid until 4600.
     clock.now = 3700.0
-    with pytest.raises(httpx2.HTTPStatusError):
+    with pytest.raises(httpx2.RequestError):
         await client.get(VLLM_URL)
 
     assert len(token_calls) == 2
@@ -821,8 +821,13 @@ async def test_refresh_failure_after_expiry_raises(
 
     # The token expired at 1120 and the refresh window opened at 1060.
     clock.now = 1200.0
-    with pytest.raises(httpx2.HTTPStatusError):
+    with pytest.raises(httpx2.RequestError) as exc_info:
         await client.get(VLLM_URL)
+
+    # An error status becomes a plain request error, so the OpenAI SDK
+    # retries it and wraps it for its callers.
+    assert str(exc_info.value) == "HTTP 500"
+    assert isinstance(exc_info.value.__cause__, httpx2.HTTPStatusError)
 
 
 # --- Logging ---------------------------------------------------------------
@@ -858,7 +863,7 @@ async def test_secrets_never_logged(
     # Success path, then a failed refresh past expiry, then recovery.
     await client.get(VLLM_URL)
     clock.now = 10_000.0
-    with pytest.raises(httpx2.HTTPStatusError):
+    with pytest.raises(httpx2.RequestError):
         await client.get(VLLM_URL)
     clock.now = 10_001.0
     await client.get(VLLM_URL)
