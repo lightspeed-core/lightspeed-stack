@@ -1,4 +1,4 @@
-"""Unit tests for the /prompts REST API endpoints."""
+"""Unit tests for the /prompts REST API endpoints (OGX, mounted on /v1)."""
 
 from typing import Any, Optional
 

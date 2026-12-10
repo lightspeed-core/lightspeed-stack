@@ -2,8 +2,8 @@
 
 import pytest
 
-from models.database.prompts import PromptVersion
 from prompts.exceptions import PromptRenderError, PromptValidationError
+from prompts.models import PromptVersion
 from prompts.template import (
     _extract_placeholders,
     _validate_variables,
@@ -205,7 +205,8 @@ def _make_prompt_version(template: str, variables: list[str]) -> PromptVersion:
     return PromptVersion(
         prompt_id="pmpt_test",
         version=1,
-        template=template,
+        is_default=True,
+        prompt=template,
         variables=variables,
     )
 

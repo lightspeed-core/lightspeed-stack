@@ -8,6 +8,10 @@ Prompts module for the versioned prompt catalog.
 
 Domain exceptions for the prompts module.
 
+## [models.py](models.py)
+
+Internal prompt version model (ORM row plus default-version metadata).
+
 ## [render.py](render.py)
 
 Load a stored prompt reference and render it to an instruction string.
