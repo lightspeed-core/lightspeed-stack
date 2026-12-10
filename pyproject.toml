@@ -287,3 +287,7 @@ disable_error_code = "attr-defined"
 # constructors unannotated, so calling them trips disallow_untyped_calls. Allow
 # those specific untyped calls rather than annotating a third-party library.
 untyped_calls_exclude = ["presidio_analyzer", "presidio_anonymizer"]
+
+[tool.coverage.run]
+omit = ["*/test_*.py"]
+
