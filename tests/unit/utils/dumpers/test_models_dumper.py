@@ -1102,7 +1102,6 @@ def test_dump_models(tmpdir: Path) -> None:
                                 },
                                 "ogx": {
                                     "api_key": "*****",
-                                    "library_client_config_path": null,
                                     "url": "http://localhost:8321",
                                     "use_as_library_client": false
                                 },
@@ -2900,13 +2899,6 @@ def test_dump_models(tmpdir: Path) -> None:
                             "description": "When set to true OGX will be used in library mode, not in server mode (default)",
                             "title": "Use as library"
                         },
-                        "library_client_config_path": {
-                            "type": "string",
-                            "nullable": true,
-                            "default": null,
-                            "description": "Path to configuration file used when OGX is run in library mode",
-                            "title": "OGX configuration path"
-                        },
                         "timeout": {
                             "default": 180,
                             "description": "Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries.",
@@ -2938,7 +2930,7 @@ def test_dump_models(tmpdir: Path) -> None:
                                 }
                             ],
                             "default": null,
-                            "description": "Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here. Mutually exclusive with library_client_config_path; that cross-field check lives on the root Configuration model. When set in library mode, library_client_config_path is not required.",
+                            "description": "Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here.",
                             "title": "Unified OGX configuration"
                         }
                     },

@@ -106,7 +106,6 @@ LIGHTSPEED_STACK_FIELDS: tuple[FieldSpec | ListFieldSpec, ...] = (
     FieldSpec("ogx.use_as_library_client", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.url", MaskingType.SENSITIVE),
     FieldSpec("ogx.api_key", MaskingType.SENSITIVE),
-    FieldSpec("ogx.library_client_config_path", MaskingType.SENSITIVE),
     FieldSpec("ogx.timeout", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.max_retries", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.retry_delay", MaskingType.PASSTHROUGH),

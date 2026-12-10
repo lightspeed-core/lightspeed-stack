@@ -15,6 +15,7 @@ from models.config import (
     RedactionRule,
     RedactionShieldConfiguration,
     ServiceConfiguration,
+    UnifiedOgxConfig,
     UserDataCollection,
 )
 
@@ -105,7 +106,7 @@ def _minimal_configuration_kwargs() -> dict:
         "service": ServiceConfiguration(),
         "ogx": OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         "user_data_collection": UserDataCollection(
             feedback_enabled=False, feedback_storage=None
