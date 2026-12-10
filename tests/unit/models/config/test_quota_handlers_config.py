@@ -7,7 +7,12 @@ import pytest
 from pydantic import ValidationError
 from pytest_subtests import SubTests
 
-from models.config import QuotaHandlersConfiguration, QuotaSchedulerConfiguration
+from models.config import (
+    PostgreSQLDatabaseConfiguration,
+    QuotaHandlersConfiguration,
+    QuotaSchedulerConfiguration,
+    SQLiteDatabaseConfiguration,
+)
 
 
 def test_quota_handlers_configuration(subtests: SubTests) -> None:
@@ -124,6 +129,35 @@ def test_quota_handlers_scheduler_configuration(subtests: SubTests) -> None:
         assert cfg.scheduler.database_reconnection_delay == 60
         assert cfg.scheduler.period == 600
         assert cfg.enable_token_history
+
+
+def test_quota_handlers_reject_both_storage_backends() -> None:
+    """Naming both storage backends is a configuration error (LCORE-5932).
+
+    The scheduler would open PostgreSQL and run the SQLite renewal statements
+    on it; the combination is refused at startup instead.
+    """
+    with pytest.raises(
+        ValidationError,
+        match="both sqlite and postgres storage are configured",
+    ):
+        QuotaHandlersConfiguration(
+            sqlite=SQLiteDatabaseConfiguration(db_path="/tmp/quota.db"),
+            postgres=PostgreSQLDatabaseConfiguration(  # pyright: ignore[reportCallIssue]
+                db="quota",
+                user="quota",
+                password="secret",  # pyright: ignore[reportArgumentType]
+                host="localhost",
+                port=5432,
+            ),
+            limiters=[],
+            scheduler=QuotaSchedulerConfiguration(
+                database_reconnection_count=10,
+                database_reconnection_delay=60,
+                period=10,
+            ),
+            enable_token_history=False,
+        )
 
 
 def test_quota_handlers_configuration_improper_values(subtests: SubTests) -> None:
@@ -252,34 +286,6 @@ correct_configurations = [
         "enable_token_history": False,
     },
     {
-        "sqlite": {"db_path": "/tmp/foo/bar/baz"},
-        "postgres": {
-            "host": "Only himself prevent walk.",
-            "port": 362,
-            "db": "Present ever art central. Work smile six.",
-            "user": "Later spring song.",
-            "password": "&8wr@Mt@lMZG",
-            "namespace": "Seem_own_offer_deal_energy",
-            "ssl_mode": "disable",
-            "gss_encmode": "disable",
-        },
-        "limiters": [
-            {
-                "type": "user_limiter",
-                "name": "Christina Hall",
-                "initial_quota": 723,
-                "quota_increase": 112,
-                "period": "1 day",
-            }
-        ],
-        "scheduler": {
-            "period": 479,
-            "database_reconnection_count": 808,
-            "database_reconnection_delay": 836,
-        },
-        "enable_token_history": True,
-    },
-    {
         "sqlite": {"db_path": "Between room attorney weight dream."},
         "postgres": None,
         "limiters": [
@@ -399,90 +405,6 @@ correct_configurations = [
             "period": 414,
             "database_reconnection_count": 407,
             "database_reconnection_delay": 109,
-        },
-        "enable_token_history": True,
-    },
-    {
-        "sqlite": {"db_path": "Begin remain inside practice ability Mrs."},
-        "postgres": {
-            "host": "Police stuff black.",
-            "port": 589,
-            "db": "Decide history worker can stand.",
-            "user": "Type away organization debate stand.",
-            "password": "@alvNH%qK%47",
-            "namespace": "Compare_gun_trip_establish_key",
-            "ssl_mode": "disable",
-            "gss_encmode": "disable",
-        },
-        "limiters": [
-            {
-                "type": "user_limiter",
-                "name": "William Armstrong",
-                "initial_quota": 305,
-                "quota_increase": 648,
-                "period": "5 minutes",
-            },
-            {
-                "type": "user_limiter",
-                "name": "Terry Mitchell",
-                "initial_quota": 206,
-                "quota_increase": 316,
-                "period": "1 month",
-            },
-            {
-                "type": "user_limiter",
-                "name": "Deborah Vazquez",
-                "initial_quota": 24,
-                "quota_increase": 24,
-                "period": "1 year",
-            },
-        ],
-        "scheduler": {
-            "period": 959,
-            "database_reconnection_count": 125,
-            "database_reconnection_delay": 94,
-        },
-        "enable_token_history": False,
-    },
-    {
-        "sqlite": {"db_path": "Than draw security away."},
-        "postgres": {
-            "host": "Beat decade start performance without summer.",
-            "port": 554,
-            "db": "Election wall us notice.",
-            "user": "Each go improve happy.",
-            "password": "UXR&Zm4$W*8^",
-            "namespace": None,
-            "ssl_mode": "allow",
-            "gss_encmode": "prefer",
-        },
-        "limiters": [
-            {
-                "type": "user_limiter",
-                "name": "James Burgess",
-                "initial_quota": 698,
-                "quota_increase": 945,
-                "period": "3 seconds",
-            },
-            {
-                "type": "user_limiter",
-                "name": "Brenda Richard",
-                "initial_quota": 583,
-                "quota_increase": 582,
-                "period": "12 hours",
-            },
-            {
-                "type": "user_limiter",
-                "name": "Carol Colon",
-                "initial_quota": 26,
-                "quota_increase": 527,
-                "period": "30 days",
-            },
-        ],
-        "scheduler": {
-            "period": 609,
-            "database_reconnection_count": 225,
-            "database_reconnection_delay": 316,
         },
         "enable_token_history": True,
     },
@@ -738,6 +660,119 @@ incorrect_configurations = [
             "database_reconnection_delay": 94,
         },
         "enable_token_history": False,
+    },
+    # both storage backends configured (LCORE-5932)
+    {
+        "sqlite": {"db_path": "/tmp/foo/bar/baz"},
+        "postgres": {
+            "host": "Only himself prevent walk.",
+            "port": 362,
+            "db": "Present ever art central. Work smile six.",
+            "user": "Later spring song.",
+            "password": "&8wr@Mt@lMZG",
+            "namespace": "Seem_own_offer_deal_energy",
+            "ssl_mode": "disable",
+            "gss_encmode": "disable",
+        },
+        "limiters": [
+            {
+                "type": "user_limiter",
+                "name": "Christina Hall",
+                "initial_quota": 723,
+                "quota_increase": 112,
+                "period": "1 day",
+            }
+        ],
+        "scheduler": {
+            "period": 479,
+            "database_reconnection_count": 808,
+            "database_reconnection_delay": 836,
+        },
+        "enable_token_history": True,
+    },
+    {
+        "sqlite": {"db_path": "Begin remain inside practice ability Mrs."},
+        "postgres": {
+            "host": "Police stuff black.",
+            "port": 589,
+            "db": "Decide history worker can stand.",
+            "user": "Type away organization debate stand.",
+            "password": "@alvNH%qK%47",
+            "namespace": "Compare_gun_trip_establish_key",
+            "ssl_mode": "disable",
+            "gss_encmode": "disable",
+        },
+        "limiters": [
+            {
+                "type": "user_limiter",
+                "name": "William Armstrong",
+                "initial_quota": 305,
+                "quota_increase": 648,
+                "period": "5 minutes",
+            },
+            {
+                "type": "user_limiter",
+                "name": "Terry Mitchell",
+                "initial_quota": 206,
+                "quota_increase": 316,
+                "period": "1 month",
+            },
+            {
+                "type": "user_limiter",
+                "name": "Deborah Vazquez",
+                "initial_quota": 24,
+                "quota_increase": 24,
+                "period": "1 year",
+            },
+        ],
+        "scheduler": {
+            "period": 959,
+            "database_reconnection_count": 125,
+            "database_reconnection_delay": 94,
+        },
+        "enable_token_history": False,
+    },
+    {
+        "sqlite": {"db_path": "Than draw security away."},
+        "postgres": {
+            "host": "Beat decade start performance without summer.",
+            "port": 554,
+            "db": "Election wall us notice.",
+            "user": "Each go improve happy.",
+            "password": "UXR&Zm4$W*8^",
+            "namespace": None,
+            "ssl_mode": "allow",
+            "gss_encmode": "prefer",
+        },
+        "limiters": [
+            {
+                "type": "user_limiter",
+                "name": "James Burgess",
+                "initial_quota": 698,
+                "quota_increase": 945,
+                "period": "3 seconds",
+            },
+            {
+                "type": "user_limiter",
+                "name": "Brenda Richard",
+                "initial_quota": 583,
+                "quota_increase": 582,
+                "period": "12 hours",
+            },
+            {
+                "type": "user_limiter",
+                "name": "Carol Colon",
+                "initial_quota": 26,
+                "quota_increase": 527,
+                "period": "30 days",
+            },
+        ],
+        "scheduler": {
+            "period": 609,
+            "database_reconnection_count": 225,
+            "database_reconnection_delay": 316,
+        },
+        "enable_token_history": True,
     },
 ]
 
