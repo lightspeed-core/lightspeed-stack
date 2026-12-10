@@ -22,21 +22,43 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from pydantic_ai import AgentRunResultEvent
-from pydantic_ai.messages import TextPart, TextPartDelta
-from pydantic_ai.ui import UIEventStream
+from ogx_client import ApiException
+from pydantic_ai import AgentRunError, AgentRunResultEvent
+from pydantic_ai.exceptions import RunCancelled
+from pydantic_ai.messages import (
+    CapabilityEvent,
+    FunctionToolResultEvent,
+    TextPart,
+    TextPartDelta,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.ui import NativeEvent, OnCancelFunc, OnCompleteFunc, UIEventStream
 
 from constants import MEDIA_TYPE_JSON
 from log import get_logger
+from models.api.responses.error import InternalServerErrorResponse
 from models.common.agents import (
     AgentRunDeps,
     AgentTurnAccumulator,
+    CompactionStreamPayload,
+    ErrorStreamPayload,
+    InterruptedStreamPayload,
     StartStreamPayload,
     StreamEventPayload,
     TokenStreamPayload,
+    ToolCallStreamPayload,
+    ToolResultStreamPayload,
     TurnCompleteStreamPayload,
 )
 from models.common.turn_summary import TurnSummary
+from utils.agents.error_handler import map_agent_inference_error
+from utils.agents.tool_processor import (
+    process_function_tool_call,
+    process_function_tool_result,
+)
+from utils.stream_interrupts import build_interrupted_response
+from utils.tiered_compaction import CompactionStartedEvent
 
 logger = get_logger(__name__)
 
@@ -63,6 +85,7 @@ class StreamingQueryEventStream(
         conversation_id: Conversation the turn belongs to; on the ``start`` event.
         request_id: Request identifier; on the ``start`` event.
         media_type: Media type the client accepts; JSON payloads or plain text.
+        model_id: The ``provider/model`` of the run, named in error payloads.
         state: The per-turn accumulator, shared with the endpoint, which reads
             the turn summary and the run result from it after the stream.
 
@@ -71,7 +94,40 @@ class StreamingQueryEventStream(
     conversation_id: str = ""
     request_id: str = ""
     media_type: str = MEDIA_TYPE_JSON
+    model_id: str = ""
     state: AgentTurnAccumulator = field(default_factory=_fresh_accumulator)
+    _run_failed: bool = field(default=False, init=False, repr=False)
+
+    async def transform_stream(
+        self,
+        stream: AsyncIterator[NativeEvent],
+        on_complete: OnCompleteFunc[StreamEventPayload] | None = None,
+        on_cancel: OnCancelFunc[StreamEventPayload] | None = None,
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Project the run's events, noting when the run itself failed.
+
+        pydantic-ai closes the tool calls still pending when a run fails with
+        synthetic ``failed`` returns before ``on_error``. The note lets
+        ``handle_function_tool_result`` tell those from a failed return a tool
+        produced.
+        """
+        async for event in super().transform_stream(
+            self._noting_failure(stream), on_complete, on_cancel
+        ):
+            yield event
+
+    async def _noting_failure(
+        self, stream: AsyncIterator[NativeEvent]
+    ) -> AsyncIterator[NativeEvent]:
+        """Pass the run's events through; remember if the run raised."""
+        try:
+            async for event in stream:
+                yield event
+        except RunCancelled:
+            raise
+        except Exception:
+            self._run_failed = True
+            raise
 
     def encode_event(self, event: StreamEventPayload) -> str:
         """Serialize a payload as an SSE ``data:`` line or as plain text."""
@@ -138,3 +194,84 @@ class StreamingQueryEventStream(
         self.state.chunk_id += 1
         self.state.turn_summary.next_chunk_id = self.state.chunk_id
         yield payload
+
+    async def handle_tool_call_end(
+        self, part: ToolCallPart
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_call`` when the model's tool-call part is complete.
+
+        Every tool of the agent is a function tool: MCP servers and file search
+        run inside the agent loop as function tools (migration design
+        ``docs/design/inference-backend-migration/pai-tools-mcp-filesearch-summary.md``),
+        so their calls arrive as ``ToolCallPart``, not as native tool parts. The
+        base class's native-tool hooks are left alone and emit nothing.
+        """
+        if summary := process_function_tool_call(self.state, part):
+            yield ToolCallStreamPayload(data=summary)
+
+    async def handle_function_tool_result(
+        self, event: FunctionToolResultEvent
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit a ``tool_result`` for a tool's return (``ToolReturnPart``)."""
+        part = event.part
+        if not isinstance(part, ToolReturnPart):
+            return
+        if part.outcome == "interrupted" or (
+            part.outcome == "failed" and self._run_failed
+        ):
+            # pydantic-ai closes a dispatched call the run did not finish with a
+            # synthetic return before the interrupted or error event; the
+            # client gets that event, not a tool_result the tool never produced.
+            # A failed return the tool itself produced, while the run went on,
+            # is reported like any other.
+            return
+        if result := process_function_tool_result(self.state, part):
+            yield ToolResultStreamPayload(data=result)
+
+    async def handle_capability_event(
+        self, event: CapabilityEvent
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Emit ``compaction`` when the compaction capability starts (LCORE-4693).
+
+        The base class drops capability events; this is the one the endpoint
+        exposes.
+        """
+        if isinstance(event, CompactionStartedEvent):
+            logger.debug(
+                "Compaction started: %d messages toward %d tokens",
+                event.message_count,
+                event.target_tokens,
+            )
+            yield CompactionStreamPayload.create(conversation_id=self.conversation_id)
+
+    async def on_error(self, error: Exception) -> AsyncIterator[StreamEventPayload]:
+        """Close the stream with the ``error`` event for a failed run.
+
+        Agent and inference failures map as they do today; anything else is
+        the generic internal error, its detail in the log.
+        """
+        if isinstance(error, (AgentRunError, ApiException, RuntimeError)):
+            error_response = map_agent_inference_error(error, self.model_id)
+        else:
+            logger.error("Streaming query failed: %s", error, exc_info=error)
+            error_response = InternalServerErrorResponse.generic()
+        yield ErrorStreamPayload.from_error_response(error_response)
+
+    async def on_cancelled(
+        self, cancelled: RunCancelled
+    ) -> AsyncIterator[StreamEventPayload]:
+        """Close an interrupted run: the interruption suffix, then ``interrupted``.
+
+        The run was cancelled through its token (LCORE-4731). The text so far
+        is kept on the turn as the interrupted response; persisting it and
+        charging the usage in ``cancelled.usage`` stay with the endpoint.
+        """
+        full_text, suffix = build_interrupted_response(
+            self.state.turn_summary.partial_tokens
+        )
+        self.state.turn_summary.llm_response = full_text
+        payload = TokenStreamPayload.create(chunk_id=self.state.chunk_id, token=suffix)
+        self.state.chunk_id += 1
+        self.state.turn_summary.next_chunk_id = self.state.chunk_id
+        yield payload
+        yield InterruptedStreamPayload.create(request_id=self.request_id)
