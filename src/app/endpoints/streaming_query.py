@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from ogx_client import ApiException
 from openai._exceptions import APIStatusError as OpenAIAPIStatusError
 from opentelemetry import trace
+from pydantic_ai import CancellationToken
 
 from authentication import get_auth_dependency
 from authentication.interface import AuthTuple
@@ -85,6 +86,7 @@ from utils.responses import (
     prepare_responses_params,
 )
 from utils.shields import request_redactor, validate_shield_ids_override
+from utils.stream_interrupts import deregister_stream, register_stream
 from utils.streaming_sse import (
     http_exception_stream_event,
     stream_compaction_event,
@@ -289,10 +291,13 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         client = await AsyncOgxClientHolder().update_azure_token()
 
     request_id = get_suid()
+    cancellation_token = CancellationToken()
+    conversation_id = normalize_conversation_id(responses_params.conversation)
+    register_stream(request_id, user_id, cancellation_token, conversation_id)
 
     # Create context with index identification mapping for RAG source resolution
     context = ResponseGeneratorContext(
-        conversation_id=normalize_conversation_id(responses_params.conversation),
+        conversation_id=conversation_id,
         request_id=request_id,
         model_id=responses_params.model,
         user_id=user_id,
@@ -303,6 +308,7 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         vector_store_ids=extract_vector_store_ids_from_tools(responses_params.tools),
         rag_id_mapping=configuration.rag_id_mapping,
         inline_rag_context=inline_rag_context,
+        cancellation_token=cancellation_token,
     )
 
     # Update metrics for the LLM call
@@ -324,36 +330,34 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         else MEDIA_TYPE_EVENT_STREAM
     )
 
-    # Only conversations that actually compact (already have a summary marker,
-    # or would trigger one now) take the compaction-aware path, where the
-    # response is created inside the SSE stream so the progress event can be
-    # flushed before the summarization LLM call. Every other request keeps the
-    # unchanged path: the response stream is created here, so create-time errors
-    # surface as HTTP responses exactly as before.
-    if await needs_compaction_path(
-        context.client,
-        responses_params,
-        configuration.inference,
-        configuration.compaction,
-    ):
-        return StreamingResponse(
-            generate_response_with_compaction(
-                context=context,
-                responses_params=responses_params,
-                endpoint_path=endpoint_path,
-                image_attachments=image_attachments,
-                root_span=root_span,
-            ),
-            media_type=response_media_type,
-        )
+    try:
+        if await needs_compaction_path(
+            context.client,
+            responses_params,
+            configuration.inference,
+            configuration.compaction,
+        ):
+            return StreamingResponse(
+                generate_response_with_compaction(
+                    context=context,
+                    responses_params=responses_params,
+                    endpoint_path=endpoint_path,
+                    image_attachments=image_attachments,
+                    root_span=root_span,
+                ),
+                media_type=response_media_type,
+            )
 
-    generator, turn_summary, artifacts = await retrieve_agent_response_generator(
-        responses_params=responses_params,
-        context=context,
-        endpoint_path=endpoint_path,
-        no_tools=bool(query_request.no_tools),
-        image_attachments=image_attachments,
-    )
+        generator, turn_summary, artifacts = await retrieve_agent_response_generator(
+            responses_params=responses_params,
+            context=context,
+            endpoint_path=endpoint_path,
+            no_tools=bool(query_request.no_tools),
+            image_attachments=image_attachments,
+        )
+    except BaseException:  # pylint: disable=broad-exception-caught
+        deregister_stream(request_id)
+        raise
 
     # Combine inline RAG results (BYOK + Solr) with tool-based results
     turn_summary.referenced_documents = deduplicate_referenced_documents(
@@ -369,6 +373,7 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
             artifacts=artifacts,
             background_topic_summary_tasks=_background_topic_summary_tasks,
             root_span=root_span,
+            endpoint_path=endpoint_path,
         ),
         media_type=response_media_type,
     )
@@ -512,7 +517,9 @@ async def generate_response_with_compaction(  # pylint: disable=too-many-locals
             turn=turn,
             context_status=context_status,
             summarization_usage=summarization_usage,
+            endpoint_path=endpoint_path,
         ):
             yield event
     finally:
+        deregister_stream(context.request_id)
         root_span.end()
