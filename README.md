@@ -693,10 +693,11 @@ user_data_collection:
   transcripts_storage: "/tmp/data/transcripts"
 ```
 
-> [!WARNING]
+> [!NOTE]
 > The legacy two-file setup (`library_client_config_path:` pointing at an
-> externally maintained `run.yaml`) is deprecated — it logs a startup
-> warning since 0.6 and is removed in 0.8. See the
+> externally maintained `run.yaml`) was removed in 0.8. A configuration that
+> still sets it does not load; convert it with `lightspeed-stack
+> --migrate-config`, see the
 > [migration guide](docs/user_doc/deployment_guide.md#migrating-from-the-legacy-two-file-configuration).
 
 ## OGX version check
@@ -1058,9 +1059,7 @@ When embedding OGX directly in the container, use the existing `deploy/lightspee
 ```yaml
 ogx:
   use_as_library_client: true
-  # Unified mode: the mounted run.yaml is the synthesis profile. (The
-  # legacy library_client_config_path equivalent is deprecated, removed
-  # in 0.8.)
+  # Unified mode: the mounted run.yaml is the synthesis profile.
   config:
     profile: /app-root/run.yaml
 ```

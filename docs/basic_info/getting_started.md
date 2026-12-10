@@ -76,10 +76,8 @@ service:
   access_log: true
 ogx:
   use_as_library_client: true
-  # Unified mode (recommended): the run.yaml created above is consumed as
-  # the synthesis profile. The legacy library_client_config_path setup is
-  # deprecated and removed in 0.8 — see the migration guide:
-  # docs/user_doc/deployment_guide.md#migrating-from-the-legacy-two-file-configuration
+  # Unified mode: the run.yaml created above is consumed as the synthesis
+  # profile.
   config:
     profile: run.yaml
 user_data_collection:
