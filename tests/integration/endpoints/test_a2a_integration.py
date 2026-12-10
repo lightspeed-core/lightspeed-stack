@@ -12,6 +12,7 @@ import pytest
 from fastapi import HTTPException, Request, status
 from fastapi.testclient import TestClient
 from ogx_client import ApiException
+from pydantic_ai.messages import NativeToolReturnPart, PartStartEvent
 from pytest_mock import MockerFixture
 from starlette.responses import StreamingResponse
 
@@ -27,9 +28,11 @@ from models.config import (
     AuthenticationConfiguration,
     AuthorizationConfiguration,
     Customization,
+    ModelContextProtocolServer,
     RHIdentityConfiguration,
 )
 from tests.integration.conftest import (
+    create_file_search_agent_stream_events,
     create_text_agent_stream_events,
     make_openai_model,
     make_openai_models_list_response,
@@ -118,6 +121,29 @@ def _install_agent(mocker: MockerFixture, *contents: str) -> Any:
     return mocker.patch("app.endpoints.a2a.build_agent", return_value=mock_agent)
 
 
+def _install_file_search_agent(
+    mocker: MockerFixture,
+    *,
+    results: list[dict[str, Any]],
+) -> Any:
+    """Patch ``build_agent`` with a file-search agent stream."""
+    events = create_file_search_agent_stream_events(
+        mocker,
+        content="Found relevant documentation.",
+        results=results,
+    )
+    mock_agent = mocker.Mock()
+    mock_agent.run_stream_events.return_value = mock_agent_run_stream(events)
+    return mocker.patch("app.endpoints.a2a.build_agent", return_value=mock_agent)
+
+
+def _install_agent_events(mocker: MockerFixture, events: list[Any]) -> Any:
+    """Patch ``build_agent`` with an explicit stream event sequence."""
+    mock_agent = mocker.Mock()
+    mock_agent.run_stream_events.return_value = mock_agent_run_stream(events)
+    return mocker.patch("app.endpoints.a2a.build_agent", return_value=mock_agent)
+
+
 def _jsonrpc_body(
     text: str,
     *,
@@ -198,6 +224,32 @@ def _stream_artifact_text(results: list[dict[str, Any]]) -> str:
             if part.get("kind") == "text":
                 text += part.get("text", "")
     return text
+
+
+def _artifact_evidence(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Return evidence metadata from an A2A artifact."""
+    evidence = artifact.get("metadata", {}).get("evidence")
+    assert isinstance(evidence, dict), artifact
+    return evidence
+
+
+def _task_artifact(result: dict[str, Any]) -> dict[str, Any]:
+    """Return the single artifact from an A2A task."""
+    artifacts = result.get("artifacts")
+    assert isinstance(artifacts, list), result
+    assert len(artifacts) == 1, result
+    assert isinstance(artifacts[0], dict), artifacts
+    return artifacts[0]
+
+
+def _task_get_body(task_id: str) -> dict[str, Any]:
+    """Build a JSON-RPC ``tasks/get`` request body."""
+    return {
+        "jsonrpc": "2.0",
+        "id": "2",
+        "method": "tasks/get",
+        "params": {"id": task_id},
+    }
 
 
 def _build_a2a_request(body: dict[str, Any]) -> Request:
@@ -446,6 +498,184 @@ async def test_message_metadata_sets_vector_store_ids(
     ]
     assert len(file_search_tools) == 1
     assert file_search_tools[0].vector_store_ids == ["vs_abc123"]
+
+
+@pytest.mark.asyncio
+async def test_message_send_artifact_contains_file_search_evidence(
+    mock_ogx_client: Any,  # pylint: disable=unused-argument
+    test_auth: AuthTuple,
+    mocker: MockerFixture,
+) -> None:
+    """message/send returns retrieved documents as final artifact evidence."""
+    _install_file_search_agent(
+        mocker,
+        results=[
+            {
+                "text": "chunk",
+                "score": 0.9,
+                "attributes": {
+                    "title": "OpenShift documentation",
+                    "url": "https://docs.example.com/openshift",
+                    "document_id": "doc-1",
+                },
+            }
+        ],
+    )
+
+    result = _jsonrpc_result(
+        await _post_a2a(
+            _jsonrpc_body(
+                "What is a pod?",
+                metadata={"vector_store_ids": ["vs_abc123"]},
+            ),
+            test_auth,
+        )
+    )
+
+    evidence = _artifact_evidence(_task_artifact(result))
+    assert evidence == {
+        "schema_version": 1,
+        "status": "available",
+        "retrieved_by": "rag_tool",
+        "documents": [
+            {
+                "source": "vs_abc123",
+                "document_id": "doc-1",
+                "title": "OpenShift documentation",
+                "url": "https://docs.example.com/openshift",
+                "support": "retrieved",
+            }
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_tasks_get_returns_persisted_artifact_evidence(
+    mock_ogx_client: Any,  # pylint: disable=unused-argument
+    test_auth: AuthTuple,
+    mocker: MockerFixture,
+) -> None:
+    """tasks/get returns evidence stored with the completed task artifact."""
+    _install_file_search_agent(
+        mocker,
+        results=[
+            {
+                "text": "chunk",
+                "score": 0.8,
+                "attributes": {
+                    "title": "Kubernetes documentation",
+                    "url": "https://docs.example.com/kubernetes",
+                    "document_id": "doc-k8s",
+                },
+            }
+        ],
+    )
+
+    created = _jsonrpc_result(
+        await _post_a2a(
+            _jsonrpc_body(
+                "What is a deployment?",
+                metadata={"vector_store_ids": ["vs_abc123"]},
+            ),
+            test_auth,
+        )
+    )
+    fetched = _jsonrpc_result(await _post_a2a(_task_get_body(created["id"]), test_auth))
+
+    evidence = _artifact_evidence(_task_artifact(fetched))
+    assert evidence["status"] == "available"
+    assert evidence["documents"][0]["document_id"] == "doc-k8s"
+
+
+@pytest.mark.asyncio
+async def test_message_stream_final_artifact_contains_evidence(
+    mock_ogx_client: Any,  # pylint: disable=unused-argument
+    test_auth: AuthTuple,
+    mocker: MockerFixture,
+) -> None:
+    """message/stream emits evidence on its final artifact-update event."""
+    _install_file_search_agent(
+        mocker,
+        results=[
+            {
+                "text": "chunk",
+                "score": 0.7,
+                "attributes": {
+                    "title": "Ansible documentation",
+                    "url": "https://docs.example.com/ansible",
+                    "document_id": "doc-ansible",
+                },
+            }
+        ],
+    )
+
+    response = await _post_a2a(
+        _jsonrpc_body(
+            "What is a playbook?",
+            method="message/stream",
+            metadata={"vector_store_ids": ["vs_abc123"]},
+        ),
+        test_auth,
+    )
+
+    assert isinstance(response, StreamingResponse)
+    results = await _collect_stream_results(response)
+    artifact_updates = [
+        result
+        for result in results
+        if result.get("kind") == "artifact-update" and result.get("lastChunk")
+    ]
+    assert len(artifact_updates) == 1
+    evidence = _artifact_evidence(artifact_updates[0]["artifact"])
+    assert evidence["status"] == "available"
+    assert evidence["documents"][0]["document_id"] == "doc-ansible"
+
+
+@pytest.mark.asyncio
+async def test_mcp_plain_text_output_reports_unavailable_evidence(
+    mock_ogx_client: Any,  # pylint: disable=unused-argument
+    test_config: AppConfig,
+    test_auth: AuthTuple,
+    mocker: MockerFixture,
+) -> None:
+    """Unstructured MCP output is not interpreted as retrieved evidence."""
+    assert test_config._configuration is not None
+    test_config._configuration.rag.retrieval.tool.sources = []
+    test_config._configuration.mcp_servers = [
+        ModelContextProtocolServer(
+            name="docs",
+            url="http://docs-mcp:8080",
+        )
+    ]
+    events = create_text_agent_stream_events(
+        mocker,
+        content="No structured references were returned.",
+    )
+    events.insert(
+        -1,
+        PartStartEvent(
+            index=1,
+            part=NativeToolReturnPart(
+                tool_name="mcp:docs",
+                tool_call_id="mcp-call-1",
+                content={"output": "See https://example.com"},
+            ),
+        ),
+    )
+    _install_agent_events(mocker, events)
+
+    result = _jsonrpc_result(
+        await _post_a2a(_jsonrpc_body("Find the runbook."), test_auth)
+    )
+
+    evidence = _artifact_evidence(_task_artifact(result))
+    assert evidence == {
+        "schema_version": 1,
+        "status": "unavailable",
+        "retrieved_by": "mcp",
+        "documents": [],
+        "reason": "Configured MCP connectors returned no structured documents.",
+    }
 
 
 @pytest.mark.asyncio

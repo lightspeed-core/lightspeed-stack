@@ -55,6 +55,7 @@ from configuration import AppConfig
 from models.common.agents import AgentRunDeps
 from models.config import Action
 from tests.unit.conftest import make_openai_model, make_openai_models_list_response
+from utils.a2a_evidence import A2AEvidenceContext
 
 # User ID must be proper UUID
 MOCK_AUTH = (
@@ -790,6 +791,7 @@ class TestA2AAgentExecutor:
         # Mock prepare_responses_params
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "test-model"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True
@@ -877,6 +879,7 @@ class TestA2AAgentExecutor:
 
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "test-model"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True
@@ -956,8 +959,8 @@ class TestA2AAgentExecutor:
             "app.endpoints.a2a.AsyncOgxClientHolder"
         ).return_value.get_client.return_value = mock_client
 
-        mock_params = mocker.Mock()
-        mock_params.model = "test-model"
+        mock_params = mocker.Mock(tools=[], model="test-model")
+        mock_params.tools = []
         mock_params.conversation = "conv_x"
         mock_params.input = "What is OpenShift?"
         mock_params.store = True
@@ -1038,6 +1041,13 @@ class TestA2AAgentExecutor:
                 "task-1",
                 "ctx-1",
                 conversation_id=conversation_id,
+                evidence_context=A2AEvidenceContext(
+                    vector_store_ids=[],
+                    rag_id_mapping={},
+                    has_rag_tool=False,
+                    has_mcp_connector=False,
+                    document_limit=10,
+                ),
             )
         ]
 
@@ -1046,6 +1056,7 @@ class TestA2AAgentExecutor:
         metadata = artifact_events[0].artifact.metadata
         assert metadata is not None
         assert metadata["conversation_id"] == conversation_id
+        assert metadata["evidence"]["status"] == "not_configured"
 
     @pytest.mark.asyncio
     async def test_cancel_raises_not_implemented(self, mocker: MockerFixture) -> None:
@@ -1297,6 +1308,7 @@ class TestA2AOtelSpans:
 
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "watsonx/granite-3.1"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True
@@ -1404,6 +1416,7 @@ class TestA2AOtelSpans:
 
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "openai/gpt-4"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True
@@ -1428,11 +1441,13 @@ class TestA2AOtelSpans:
         tool_event_1.part = mocker.MagicMock()
         tool_event_1.part.tool_name = "search_docs"
         tool_event_1.part.tool_call_id = "tc1"
+        tool_event_1.part.args_as_dict.return_value = {}
 
         tool_event_2 = mocker.MagicMock(spec=FunctionToolCallEvent)
         tool_event_2.part = mocker.MagicMock()
         tool_event_2.part.tool_name = "get_weather"
         tool_event_2.part.tool_call_id = "tc2"
+        tool_event_2.part.args_as_dict.return_value = {}
 
         mock_run_result = mocker.MagicMock()
         mock_run_result.response.text = "Tool result"
@@ -1525,6 +1540,7 @@ class TestA2AOtelSpans:
 
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "test-model"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True
@@ -1752,6 +1768,7 @@ class TestA2AOtelSpans:
 
         mock_responses_params = mocker.Mock()
         mock_responses_params.model = "test-model"
+        mock_responses_params.tools = []
         mock_responses_params.conversation = "conv_x"
         mock_responses_params.input = "What is OpenShift?"
         mock_responses_params.store = True

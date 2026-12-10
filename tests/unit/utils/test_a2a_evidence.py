@@ -1,0 +1,148 @@
+"""Unit tests for A2A artifact evidence construction."""
+
+from typing import Any
+
+from pydantic import AnyUrl
+from pydantic_ai.messages import NativeToolReturnPart
+
+from models.common.turn_summary import ReferencedDocument
+from utils.a2a_evidence import A2AEvidenceContext, build_a2a_evidence
+from utils.agents.tool_processor import referenced_documents_from_mcp_result
+
+
+def _context(
+    *,
+    document_limit: int = 10,
+    has_rag_tool: bool = True,
+    has_mcp_connector: bool = False,
+) -> A2AEvidenceContext:
+    """Build an evidence context for tests."""
+    return A2AEvidenceContext(
+        vector_store_ids=["vs-1"],
+        rag_id_mapping={},
+        has_rag_tool=has_rag_tool,
+        has_mcp_connector=has_mcp_connector,
+        document_limit=document_limit,
+    )
+
+
+def _document(
+    document_id: str = "doc-1",
+    *,
+    source: str | None = "knowledge",
+    title: str | None = "Doc",
+    url: str | None = "https://example.com/doc",
+) -> ReferencedDocument:
+    """Build a referenced document for tests."""
+    return ReferencedDocument(
+        document_id=document_id,
+        source=source,
+        doc_title=title,
+        doc_url=AnyUrl(url) if url else None,
+    )
+
+
+def test_build_a2a_evidence_deduplicates_and_caps_documents() -> None:
+    """Evidence deduplicates repeated documents and applies the configured cap."""
+    documents = [
+        _document("doc-1"),
+        _document("doc-1", source="knowledge"),
+        _document("doc-2"),
+        _document("doc-3"),
+    ]
+
+    evidence = build_a2a_evidence(documents, [], _context(document_limit=2))
+
+    assert evidence.status == "available"
+    assert evidence.retrieved_by == "rag_tool"
+    assert [document.document_id for document in evidence.documents] == [
+        "doc-1",
+        "doc-2",
+    ]
+
+
+def test_build_a2a_evidence_reports_unavailable_and_not_configured() -> None:
+    """Configured and unconfigured retrieval paths report their status and reason."""
+    unavailable = build_a2a_evidence(
+        [], [], _context(has_rag_tool=True, has_mcp_connector=True)
+    )
+    not_configured = build_a2a_evidence(
+        [], [], _context(has_rag_tool=False, has_mcp_connector=False)
+    )
+
+    assert unavailable.status == "unavailable"
+    assert unavailable.retrieved_by == "rag_tool"
+    assert unavailable.reason == (
+        "Configured RAG tools and MCP connectors returned no referenced documents."
+    )
+    assert not_configured.status == "not_configured"
+    assert not_configured.retrieved_by == "none"
+    assert not_configured.reason == (
+        "No retrieval tools or MCP connectors are configured."
+    )
+
+
+def test_build_a2a_evidence_marks_annotation_matches_as_cited() -> None:
+    """Output annotations promote matching documents from retrieved to cited."""
+    output_items: list[dict[str, Any]] = [
+        {
+            "content": [
+                {
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "url": "https://example.com/doc",
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    evidence = build_a2a_evidence([_document()], output_items, _context())
+
+    assert evidence.status == "available"
+    assert evidence.documents[0].support == "cited"
+
+
+def test_structured_mcp_result_becomes_referenced_documents() -> None:
+    """Structured MCP documents are converted to referenced documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp:docs",
+        tool_call_id="mcp-call-1",
+        content={
+            "output": {
+                "documents": [
+                    {
+                        "source": "mcp:docs",
+                        "document_id": "doc-1",
+                        "title": "Doc",
+                        "url": "https://example.com/doc",
+                    }
+                ]
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "available"
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents[0].source == "mcp:docs"
+    assert evidence.documents[0].document_id == "doc-1"
+    assert evidence.documents[0].title == "Doc"
+    assert evidence.documents[0].url == AnyUrl("https://example.com/doc")
+
+
+def test_plain_mcp_text_is_not_treated_as_document_evidence() -> None:
+    """Plain MCP text output does not create evidence documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp:docs",
+        tool_call_id="mcp-call-1",
+        content={"output": "See https://example.com"},
+    )
+
+    assert not referenced_documents_from_mcp_result(part)

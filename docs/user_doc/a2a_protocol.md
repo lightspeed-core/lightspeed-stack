@@ -586,6 +586,61 @@ payload = {
 
 > **Note:** If `model` and `provider` are not specified in metadata, the default model and provider configured in the service will be used. If `vector_store_ids` is not specified, all available vector stores will be queried for RAG.
 
+### Artifact Evidence Metadata
+
+The final task artifact includes an `evidence` object in artifact metadata. The same evidence is returned by `message/send`, the final `message/stream` artifact update, and `tasks/get`.
+
+```json
+{
+  "conversation_id": "context-id",
+  "evidence": {
+    "schema_version": 1,
+    "status": "available",
+    "retrieved_by": "rag_tool",
+    "documents": [
+      {
+        "source": "knowledge-base",
+        "document_id": "doc-1",
+        "title": "Document title",
+        "url": "https://example.com/document",
+        "support": "retrieved"
+      }
+    ]
+  }
+}
+```
+
+The evidence fields have the following meanings:
+
+| Field          | Values                                                | Description |
+|----------------|-------------------------------------------------------|-------------|
+| `status`       | `available`, `unavailable`, `not_configured`          | Whether retrieval evidence is available |
+| `retrieved_by` | `rag_tool`, `mcp`, `none`                             | Primary retrieval mechanism used for the task |
+| `documents`    | Array of document objects                             | Deduplicated documents returned by the configured retrieval tools |
+| `reason`       | Optional string                                       | Explanation when evidence is unavailable or not configured |
+| `support`      | `retrieved`, `cited`                                  | Whether a document was retrieved or explicitly cited by an output annotation |
+
+The number of documents is capped by `rag.retrieval.tool.max_chunks`. Documents are deduplicated by source and document identifier, using the document URL or title as fallback identifiers.
+
+RAG evidence comes from file-search tool results. MCP connectors must return documents in structured output; URLs in plain text are ignored. A connector can use either shape:
+
+```json
+{
+  "output": {
+    "documents": [
+      {
+        "source": "mcp:connector-name",
+        "document_id": "doc-1",
+        "title": "Document title",
+        "url": "https://example.com/document"
+      }
+    ]
+  }
+}
+```
+
+The `documents` object may also be at the top level of the tool result. Each document requires one of `document_id`, `doc_id`, or `id`.
+
 ### Example: Python Client
 
 ```python

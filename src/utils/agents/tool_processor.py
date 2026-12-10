@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Optional, cast
 
 from openai.types.responses.response_file_search_tool_call import (
     Result as OpenAIFileSearchResult,
 )
-from pydantic import AnyUrl
+from pydantic import AnyUrl, ValidationError
 from pydantic_ai.messages import (
     NativeToolCallPart,
     NativeToolReturnPart,
@@ -205,6 +206,9 @@ def process_native_tool_result(
             tool_result = summarize_web_search_result(part, state.tool_round)
         case tool_name if tool_name.startswith(_MCP_SERVER_TOOL_PREFIX):
             tool_result = summarize_mcp_tool_result(part, state.tool_round)
+            state.turn_summary.referenced_documents.extend(
+                referenced_documents_from_mcp_result(part)
+            )
         case _:
             logger.warning("Unknown tool name: %s", part.tool_name)
             return None
@@ -528,6 +532,96 @@ def summarize_mcp_tool_result(
     if "tools" in content:
         return summarize_mcp_list_tools_result(part, tool_round)
     return summarize_mcp_call_result(part, tool_round)
+
+
+def referenced_documents_from_mcp_result(
+    part: NativeToolReturnPart,
+) -> list[ReferencedDocument]:
+    """Extract explicit structured documents from an MCP tool return.
+
+    Args:
+        part: Native MCP tool return part from the model stream.
+
+    Returns:
+        Referenced documents declared by the connector. Plain text output is
+        intentionally ignored so model-generated URLs cannot be treated as
+        retrieved evidence.
+
+    """
+    content = cast("dict[str, Any]", part.content)
+    payload = _structured_mcp_payload(content)
+    logger.debug(
+        "MCP tool %s returned output type=%s with top-level keys=%s",
+        part.tool_name,
+        type(content.get("output")).__name__,
+        sorted(content),
+    )
+    if not isinstance(payload, dict):
+        return []
+
+    declared_documents = payload.get("documents")
+    if not isinstance(declared_documents, list):
+        return []
+
+    server_label = part.tool_name.removeprefix(_MCP_SERVER_TOOL_PREFIX)
+    documents: list[ReferencedDocument] = []
+    for declared_document in declared_documents:
+        if not isinstance(declared_document, Mapping):
+            continue
+        document_id = _first_present(declared_document, "document_id", "doc_id", "id")
+        if not document_id:
+            continue
+
+        url = _first_present(declared_document, "url", "doc_url")
+        try:
+            parsed_url = AnyUrl(url) if url else None
+        except ValidationError:
+            parsed_url = None
+
+        documents.append(
+            ReferencedDocument(
+                source=str(declared_document.get("source") or f"mcp:{server_label}"),
+                document_id=str(document_id),
+                doc_title=_optional_str(declared_document.get("title")),
+                doc_url=parsed_url,
+            )
+        )
+    logger.debug(
+        "Extracted %d referenced documents from MCP tool %s",
+        len(documents),
+        part.tool_name,
+    )
+    return documents
+
+
+def _structured_mcp_payload(content: dict[str, Any]) -> Any:
+    """Return structured MCP output, ignoring unstructured text."""
+    output = content.get("output")
+    if isinstance(output, dict):
+        return output
+    if isinstance(output, str):
+        try:
+            decoded = json.loads(output)
+        except ValueError:
+            return None
+        return decoded if isinstance(decoded, dict) else None
+    if "documents" in content:
+        return content
+    return None
+
+
+def _first_present(mapping: Mapping[str, Any], *keys: str) -> Any:
+    """Return the first non-empty value among the supplied keys."""
+    for key in keys:
+        value = mapping.get(key)
+        if value:
+            return value
+    return None
+
+
+def _optional_str(value: Any) -> Optional[str]:
+    """Convert an optional value to an optional string."""
+    return str(value) if value else None
 
 
 def summarize_file_search_result(
