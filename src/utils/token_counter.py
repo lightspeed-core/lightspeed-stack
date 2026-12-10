@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from pydantic_ai import RunUsage
+
 from log import get_logger
 
 logger = get_logger(__name__)
@@ -56,4 +58,22 @@ class TokenCounter:
             f"output_tokens: {self.output_tokens} "
             f"counted: {self.input_tokens_counted} "
             f"LLM calls: {self.llm_calls}"
+        )
+
+    @staticmethod
+    def from_run_usage(usage: RunUsage) -> "TokenCounter":
+        """Build a token counter from a pydantic-ai run's usage.
+
+        Parameters:
+            usage: Token usage reported by a pydantic-ai agent run.
+
+        Returns:
+            TokenCounter with the run's input and output tokens. ``llm_calls``
+            is the run's request count, but at least 1.
+
+        """
+        return TokenCounter(
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            llm_calls=max(usage.requests, 1),
         )
