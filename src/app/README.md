@@ -8,6 +8,10 @@ REST API service based on FastAPI.
 
 Database engine management.
 
+## [db_migrations.py](db_migrations.py)
+
+Alembic-based startup database migrations.
+
 ## [main.py](main.py)
 
 Definition of FastAPI based web service.
