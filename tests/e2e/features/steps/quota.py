@@ -20,6 +20,14 @@ from tests.e2e.utils.utils import http_response_json_or_responses_sse_terminal
 QUOTA_EXCEEDED_RESPONSE = "The quota has been exceeded"
 CLUSTER_LIMITER = "ClusterQuotaLimiter"
 
+# Must match lightspeed-stack-quota-renewal.yaml limiter period and scheduler.period.
+_RENEWAL_LIMITER_PERIOD_SECONDS = 5
+_RENEWAL_SCHEDULER_PERIOD_SECONDS = 1
+# One limiter period plus one scheduler tick: first increase can run, second cannot yet.
+_RENEWAL_E2E_WAIT_SECONDS = (
+    _RENEWAL_LIMITER_PERIOD_SECONDS + _RENEWAL_SCHEDULER_PERIOD_SECONDS
+)
+
 
 @given("I am a user the service has not seen before")
 def fresh_user(context: Context) -> None:
@@ -33,9 +41,20 @@ def fresh_user(context: Context) -> None:
 
 @step("I wait for {seconds:d} seconds")
 def wait_for_seconds(context: Context, seconds: int) -> None:
-    """Block for the given wall-clock duration (e.g. quota scheduler period)."""
+    """Block for the given wall-clock duration."""
     assert seconds >= 0, f"Wait duration must be non-negative, got {seconds}"
     time.sleep(seconds)
+
+
+@step("I wait for one quota scheduler renewal")
+def wait_for_one_quota_scheduler_renewal(context: Context) -> None:
+    """Sleep long enough for a single quota_increase, not a second one.
+
+    Tied to ``lightspeed-stack-quota-renewal.yaml`` (5s limiter period, 1s
+    scheduler tick). The renewal scenario expects exactly one +1_000_000 before
+    the next request.
+    """
+    time.sleep(_RENEWAL_E2E_WAIT_SECONDS)
 
 
 def _quota_exceeded_detail(user_id: str) -> dict[str, str]:

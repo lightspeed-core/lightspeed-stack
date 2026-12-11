@@ -7,10 +7,9 @@ Feature: Quota management
   user a single token, so the first request of a user the service has not
   seen is served (the check passes while the balance is positive) and its
   usage drives the balance below zero whatever the provider counts; the
-  second request is rejected with HTTP 429 and costs nothing. The scheduler
-  renews balances once their period has elapsed; the renewal fixture
-  shortens that period to two seconds so it can be observed while the
-  service runs.
+  second request is rejected with HTTP 429 and costs nothing. The renewal
+  scenario uses a five-second limiter period and waits once so the scheduler
+  applies exactly one increase before the next request.
 
   Every scenario acts as a user the service has never seen, so the balances
   it reads are its own whatever the quota database already holds, and the
@@ -128,7 +127,7 @@ Feature: Quota management
      Then The status code of the response is 429
       And The response is the quota exceeded error for that user
       And The token metrics are not changed
-      And I wait for 3 seconds
+      And I wait for one quota scheduler renewal
      When I use "responses" to ask question
      """
      {"input": "Reply with the single word: ok.", "model": "{PROVIDER}/{MODEL}"}
