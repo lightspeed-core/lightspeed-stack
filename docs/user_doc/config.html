@@ -2849,7 +2849,7 @@ is unavailable.</td>
         <tr>
           <td>db_path</td>
           <td>string</td>
-          <td>Path to file where SQLite database is stored</td>
+          <td>Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error.</td>
         </tr>
       </tbody>
     </table>

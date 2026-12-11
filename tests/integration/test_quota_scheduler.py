@@ -101,6 +101,34 @@ def scheduler_connection_fixture() -> Generator[Callable[..., Any], None, None]:
 
 
 # ==========================================
+# Storage path in a directory that does not exist yet (LCORE-5501)
+# ==========================================
+
+
+def test_limiter_and_renewal_work_on_a_database_in_a_new_directory(
+    tmp_path: Path,
+    make_limiter: Callable[..., QuotaLimiter],
+    scheduler_connection: Callable[..., Any],
+) -> None:
+    """A db_path two directories deep that do not exist works end to end.
+
+    The limiter creates the directory and its row; the scheduler opens the
+    same file through its own connection and renews the row (LCORE-5501).
+    """
+    quota_db = tmp_path / "var" / "quota" / "quota.db"
+    config = handlers(quota_db, RESET)
+    alice = make_limiter(config, RESET)
+    spend(alice, 30, ALICE)
+    back_date(quota_db)
+    connection = scheduler_connection(config)
+
+    renew(connection, config)
+
+    assert quota_db.parent.is_dir()
+    assert read_available(quota_db, ALICE, USER_SUBJECT) == 100
+
+
+# ==========================================
 # Renewal statements
 # ==========================================
 

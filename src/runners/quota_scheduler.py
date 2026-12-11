@@ -12,7 +12,7 @@ from models.config import (
     QuotaLimiterConfiguration,
 )
 from quota.connect_pg import connect_pg
-from quota.connect_sqlite import connect_sqlite
+from quota.connect_sqlite import QuotaStorageError, connect_sqlite
 from quota.sql import (
     CREATE_QUOTA_TABLE_PG,
     CREATE_QUOTA_TABLE_SQLITE,
@@ -41,7 +41,8 @@ def quota_scheduler(config: QuotaHandlersConfiguration) -> bool:
     -------
         bool: `True` if the scheduler started (unreachable in normal execution
         because the function enters an infinite loop), `False` if validation
-        failed or a database connection could not be established.
+        failed, the storage path could not be created, or a database
+        connection could not be established.
 
     """
     if config is None:
@@ -63,6 +64,11 @@ def quota_scheduler(config: QuotaHandlersConfiguration) -> bool:
             # if connection is established, we are ok
             if connection is not None:
                 break
+        except QuotaStorageError as e:
+            # The configured path cannot be created; no retry will change that
+            # (LCORE-5501). Fail here, at startup, with the path in the log.
+            logger.error("Quota scheduler cannot open its storage: %s", e)
+            return False
         except Exception as e:  # pylint: disable=broad-exception-caught  # noqa: BLE001
             logger.warning("Can not connect to database, will try later: %s", e)
         sleep(config.scheduler.database_reconnection_delay)
