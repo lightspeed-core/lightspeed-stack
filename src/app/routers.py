@@ -19,7 +19,7 @@ from app.endpoints import (
     prompts,
     # Query endpoints for Response API support
     query,
-    rags,
+    rags_v1,
     responses,
     # RHEL Lightspeed rlsapi v1 compatibility
     rlsapi_v1,
@@ -59,7 +59,7 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(shields.router, prefix="/v1")
     app.include_router(skills.router, prefix="/v1")
     app.include_router(prompts.router, prefix="/v1")
-    app.include_router(rags.router, prefix="/v1")
+    app.include_router(rags_v1.router, prefix="/v1")
     app.include_router(vector_stores.router, prefix="/v1")
     # Query endpoints
     app.include_router(query.router, prefix="/v1")
