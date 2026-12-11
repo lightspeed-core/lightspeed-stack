@@ -82,6 +82,28 @@ def test_build_a2a_evidence_reports_unavailable_and_not_configured() -> None:
     )
 
 
+def test_rag_and_mcp_use_the_same_fixed_evidence_envelope() -> None:
+    """RAG and MCP evidence are exposed through the same response schema."""
+    rag_evidence = build_a2a_evidence([_document()], [], _context())
+    mcp_evidence = build_a2a_evidence(
+        [_document(source="mcp:docs")],
+        [],
+        _context(has_rag_tool=False, has_mcp_connector=True),
+    )
+
+    expected_fields = {
+        "schema_version",
+        "status",
+        "retrieved_by",
+        "documents",
+        "reason",
+    }
+    assert rag_evidence.model_dump().keys() == expected_fields
+    assert mcp_evidence.model_dump().keys() == expected_fields
+    assert rag_evidence.schema_version == mcp_evidence.schema_version == 1
+    assert rag_evidence.status == mcp_evidence.status == "available"
+
+
 def test_build_a2a_evidence_marks_annotation_matches_as_cited() -> None:
     """Output annotations promote matching documents from retrieved to cited."""
     output_items: list[dict[str, Any]] = [
@@ -213,3 +235,51 @@ def test_plain_mcp_text_is_not_treated_as_document_evidence() -> None:
     )
 
     assert not referenced_documents_from_mcp_result(part)
+
+
+def test_structured_non_search_mcp_result_is_not_treated_as_document_evidence() -> None:
+    """Structured non-search MCP output does not create evidence documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp:calculator",
+        tool_call_id="mcp-call-4",
+        content={"output": {"answer": 42}},
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "unavailable"
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents == []
+    assert evidence.reason == (
+        "Configured MCP connectors returned no structured documents."
+    )
+
+
+def test_unsupported_structured_mcp_search_schema_is_ignored() -> None:
+    """Unrecognized search output does not create evidence documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp:search",
+        tool_call_id="mcp-call-5",
+        content={
+            "output": {
+                "hits": [
+                    {
+                        "heading": "Unsupported result",
+                        "address": "https://example.com/unsupported",
+                    }
+                ]
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "unavailable"
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents == []

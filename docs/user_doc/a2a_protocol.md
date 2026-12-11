@@ -588,6 +588,8 @@ payload = {
 
 ### Artifact Evidence Metadata
 
+The A2A response always uses one fixed evidence envelope, regardless of whether evidence comes from a RAG tool or an MCP connector. The `documents` array is empty when configured retrieval produces no supported evidence.
+
 The final task artifact includes an `evidence` object in artifact metadata. The same evidence is returned by `message/send`, the final `message/stream` artifact update, and `tasks/get`.
 
 ```json
@@ -622,7 +624,11 @@ The evidence fields have the following meanings:
 
 The number of documents is capped by `rag.retrieval.tool.max_chunks`. Documents are deduplicated by source and document identifier, using the document URL or title as fallback identifiers.
 
-RAG evidence comes from file-search tool results. MCP connectors must return documents in structured output; URLs in plain text are ignored. A connector can use either shape:
+RAG evidence comes from file-search tool results. MCP connectors must return documents in structured output; URLs in plain text are ignored.
+
+LCS accepts these three MCP document-collection shapes:
+
+1. Standard `documents`:
 
 ```json
 {
@@ -639,7 +645,9 @@ RAG evidence comes from file-search tool results. MCP connectors must return doc
 }
 ```
 
-The `documents` object may also be at the top level of the tool result. LCS also accepts the Solr-style shape used by the OKP connector:
+The `documents` collection may also be at the top level of the tool result.
+
+2. Solr-style `response.docs`, used by the OKP connector:
 
 ```json
 {
@@ -657,8 +665,26 @@ The `documents` object may also be at the top level of the tool result. LCS also
 }
 ```
 
-Each document requires one of `document_id`, `doc_id`, or `id`.
-Red Hat docs MCP output is also supported when search results are under `result.results`; those documents may identify themselves by title and URL without a separate document ID.
+3. Red Hat docs MCP `result.results`:
+
+```json
+{
+  "output": {
+    "result": {
+      "results": [
+        {
+          "allTitle": "Document title",
+          "url": "https://docs.redhat.com/document"
+        }
+      ]
+    }
+  }
+}
+```
+
+Each document must provide a recognized title or URL. Recognized document ID keys are `document_id`, `doc_id`, and `id`; if none is present, the URL or title is used as the document identifier. Recognized title keys are `title`, `allTitle`, `doc_title`, and `document_title`. Recognized URL keys are `url`, `doc_url`, `online_source_url`, `docs_url`, `link`, and `reference_url`.
+
+Structured output from non-search MCP tools, and search output using an unsupported schema, does not create evidence. The fixed evidence envelope reports `status: "unavailable"` with an empty `documents` array for those cases.
 
 ### Example: Python Client
 
