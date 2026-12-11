@@ -49,23 +49,11 @@ def build_a2a_evidence(
     citation_keys = _citation_keys(output_items)
     documents: list[A2AEvidenceDocument] = []
     seen: set[tuple[str, str]] = set()
-    title_counts = Counter(
-        document.doc_title for document in referenced_documents if document.doc_title
-    )
+    title_counts = _title_counts(referenced_documents)
 
     for referenced_document in referenced_documents:
-        source = referenced_document.source or "unknown"
-        document_id = (
-            referenced_document.document_id
-            or (
-                str(referenced_document.doc_url)
-                if referenced_document.doc_url
-                else None
-            )
-            or referenced_document.doc_title
-            or ""
-        )
-        identity = (source, document_id)
+        identity = _document_identity(referenced_document)
+        source, document_id = identity
         if not document_id or identity in seen:
             continue
         seen.add(identity)
@@ -126,11 +114,16 @@ def _document_support(
     title_counts: Counter[str],
 ) -> Literal["cited", "retrieved"]:
     """Classify whether a retrieved document is also cited by output annotations."""
+    document_url = (
+        _normalize_url(referenced_document.doc_url)
+        if referenced_document.doc_url
+        else None
+    )
     stable_keys = {
         value
         for value in (
             referenced_document.document_id,
-            str(referenced_document.doc_url) if referenced_document.doc_url else None,
+            document_url,
         )
         if value
     }
@@ -145,6 +138,42 @@ def _document_support(
     ):
         return "cited"
     return "retrieved"
+
+
+def _title_counts(referenced_documents: Sequence[ReferencedDocument]) -> Counter[str]:
+    """Count each title once per distinct document identity."""
+    title_counts: Counter[str] = Counter()
+    title_identities: set[tuple[str, str]] = set()
+    for document in referenced_documents:
+        if not document.doc_title:
+            continue
+        identity = _document_identity(document)
+        if identity in title_identities:
+            continue
+        title_identities.add(identity)
+        title_counts[document.doc_title] += 1
+    return title_counts
+
+
+def _document_identity(referenced_document: ReferencedDocument) -> tuple[str, str]:
+    """Return the source and stable identifier used to distinguish documents."""
+    source = referenced_document.source or "unknown"
+    document_id = (
+        referenced_document.document_id
+        or (
+            _normalize_url(referenced_document.doc_url)
+            if referenced_document.doc_url
+            else None
+        )
+        or referenced_document.doc_title
+        or ""
+    )
+    return source, document_id
+
+
+def _normalize_url(value: object) -> str:
+    """Normalize a URL for identity comparison while preserving file identifiers."""
+    return str(value).rstrip("/")
 
 
 def _unavailable_reason(context: A2AEvidenceContext) -> str:
@@ -172,7 +201,9 @@ def _citation_keys(output_items: Sequence[Any]) -> CitationKeys:
                 annotation_type = _value(annotation, "type")
                 if annotation_type == "url_citation":
                     stable_keys.update(
-                        str(value) for value in (_value(annotation, "url"),) if value
+                        _normalize_url(value)
+                        for value in (_value(annotation, "url"),)
+                        if value
                     )
                     if title := _value(annotation, "title"):
                         fallback_keys.add(str(title))

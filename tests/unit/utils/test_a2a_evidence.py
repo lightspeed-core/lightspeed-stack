@@ -180,6 +180,53 @@ def test_build_a2a_evidence_uses_unambiguous_title_fallback() -> None:
     assert evidence.documents[0].support == "cited"
 
 
+def test_build_a2a_evidence_counts_repeated_title_document_once() -> None:
+    """Repeated retrievals of one title-only document do not block title fallback."""
+    documents = [_document("", title="Overview", url=None)] * 2
+    output_items: list[dict[str, Any]] = [
+        {
+            "content": [
+                {
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "title": "Overview",
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    evidence = build_a2a_evidence(documents, output_items, _context())
+
+    assert evidence.documents[0].support == "cited"
+
+
+def test_build_a2a_evidence_matches_urls_with_trailing_slash() -> None:
+    """Equivalent URLs with different trailing slashes are treated as the same key."""
+    documents = [_document("doc-1", title="Overview", url="https://example.com/doc")]
+    output_items: list[dict[str, Any]] = [
+        {
+            "content": [
+                {
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "url": "https://example.com/doc/",
+                            "title": "Overview",
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    evidence = build_a2a_evidence(documents, output_items, _context())
+
+    assert evidence.documents[0].support == "cited"
+
+
 def test_structured_mcp_result_becomes_referenced_documents() -> None:
     """Structured MCP documents are converted to referenced documents."""
     part = NativeToolReturnPart(
@@ -363,4 +410,30 @@ def test_unsupported_structured_mcp_search_schema_is_ignored() -> None:
 
     assert evidence.status == "unavailable"
     assert evidence.retrieved_by == "mcp"
+    assert evidence.documents == []
+
+
+def test_bare_results_mcp_schema_is_ignored() -> None:
+    """A bare results collection does not use one of the supported document shapes."""
+    part = NativeToolReturnPart(
+        tool_name="mcp_server:docs",
+        tool_call_id="mcp-call-6",
+        content={
+            "output": {
+                "results": [
+                    {
+                        "title": "Bare result",
+                        "url": "https://example.com/bare-result",
+                    }
+                ]
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "unavailable"
     assert evidence.documents == []

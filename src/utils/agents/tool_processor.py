@@ -623,7 +623,7 @@ def _structured_mcp_payload(content: dict[str, Any]) -> Any:
         return decoded if isinstance(decoded, dict) else None
     if "documents" in content:
         return content
-    if "result" in content or "results" in content:
+    if "result" in content:
         return content
     return None
 
@@ -654,9 +654,6 @@ def _mcp_documents(payload: Mapping[str, Any]) -> list[Any]:
         if isinstance(result_documents, list):
             return result_documents
 
-    results = payload.get("results")
-    if isinstance(results, list):
-        return results
     return []
 
 
