@@ -7,7 +7,9 @@ itself, on a real SQLite database, is covered by
 ``tests/integration/test_quota_scheduler.py``.
 """
 
+import logging
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -197,6 +199,37 @@ def test_quota_scheduler_gives_up_after_the_configured_reconnection_attempts(
 
     assert connect_sqlite.call_count == 3
     assert sleep.call_args_list == [mocker.call(7)] * 3
+
+
+def test_quota_scheduler_fails_at_once_when_the_storage_path_cannot_be_created(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An uncreatable path is not retried: one error naming it, then skip (LCORE-5501)."""
+    blocker = tmp_path / "not-a-directory"
+    blocker.write_text("", encoding="utf-8")
+    db_path = blocker / "quota.db"
+    config = QuotaHandlersConfiguration(  # pyright: ignore[reportCallIssue]
+        sqlite=SQLiteDatabaseConfiguration(db_path=str(db_path)),
+        limiters=[user_limiter()],
+        scheduler=QuotaSchedulerConfiguration(
+            period=1, database_reconnection_count=3, database_reconnection_delay=7
+        ),
+    )
+    sleep = mocker.patch(f"{SCHEDULER_MODULE}.sleep")
+
+    with caplog.at_level(logging.ERROR, logger=SCHEDULER_MODULE):
+        assert quota_scheduler.quota_scheduler(config) is False
+
+    sleep.assert_not_called()
+    errors = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.ERROR and r.name.endswith(SCHEDULER_MODULE)
+    ]
+    assert len(errors) == 1
+    assert str(db_path) in errors[0]
 
 
 # ==========================================
