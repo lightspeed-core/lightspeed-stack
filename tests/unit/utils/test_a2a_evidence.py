@@ -171,6 +171,39 @@ def test_solr_style_mcp_result_becomes_referenced_documents() -> None:
     assert evidence.documents[0].support == "retrieved"
 
 
+def test_red_hat_docs_mcp_result_becomes_referenced_documents() -> None:
+    """Red Hat docs MCP searches are converted to referenced documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp_server:docs-mcp",
+        tool_call_id="mcp-call-3",
+        content={
+            "output": {
+                "result": {
+                    "results": [
+                        {
+                            "allTitle": "Expose and route workloads on Kubernetes",
+                            "url": "https://docs.redhat.com/example",
+                        }
+                    ]
+                }
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "available"
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents[0].source == "mcp:docs-mcp"
+    assert evidence.documents[0].document_id == "https://docs.redhat.com/example"
+    assert evidence.documents[0].title == "Expose and route workloads on Kubernetes"
+    assert evidence.documents[0].url == AnyUrl("https://docs.redhat.com/example")
+    assert evidence.documents[0].support == "retrieved"
+
+
 def test_plain_mcp_text_is_not_treated_as_document_evidence() -> None:
     """Plain MCP text output does not create evidence documents."""
     part = NativeToolReturnPart(

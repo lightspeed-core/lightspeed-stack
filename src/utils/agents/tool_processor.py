@@ -52,6 +52,7 @@ _MCP_DOCUMENT_URL_KEYS = (
     "link",
     "reference_url",
 )
+_MCP_DOCUMENT_TITLE_KEYS = ("title", "allTitle", "doc_title", "document_title")
 
 
 def summarize_function_tool_call(part: ToolCallPart) -> ToolCallSummary:
@@ -576,11 +577,11 @@ def referenced_documents_from_mcp_result(
     for declared_document in declared_documents:
         if not isinstance(declared_document, Mapping):
             continue
-        document_id = _first_present(declared_document, "document_id", "doc_id", "id")
-        if not document_id:
+        title = _first_present(declared_document, *_MCP_DOCUMENT_TITLE_KEYS)
+        url = _first_present(declared_document, *_MCP_DOCUMENT_URL_KEYS)
+        if not any((title, url)):
             continue
 
-        url = _first_present(declared_document, *_MCP_DOCUMENT_URL_KEYS)
         try:
             parsed_url = AnyUrl(url) if url else None
         except ValidationError:
@@ -589,8 +590,10 @@ def referenced_documents_from_mcp_result(
         documents.append(
             ReferencedDocument(
                 source=str(declared_document.get("source") or f"mcp:{server_label}"),
-                document_id=str(document_id),
-                doc_title=_optional_str(declared_document.get("title")),
+                document_id=_optional_str(
+                    _first_present(declared_document, "document_id", "doc_id", "id")
+                ),
+                doc_title=_optional_str(title),
                 doc_url=parsed_url,
             )
         )
@@ -615,17 +618,19 @@ def _structured_mcp_payload(content: dict[str, Any]) -> Any:
         return decoded if isinstance(decoded, dict) else None
     if "documents" in content:
         return content
+    if "result" in content or "results" in content:
+        return content
     return None
 
 
 def _mcp_documents(payload: Mapping[str, Any]) -> list[Any]:
-    """Return documents from standard or LCS Solr-style MCP output.
+    """Return documents from supported structured MCP output shapes.
 
     Args:
         payload: Structured MCP tool output.
 
     Returns:
-        Document mappings from ``documents`` or ``response.docs``.
+        Document mappings from supported document-list fields.
 
     """
     documents = payload.get("documents")
@@ -637,6 +642,16 @@ def _mcp_documents(payload: Mapping[str, Any]) -> list[Any]:
         response_documents = response.get("docs")
         if isinstance(response_documents, list):
             return response_documents
+
+    result = payload.get("result")
+    if isinstance(result, Mapping):
+        result_documents = result.get("results")
+        if isinstance(result_documents, list):
+            return result_documents
+
+    results = payload.get("results")
+    if isinstance(results, list):
+        return results
     return []
 
 

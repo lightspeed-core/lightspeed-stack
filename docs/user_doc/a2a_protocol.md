@@ -658,6 +658,7 @@ The `documents` object may also be at the top level of the tool result. LCS also
 ```
 
 Each document requires one of `document_id`, `doc_id`, or `id`.
+Red Hat docs MCP output is also supported when search results are under `result.results`; those documents may identify themselves by title and URL without a separate document ID.
 
 ### Example: Python Client
 
