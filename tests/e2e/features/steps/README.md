@@ -76,7 +76,3 @@ rlsapi v1 endpoint test steps.
 
 Step definitions for token counter validation.
 
-## [unified_mode.py](unified_mode.py)
-
-Step definitions for the unified-mode e2e features (LCORE-2343).
-
