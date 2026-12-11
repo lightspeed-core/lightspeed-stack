@@ -1,6 +1,5 @@
 # @cfg_okp
-# OKP tool RAG — offline mode.
-# LLM calls file_search on demand; chunks use parent_id-based URLs (localhost:8081).
+# OKP tool RAG — offline mode (Knowledge ``search_knowledge`` → OKP MCP).
 name: Lightspeed Core Service (LCS)
 service:
   host: 0.0.0.0
@@ -40,7 +39,7 @@ rag:
         - okp
       max_chunks: 2
   okp:
-    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081/solr}
+    rhokp_url: ${env.RH_SERVER_OKP:=http://localhost:8081}
     offline: true
     max_chunks: 5
     search_mode: keyword

@@ -273,10 +273,10 @@ LIGHTSPEED_STACK_LOG_LEVEL=DEBUG make run-ogx \
 
 ### Run Behave
 
-Comment `@konflux-only` on the Feature, leave `OKP(Solr) server is running` in Background, and **do not** use `The service is restarted` if the stack is already running with that `CONFIG` (Konflux/Prow restart via ConfigMap is separate). Example for offline inline RAG:
+Comment `@konflux-only` on the Feature, leave `OKP is reachable via MCP from LCS` out when running locally (Konflux only), and **do not** use `The service is restarted` if the stack is already running with that `CONFIG` (Konflux/Prow restart via ConfigMap is separate). Example for offline inline RAG:
 
 ```bash
-E2E_DEPLOYMENT_MODE=library uv run behave tests/e2e/features/okp_rag.feature:18
+E2E_DEPLOYMENT_MODE=library uv run behave tests/e2e/features/okp_rag.feature:23
 ```
 
 Use the matching `lightspeed-stack-okp-*.yaml` for other scenarios (`-online`, tool RAG, and so on).
@@ -409,7 +409,7 @@ The feature files below are run in the order given in `tests/e2e/test_list.txt`:
 | `shields_granite_guardian.feature` | `granite_guardian` functional tests. CI uses `mock-guardian`; see [Granite Guardian: mock vs real](#granite-guardian-mock-ci-vs-real-model-local). |
 | `mcp.feature`                    | MCP (Model Context Protocol): tools, query, streaming_query with MCP auth (required, token, invalid token).                             |
 | `models.feature`                 | Models endpoint: list models, filter, empty result; error when OGX unreachable.                                                 |
-| `okp_rag.feature`                | OKP Solr RAG (`@konflux-only`). Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally).                                  |
+| `okp_rag.feature`                | OKP RAG (`@konflux-only`). Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally).                                        |
 
 
 If you add a new feature file, add it to **`tests/e2e/test_list.txt`** so it is included when you run the full E2E suite (e.g. `make test-e2e`). The order in that file is the run order.
