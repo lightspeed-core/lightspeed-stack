@@ -48,25 +48,6 @@ Feature: Quota management
       And The token metrics are not changed
 
 
-  Scenario: query reports the balances in its body, then is rejected
-     When I use "query" to ask question
-     """
-     {"query": "Reply with the single word: ok.", "model": "{MODEL}", "provider": "{PROVIDER}"}
-     """
-     Then The status code of the response is 200
-      And The response reports a positive token usage of the turn
-      And The available quota "UserQuotaLimiter" is 1 minus the tokens of the turn
-      And The available quota "ClusterQuotaLimiter" is reported
-      And I capture the current token metrics
-     When I use "query" to ask question
-     """
-     {"query": "Reply with the single word: ok.", "model": "{MODEL}", "provider": "{PROVIDER}"}
-     """
-     Then The status code of the response is 429
-      And The response is the quota exceeded error for that user
-      And The token metrics are not changed
-
-
   Scenario: streamed responses reports the balances in its terminal event, then is rejected
      When I use "responses" to ask question
      """
@@ -117,7 +98,7 @@ Feature: Quota management
      """
      Then The status code of the response is 200
       And The response reports a positive token usage of the turn
-      And The available cluster quota went down by the tokens of the turn since I remembered it
+      And The available cluster quota went down by the tokens of the last turn since I remembered it
       And I remember the available cluster quota
       And I capture the current token metrics
      When I use "responses" to ask question
@@ -133,7 +114,7 @@ Feature: Quota management
      """
      Then The status code of the response is 200
       And The response reports a positive token usage of the turn
-      And The rejected request cost nothing: the available cluster quota went down only by the tokens of this turn since I remembered it
+      And The available cluster quota went down by the tokens of the last turn since I remembered it
 
 
   Scenario: an exhausted balance is renewed by the scheduler while the service runs

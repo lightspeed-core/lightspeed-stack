@@ -179,25 +179,11 @@ def _cluster_quota_went_down_by_the_turn(context: Context) -> None:
 
 
 @then(
-    "The available cluster quota went down by the tokens of the turn "
+    "The available cluster quota went down by the tokens of the last turn "
     "since I remembered it"
 )
 def cluster_quota_went_down_by_the_turn(context: Context) -> None:
     """Only the turn was charged to the cluster since the balance was remembered."""
-    _cluster_quota_went_down_by_the_turn(context)
-
-
-@then(
-    "The rejected request cost nothing: the available cluster quota went down "
-    "only by the tokens of this turn since I remembered it"
-)
-def rejected_request_cost_nothing(context: Context) -> None:
-    """Check that a rejected request in between left the cluster balance alone.
-
-    The balance can only be read through a served request, so the proof is
-    that the served turn after the rejection is the only thing charged since
-    the balance was remembered before the rejection.
-    """
     _cluster_quota_went_down_by_the_turn(context)
 
 
