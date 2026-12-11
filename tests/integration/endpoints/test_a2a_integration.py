@@ -13,6 +13,7 @@ from fastapi import HTTPException, Request, status
 from fastapi.testclient import TestClient
 from ogx_client import ApiException
 from pydantic_ai.messages import NativeToolReturnPart, PartStartEvent
+from pydantic_ai.native_tools import MCPServerTool
 from pytest_mock import MockerFixture
 from starlette.responses import StreamingResponse
 
@@ -656,7 +657,7 @@ async def test_mcp_plain_text_output_reports_unavailable_evidence(
         PartStartEvent(
             index=1,
             part=NativeToolReturnPart(
-                tool_name="mcp:docs",
+                tool_name=f"{MCPServerTool.kind}:docs",
                 tool_call_id="mcp-call-1",
                 content={"output": "See https://example.com"},
             ),

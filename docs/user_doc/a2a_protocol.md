@@ -684,7 +684,7 @@ The `documents` collection may also be at the top level of the tool result.
 
 Each document must provide a recognized title or URL. Recognized document ID keys are `document_id`, `doc_id`, and `id`; if none is present, the URL or title is used as the document identifier. Recognized title keys are `title`, `allTitle`, `doc_title`, and `document_title`. Recognized URL keys are `url`, `doc_url`, `online_source_url`, `docs_url`, `link`, and `reference_url`.
 
-Structured output from non-search MCP tools, and search output using an unsupported schema, does not create evidence. The fixed evidence envelope reports `status: "unavailable"` with an empty `documents` array for those cases.
+An MCP tool return is treated as retrieval evidence only when it uses one of the supported document-collection shapes. LCS does not infer a retrieval role from tool names; unsupported schemas and plain text are ignored, and the fixed evidence envelope reports `status: "unavailable"` with an empty `documents` array.
 
 ### Example: Python Client
 

@@ -341,14 +341,19 @@ def build_referenced_document(
     if resolved_source == constants.OKP_RAG_ID:
         doc_url = _build_okp_doc_url(attributes) or doc_url
 
-    if not (doc_title or doc_url):
+    try:
+        parsed_url = AnyUrl(doc_url) if doc_url else None
+    except ValidationError:
+        parsed_url = None
+
+    if not (doc_title or parsed_url):
         return None
 
     doc_id = _file_search_attribute_str(
         attributes, "document_id"
     ) or _file_search_attribute_str(attributes, "doc_id")
     return ReferencedDocument(
-        doc_url=AnyUrl(doc_url) if doc_url else None,
+        doc_url=parsed_url,
         doc_title=doc_title,
         source=resolved_source,
         document_id=doc_id,
@@ -589,7 +594,7 @@ def referenced_documents_from_mcp_result(
 
         documents.append(
             ReferencedDocument(
-                source=str(declared_document.get("source") or f"mcp:{server_label}"),
+                source=f"mcp:{server_label}",
                 document_id=_optional_str(
                     _first_present(declared_document, "document_id", "doc_id", "id")
                 ),

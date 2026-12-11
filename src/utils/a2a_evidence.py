@@ -1,5 +1,6 @@
 """Utilities for building A2A artifact evidence metadata."""
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -8,6 +9,14 @@ from models.common.a2a import A2AEvidence, A2AEvidenceDocument
 from models.common.turn_summary import ReferencedDocument
 
 RetrievalMechanism = Literal["rag_tool", "inline_rag", "mcp", "none"]
+
+
+@dataclass(frozen=True, slots=True)
+class CitationKeys:
+    """Citation identities extracted from output annotations."""
+
+    stable: set[str]
+    fallback: set[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +49,9 @@ def build_a2a_evidence(
     citation_keys = _citation_keys(output_items)
     documents: list[A2AEvidenceDocument] = []
     seen: set[tuple[str, str]] = set()
+    title_counts = Counter(
+        document.doc_title for document in referenced_documents if document.doc_title
+    )
 
     for referenced_document in referenced_documents:
         source = referenced_document.source or "unknown"
@@ -58,26 +70,15 @@ def build_a2a_evidence(
             continue
         seen.add(identity)
 
-        document_keys = {
-            value
-            for value in (
-                referenced_document.document_id,
-                (
-                    str(referenced_document.doc_url)
-                    if referenced_document.doc_url
-                    else None
-                ),
-                referenced_document.doc_title,
-            )
-            if value
-        }
         documents.append(
             A2AEvidenceDocument(
                 source=source,
                 document_id=referenced_document.document_id or document_id,
                 title=referenced_document.doc_title,
                 url=referenced_document.doc_url,
-                support="cited" if document_keys & citation_keys else "retrieved",
+                support=_document_support(
+                    referenced_document, citation_keys, title_counts
+                ),
             )
         )
 
@@ -119,6 +120,33 @@ def _retrieved_by(
     return "none"
 
 
+def _document_support(
+    referenced_document: ReferencedDocument,
+    citation_keys: CitationKeys,
+    title_counts: Counter[str],
+) -> Literal["cited", "retrieved"]:
+    """Classify whether a retrieved document is also cited by output annotations."""
+    stable_keys = {
+        value
+        for value in (
+            referenced_document.document_id,
+            str(referenced_document.doc_url) if referenced_document.doc_url else None,
+        )
+        if value
+    }
+    fallback_title = referenced_document.doc_title or ""
+    if stable_keys & citation_keys.stable:
+        return "cited"
+    if (
+        not stable_keys
+        and fallback_title
+        and title_counts[fallback_title] == 1
+        and fallback_title in citation_keys.fallback
+    ):
+        return "cited"
+    return "retrieved"
+
+
 def _unavailable_reason(context: A2AEvidenceContext) -> str:
     """Describe why configured retrieval produced no documents."""
     if context.has_rag_tool and context.has_mcp_connector:
@@ -130,9 +158,10 @@ def _unavailable_reason(context: A2AEvidenceContext) -> str:
     return "Configured RAG tools returned no referenced documents."
 
 
-def _citation_keys(output_items: Sequence[Any]) -> set[str]:
-    """Extract URL and file identifiers from OGX output annotations."""
-    keys: set[str] = set()
+def _citation_keys(output_items: Sequence[Any]) -> CitationKeys:
+    """Extract stable and fallback citation identities from output annotations."""
+    stable_keys: set[str] = set()
+    fallback_keys: set[str] = set()
     for item in output_items:
         content = _value(item, "content")
         if isinstance(content, str):
@@ -142,28 +171,27 @@ def _citation_keys(output_items: Sequence[Any]) -> set[str]:
             for annotation in annotations:
                 annotation_type = _value(annotation, "type")
                 if annotation_type == "url_citation":
-                    keys.update(
-                        value
-                        for value in (
-                            _value(annotation, "url"),
-                            _value(annotation, "title"),
-                        )
-                        if value
+                    stable_keys.update(
+                        str(value) for value in (_value(annotation, "url"),) if value
                     )
+                    if title := _value(annotation, "title"):
+                        fallback_keys.add(str(title))
                 elif annotation_type in {
                     "file_citation",
                     "container_file_citation",
                     "file_path",
                 }:
-                    keys.update(
-                        value
-                        for value in (
-                            _value(annotation, "file_id"),
-                            _value(annotation, "filename"),
-                        )
+                    stable_keys.update(
+                        str(value)
+                        for value in (_value(annotation, "file_id"),)
                         if value
                     )
-    return keys
+                    fallback_keys.update(
+                        str(value)
+                        for value in (_value(annotation, "filename"),)
+                        if value
+                    )
+    return CitationKeys(stable=stable_keys, fallback=fallback_keys)
 
 
 def _value(value: Any, key: str) -> Any:

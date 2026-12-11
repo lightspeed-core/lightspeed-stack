@@ -127,10 +127,63 @@ def test_build_a2a_evidence_marks_annotation_matches_as_cited() -> None:
     assert evidence.documents[0].support == "cited"
 
 
+def test_build_a2a_evidence_does_not_cite_same_title_documents() -> None:
+    """A citation for one document does not mark another same-title document."""
+    documents = [
+        _document("doc-1", title="Overview", url="https://example.com/one"),
+        _document("doc-2", title="Overview", url="https://example.com/two"),
+    ]
+    output_items: list[dict[str, Any]] = [
+        {
+            "content": [
+                {
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "url": "https://example.com/one",
+                            "title": "Overview",
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    evidence = build_a2a_evidence(documents, output_items, _context())
+
+    assert [document.support for document in evidence.documents] == [
+        "cited",
+        "retrieved",
+    ]
+
+
+def test_build_a2a_evidence_uses_unambiguous_title_fallback() -> None:
+    """A unique title can cite a document without a stable identifier or URL."""
+    documents = [_document("", title="Overview", url=None)]
+    output_items: list[dict[str, Any]] = [
+        {
+            "content": [
+                {
+                    "annotations": [
+                        {
+                            "type": "url_citation",
+                            "title": "Overview",
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    evidence = build_a2a_evidence(documents, output_items, _context())
+
+    assert evidence.documents[0].support == "cited"
+
+
 def test_structured_mcp_result_becomes_referenced_documents() -> None:
     """Structured MCP documents are converted to referenced documents."""
     part = NativeToolReturnPart(
-        tool_name="mcp:docs",
+        tool_name="mcp_server:docs",
         tool_call_id="mcp-call-1",
         content={
             "output": {
@@ -157,6 +210,34 @@ def test_structured_mcp_result_becomes_referenced_documents() -> None:
     assert evidence.documents[0].document_id == "doc-1"
     assert evidence.documents[0].title == "Doc"
     assert evidence.documents[0].url == AnyUrl("https://example.com/doc")
+
+
+def test_mcp_document_origin_is_normalized_for_retrieval_classification() -> None:
+    """MCP documents remain MCP evidence even if the connector labels its source."""
+    part = NativeToolReturnPart(
+        tool_name="mcp_server:redhatdocs",
+        tool_call_id="mcp-call-1",
+        content={
+            "output": {
+                "documents": [
+                    {
+                        "source": "knowledge",
+                        "document_id": "doc-1",
+                        "title": "Doc",
+                        "url": "https://example.com/doc",
+                    }
+                ]
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents[0].source == "mcp:redhatdocs"
 
 
 def test_solr_style_mcp_result_becomes_referenced_documents() -> None:
@@ -240,7 +321,7 @@ def test_plain_mcp_text_is_not_treated_as_document_evidence() -> None:
 def test_structured_non_search_mcp_result_is_not_treated_as_document_evidence() -> None:
     """Structured non-search MCP output does not create evidence documents."""
     part = NativeToolReturnPart(
-        tool_name="mcp:calculator",
+        tool_name="mcp_server:calculator",
         tool_call_id="mcp-call-4",
         content={"output": {"answer": 42}},
     )
@@ -261,7 +342,7 @@ def test_structured_non_search_mcp_result_is_not_treated_as_document_evidence() 
 def test_unsupported_structured_mcp_search_schema_is_ignored() -> None:
     """Unrecognized search output does not create evidence documents."""
     part = NativeToolReturnPart(
-        tool_name="mcp:search",
+        tool_name="mcp_server:search",
         tool_call_id="mcp-call-5",
         content={
             "output": {
