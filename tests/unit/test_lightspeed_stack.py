@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 import lightspeed_stack
 from configuration import AppConfig
 from lightspeed_stack import create_argument_parser, main
 
-LEGACY_DEPRECATION_MARKER = "DEPRECATED: the two-file configuration"
 CONTEXT_WINDOWS_DEPRECATION_MARKER = "DEPRECATED: inference.context_windows"
 
 SERVER_MODE_SECTION = """
@@ -147,12 +147,14 @@ def run_main_with_config(
     main()
 
 
-def test_main_warns_on_legacy_two_file_config(
+def test_main_rejects_legacy_two_file_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A legacy library_client_config_path config emits one deprecation WARN."""
+    """A config that still names library_client_config_path fails at startup (LCORE-3695).
+
+    The two-file setup was removed in 0.8; the error names --migrate-config.
+    """
     run_yaml = tmp_path / "run.yaml"
     run_yaml.write_text("version: 2\n", encoding="utf-8")
     config_yaml = COMMON_CONFIG_SECTIONS + f"""
@@ -160,15 +162,8 @@ ogx:
   use_as_library_client: true
   library_client_config_path: {run_yaml}
 """
-    with caplog.at_level(logging.WARNING):
+    with pytest.raises(ValidationError, match="lightspeed-stack --migrate-config"):
         run_main_with_config(config_yaml, tmp_path, monkeypatch)
-    warnings = [
-        r for r in caplog.records if LEGACY_DEPRECATION_MARKER in r.getMessage()
-    ]
-    assert len(warnings) == 1
-    assert warnings[0].levelno == logging.WARNING
-    # the WARN carries a stable link to the migration doc
-    assert "#migration--backwards-compatibility" in warnings[0].getMessage()
 
 
 def test_main_does_not_warn_in_unified_mode(
@@ -176,7 +171,7 @@ def test_main_does_not_warn_in_unified_mode(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A unified-mode config (ogx.config) emits no deprecation WARN."""
+    """A unified-mode config (ogx.config) starts cleanly."""
     config_yaml = COMMON_CONFIG_SECTIONS + """
 ogx:
   use_as_library_client: true
@@ -185,7 +180,7 @@ ogx:
 """
     with caplog.at_level(logging.WARNING):
         run_main_with_config(config_yaml, tmp_path, monkeypatch)
-    assert not any(LEGACY_DEPRECATION_MARKER in r.getMessage() for r in caplog.records)
+    assert not any(r.levelno >= logging.ERROR for r in caplog.records)
 
 
 def test_main_does_not_warn_in_server_mode(
@@ -193,11 +188,11 @@ def test_main_does_not_warn_in_server_mode(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A server-mode config (url, no legacy fields) emits no deprecation WARN."""
+    """A server-mode config (url) starts cleanly."""
     config_yaml = COMMON_CONFIG_SECTIONS + SERVER_MODE_SECTION
     with caplog.at_level(logging.WARNING):
         run_main_with_config(config_yaml, tmp_path, monkeypatch)
-    assert not any(LEGACY_DEPRECATION_MARKER in r.getMessage() for r in caplog.records)
+    assert not any(r.levelno >= logging.ERROR for r in caplog.records)
 
 
 @pytest.mark.parametrize(

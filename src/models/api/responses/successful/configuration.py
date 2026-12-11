@@ -45,7 +45,6 @@ class ConfigurationResponse(AbstractSuccessfulResponse):
                             "url": "http://localhost:8321",
                             "api_key": "*****",
                             "use_as_library_client": False,
-                            "library_client_config_path": None,
                         },
                         "user_data_collection": {
                             "feedback_enabled": True,

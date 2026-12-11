@@ -473,7 +473,7 @@ def test_migrate_then_synthesize_preserves_enrichment_parity(
 def test_load_rejects_config_block_and_legacy_path_together(
     tmp_path: Path,
 ) -> None:
-    """An ogx.config block plus a legacy path fails the real load (R3)."""
+    """An ogx.config block plus the removed legacy path fails the real load."""
     lcs_dict = _base_config_dict()
     lcs_dict["ogx"] = {
         "use_as_library_client": True,
@@ -488,7 +488,7 @@ def test_load_rejects_config_block_and_legacy_path_together(
 def test_load_rejects_inference_providers_and_legacy_path_together(
     tmp_path: Path,
 ) -> None:
-    """Top-level inference.providers plus a legacy path fails the real load."""
+    """Top-level inference.providers plus the removed legacy path fails the real load."""
     lcs_dict = _base_config_dict()
     lcs_dict["ogx"] = {
         "use_as_library_client": True,
@@ -498,12 +498,12 @@ def test_load_rejects_inference_providers_and_legacy_path_together(
         "providers": [{"type": "openai", "api_key_env": "OPENAI_API_KEY"}]
     }
     cfg_path = _write_yaml(tmp_path / "lightspeed-stack.yaml", lcs_dict)
-    with pytest.raises(ValidationError, match="mutually exclusive"):
+    with pytest.raises(ValidationError, match="--migrate-config"):
         configuration.load_configuration(str(cfg_path))
 
 
 def test_load_rejects_library_mode_without_run_source(tmp_path: Path) -> None:
-    """Library mode with neither synthesis input nor legacy path fails."""
+    """Library mode without a synthesis input fails."""
     lcs_dict = _base_config_dict()
     lcs_dict["ogx"] = {"use_as_library_client": True}
     cfg_path = _write_yaml(tmp_path / "lightspeed-stack.yaml", lcs_dict)

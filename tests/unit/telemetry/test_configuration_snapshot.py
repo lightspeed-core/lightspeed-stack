@@ -438,7 +438,6 @@ class TestBuildLightspeedStackSnapshot:
         assert snapshot["service"]["cors"]["allow_origins"] == CONFIGURED
         assert snapshot["ogx"]["url"] == CONFIGURED
         assert snapshot["ogx"]["api_key"] == CONFIGURED
-        assert snapshot["ogx"]["library_client_config_path"] == CONFIGURED
         assert snapshot["authentication"]["k8s_cluster_api"] == CONFIGURED
         assert snapshot["authentication"]["k8s_ca_cert_path"] == CONFIGURED
         assert snapshot["authentication"]["jwk_config"]["url"] == CONFIGURED

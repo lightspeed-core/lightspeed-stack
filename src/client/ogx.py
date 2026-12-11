@@ -2,7 +2,6 @@
 
 import json
 import os
-import tempfile
 from typing import Any, Literal, Optional, cast
 
 import yaml
@@ -15,15 +14,10 @@ from ogx_client import ApiException, AsyncOgxClient
 import constants
 from authorization.azure_token_manager import AzureEntraIDManager
 from client.ogx_library_patches import apply_ogx_library_patches
-from configuration import configuration
 from log import get_logger, setup_logging
 from models.api.responses.error import ServiceUnavailableResponse
 from models.config import OgxConfiguration
 from ogx_configuration import (
-    YamlDumper,
-    enrich_azure_entra_id_inference,
-    enrich_byok_rag,
-    enrich_solr,
     synthesize_to_file,
 )
 from utils.model_list import parse_model_list_response
@@ -82,15 +76,11 @@ class AsyncOgxClientHolder(metaclass=Singleton):
     async def _load_library_client(self, config: OgxConfiguration) -> None:
         """Initialize client in library mode.
 
-        Forks on configuration shape: legacy mode (a library_client_config_path
-        with no unified config block) enriches the operator-supplied run.yaml;
-        every other library-mode shape is unified and synthesizes a fresh
-        run.yaml. The root Configuration validator guarantees a run source
-        exists and that the legacy path never coexists with unified inputs, so
-        "has a legacy path and no config block" is a sufficient legacy signal
-        here — a unified config driven only by the root-level
-        inference.providers (with no config block) correctly falls through to
-        synthesis. Stores the final config path for use in reload.
+        Synthesizes the run.yaml from the unified configuration; the root
+        Configuration validator guarantees a synthesis input exists. The
+        legacy two-file setup, an operator-supplied run.yaml enriched here,
+        was removed in 0.8 (LCORE-3695). Stores the final config path for use
+        in reload.
         """
         logger.info("Using OGX as library client")
         apply_ogx_library_patches()
@@ -101,12 +91,7 @@ class AsyncOgxClientHolder(metaclass=Singleton):
         # moving from warning to info.
         setup_logging()
 
-        if config.library_client_config_path is not None and config.config is None:
-            self._config_path = self._enrich_library_config(
-                config.library_client_config_path
-            )
-        else:
-            self._config_path = self._synthesize_library_config()
+        self._config_path = self._synthesize_library_config()
 
         client = AsyncOGXAsLibraryClient(self._config_path)
         await client.initialize()
@@ -157,44 +142,6 @@ class AsyncOgxClientHolder(metaclass=Singleton):
         self._lsc = AsyncOgxClient(
             base_url=base_url, api_key=api_key, timeout=config.timeout
         )
-
-    def _enrich_library_config(self, input_config_path: str) -> str:
-        """Enrich OGX config with BYOK RAG and OKP Solr settings."""
-        try:
-            with open(input_config_path, encoding="utf-8") as f:
-                ogx_config = yaml.safe_load(f)
-        except (OSError, yaml.YAMLError) as e:
-            logger.warning("Failed to read OGX config: %s", e)
-            return input_config_path
-
-        config = configuration.configuration
-
-        # Enrichment: BYOK RAG
-        enrich_byok_rag(ogx_config, [s.model_dump() for s in config.rag.byok.stores])
-
-        # Enrichment: Solr - enabled when "okp" appears in either inline or tool list
-        rag_config_for_solr = {
-            "inline": config.rag.retrieval.inline.sources,
-            "tool": config.rag.retrieval.tool.sources,
-        }
-        enrich_solr(ogx_config, rag_config_for_solr, config.rag.okp.model_dump())
-
-        # Enrichment: Azure Entra ID deferred auth
-        entra_id_config = (
-            config.azure_entra_id.model_dump() if config.azure_entra_id else None
-        )
-        enrich_azure_entra_id_inference(ogx_config, entra_id_config)
-
-        enriched_path = os.path.join(tempfile.gettempdir(), "ogx_enriched_config.yaml")
-
-        try:
-            with open(enriched_path, "w", encoding="utf-8") as f:
-                yaml.dump(ogx_config, f, Dumper=YamlDumper, default_flow_style=False)
-            logger.info("Wrote enriched OGX config to %s", enriched_path)
-            return enriched_path
-        except OSError as e:
-            logger.warning("Failed to write enriched config: %s", e)
-            return input_config_path
 
     def get_client(self) -> AsyncOgxClient:
         """

@@ -1803,15 +1803,6 @@ valid HTTP or HTTPS URL.</td>
 mode (default)</td>
         </tr>
         <tr>
-          <td>library_client_config_path</td>
-          <td>string</td>
-          <td>Path to configuration file used when OGX is run in library mode.
-DEPRECATED legacy two-file setup: logs a startup warning since 0.6 and
-is removed in 0.8 &#x2014; use unified mode instead (the config block below,
-and/or the root-level inference.providers section); migrate with
-lightspeed-stack &#x2013;migrate-config.</td>
-        </tr>
-        <tr>
           <td>timeout</td>
           <td>integer</td>
           <td>Timeout in seconds for requests to OGX service. Default is 180
@@ -1840,10 +1831,7 @@ when running as a sidecar in the same pod).</td>
 OGX run.yaml instead of reading an external file. Holds the baseline
 selector, an optional profile path, and a raw native_override escape
 hatch. Backend-agnostic high-level sections (e.g.&#xA0;inference.providers)
-live at the configuration root, not here. Mutually exclusive with
-library_client_config_path; that cross-field check lives on the root
-Configuration model. When set in library mode,
-library_client_config_path is not required.</td>
+live at the configuration root, not here.</td>
         </tr>
       </tbody>
     </table>

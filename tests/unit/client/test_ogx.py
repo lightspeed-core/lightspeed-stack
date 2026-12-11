@@ -53,11 +53,15 @@ def test_async_client_get_client_method() -> None:
 async def test_get_async_ogx_library_client(mocker: MockerFixture) -> None:
     """Test the initialization of asynchronous OGX client in library mode."""
     apply_patches = mocker.patch("client.ogx.apply_ogx_library_patches")
+    mocker.patch.object(
+        AsyncOgxClientHolder,
+        "_synthesize_library_config",
+        return_value="./tests/configuration/minimal-stack.yaml",
+    )
     cfg = OgxConfiguration(
         url=None,
         api_key=None,
         use_as_library_client=True,
-        library_client_config_path="./tests/configuration/minimal-stack.yaml",
         timeout=60,
     )
     client = AsyncOgxClientHolder()
@@ -77,7 +81,6 @@ async def test_get_async_ogx_remote_client() -> None:
         url=AnyHttpUrl("http://localhost:8321"),
         api_key=None,
         use_as_library_client=False,
-        library_client_config_path="./tests/configuration/minimal-stack.yaml",
         timeout=60,
     )
     client = AsyncOgxClientHolder()
@@ -92,10 +95,10 @@ async def test_get_async_ogx_remote_client() -> None:
 async def test_get_async_ogx_wrong_configuration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A library config with no legacy path routes to synthesis.
+    """A library config without a config block routes to synthesis.
 
-    With neither a legacy library_client_config_path nor a config block, the
-    client treats the config as unified and attempts synthesis. Without the
+    Every library-mode config is unified: the client synthesizes the run.yaml
+    (the enriched two-file setup is gone, LCORE-3695). Without the
     config-path env var pointing at the source lightspeed-stack.yaml, synthesis
     cannot proceed and raises a clear error. (The "library mode needs a run
     source" guarantee itself lives on the root Configuration validator.)
@@ -105,10 +108,8 @@ async def test_get_async_ogx_wrong_configuration(
         url=None,
         api_key=None,
         use_as_library_client=True,
-        library_client_config_path="./tests/configuration/minimal-stack.yaml",
         timeout=60,
     )
-    cfg.library_client_config_path = None
     with pytest.raises(
         ValueError,
         match="Cannot synthesize OGX config",
@@ -137,7 +138,6 @@ async def test_update_azure_token_service_client() -> None:
         url=AnyHttpUrl("http://localhost:8321"),
         api_key=None,
         use_as_library_client=False,
-        library_client_config_path=None,
         timeout=60,
     )
     holder = AsyncOgxClientHolder()
@@ -176,7 +176,6 @@ async def test_load_service_client_defers_azure_provider_data() -> None:
         url=AnyHttpUrl("http://localhost:8321"),
         api_key=None,
         use_as_library_client=False,
-        library_client_config_path=None,
         timeout=60,
     )
     holder = AsyncOgxClientHolder()
@@ -199,13 +198,17 @@ async def test_load_service_client_defers_azure_provider_data() -> None:
 
 
 @pytest.mark.asyncio
-async def test_reload_library_client() -> None:
+async def test_reload_library_client(mocker: MockerFixture) -> None:
     """Test that reload_library_client reloads and returns new client."""
+    mocker.patch.object(
+        AsyncOgxClientHolder,
+        "_synthesize_library_config",
+        return_value="./tests/configuration/minimal-stack.yaml",
+    )
     cfg = OgxConfiguration(
         url=None,
         api_key=None,
         use_as_library_client=True,
-        library_client_config_path="./tests/configuration/minimal-stack.yaml",
         timeout=60,
     )
     holder = AsyncOgxClientHolder()

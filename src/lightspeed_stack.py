@@ -188,19 +188,6 @@ def main() -> None:
     logger.info("Configuration: %s", configuration.configuration)
     logger.info("OGX configuration: %s", configuration.ogx_configuration)
 
-    # Deprecation schedule (Decision S2): the legacy two-file path keeps
-    # working through 0.6 and 0.7 with this single startup WARN and is removed
-    # in 0.8 (schedule revised 2026-08-24, confirmed by @sbunciak).
-    if configuration.ogx_configuration.library_client_config_path is not None:
-        logger.warning(
-            "DEPRECATED: the two-file configuration "
-            "(ogx.library_client_config_path + external run.yaml) is "
-            "deprecated and will be removed in release 0.8. Migrate to the "
-            "unified lightspeed-stack.yaml: https://lightspeed-core.github.io"
-            "/lightspeed-stack/design/ogx-config-merge"
-            "/ogx-config-merge.html#migration--backwards-compatibility"
-        )
-
     # inference.context_windows keeps working as a fallback tier through
     # the deprecation phase.
     if configuration.inference.context_windows:

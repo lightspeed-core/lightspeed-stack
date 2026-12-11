@@ -12,6 +12,7 @@ from models.config import (
     Configuration,
     OgxConfiguration,
     ServiceConfiguration,
+    UnifiedOgxConfig,
     UserDataCollection,
 )
 
@@ -109,7 +110,7 @@ def test_root_configuration_default_includes_approvals() -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None

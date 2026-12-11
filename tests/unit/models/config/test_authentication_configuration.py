@@ -22,6 +22,7 @@ from models.config import (
     OgxConfiguration,
     RHIdentityConfiguration,
     ServiceConfiguration,
+    UnifiedOgxConfig,
     UserDataCollection,
 )
 
@@ -309,7 +310,7 @@ def test_authentication_configuration_in_config_noop() -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=AnyHttpUrl("http://localhost"),
             api_key=SecretStr(""),
             timeout=60,
@@ -349,7 +350,7 @@ def test_authentication_configuration_skip_readiness_probe() -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=AnyHttpUrl("http://localhost"),
             api_key=SecretStr(""),
             timeout=60,
@@ -405,7 +406,7 @@ def test_authentication_configuration_in_config_k8s() -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=AnyHttpUrl("http://localhost"),
             api_key=SecretStr(""),
             timeout=60,
@@ -463,7 +464,7 @@ def test_authentication_configuration_in_config_rh_identity() -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=AnyHttpUrl("http://localhost"),
             api_key=SecretStr(""),
             timeout=60,
@@ -511,7 +512,7 @@ def test_authentication_configuration_in_config_jwktoken() -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=AnyHttpUrl("http://localhost"),
             api_key=SecretStr(""),
             timeout=60,
