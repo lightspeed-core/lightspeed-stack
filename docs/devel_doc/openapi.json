@@ -11214,6 +11214,347 @@
                     }
                 }
             }
+        },
+        "/v1/agui": {
+            "post": {
+                "tags": [
+                    "agui"
+                ],
+                "summary": "AG-UI Streaming Query Endpoint Handler",
+                "description": "Handle AG-UI streaming query requests.",
+                "operationId": "agui_endpoint_handler_v1_agui_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AGUIRunAgentInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful response",
+                        "content": {
+                            "text/event-stream": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "data: {\"type\":\"RUN_STARTED\",\"timestamp\":1764720000000,\"threadId\":\"123e4567-e89b-12d3-a456-426614174000\",\"runId\":\"run-1\"}\n\ndata: {\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764720000010,\"messageId\":\"msg-2\"}\n\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764720000011,\"messageId\":\"msg-2\",\"delta\":\"Hello! \"}\n\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764720000012,\"messageId\":\"msg-2\",\"delta\":\"How can I \"}\n\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764720000013,\"messageId\":\"msg-2\",\"delta\":\"assist you today?\"}\n\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764720000014,\"messageId\":\"msg-2\"}\n\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764720000015,\"threadId\":\"123e4567-e89b-12d3-a456-426614174000\",\"runId\":\"run-1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnauthorizedResponse"
+                                },
+                                "examples": {
+                                    "missing header": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "No Authorization header found",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "missing token": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "No token found in Authorization header",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "expired token": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Token has expired",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "invalid signature": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Invalid token signature",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "invalid key": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Token signed by unknown key",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "missing claim": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Token missing claim: user_id",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "invalid k8s token": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Invalid or expired Kubernetes token",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "invalid jwk token": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Authentication key server returned invalid data",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    },
+                                    "mcp oauth": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "MCP server at https://mcp.example.com/v1 requires OAuth",
+                                                "response": "Missing or invalid credentials provided by client"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenResponse"
+                                },
+                                "examples": {
+                                    "endpoint": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "User 6789 is not authorized to access this endpoint.",
+                                                "response": "User does not have permission to access this endpoint"
+                                            }
+                                        }
+                                    },
+                                    "model override": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "User lacks model_override permission required to override model/provider.",
+                                                "response": "This instance does not permit overriding model/provider in the query request (missing permission: model_override). Please remove the model and provider fields from your request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Resource not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundResponse"
+                                },
+                                "examples": {
+                                    "provider": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Provider with ID openai does not exist",
+                                                "response": "Provider not found"
+                                            }
+                                        }
+                                    },
+                                    "model": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Model with ID gpt-5.6-luna does not exist",
+                                                "response": "Model not found"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Request validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnprocessableEntityResponse"
+                                },
+                                "examples": {
+                                    "invalid format": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Invalid request format. The request body could not be parsed.",
+                                                "response": "Invalid request format"
+                                            }
+                                        }
+                                    },
+                                    "missing attributes": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Missing required attributes: ['query', 'model', 'provider']",
+                                                "response": "Missing required attributes"
+                                            }
+                                        }
+                                    },
+                                    "invalid value": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Invalid attachment type: must be one of ['text/plain', 'application/json', 'application/yaml', 'application/xml']",
+                                                "response": "Invalid attribute value"
+                                            }
+                                        }
+                                    },
+                                    "saved prompt invalid": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Saved prompt name must not be empty",
+                                                "response": "Invalid attribute value"
+                                            }
+                                        }
+                                    },
+                                    "saved prompt limit": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Saved prompt limit exceeded: 50 existing prompts, maximum is 50",
+                                                "response": "Saved prompt limit exceeded"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Quota limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QuotaExceededResponse"
+                                },
+                                "examples": {
+                                    "model": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "The token quota for model gpt-4-turbo has been exceeded.",
+                                                "response": "The model quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "user none": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "User 123 has no available tokens",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "cluster none": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Cluster has no available tokens",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "subject none": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Unknown subject 999 has no available tokens",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "user insufficient": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "User 123 has 5 tokens, but 10 tokens are needed",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "cluster insufficient": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Cluster has 500 tokens, but 900 tokens are needed",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    },
+                                    "subject insufficient": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Unknown subject 999 has 3 tokens, but 6 tokens are needed",
+                                                "response": "The quota has been exceeded"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InternalServerErrorResponse"
+                                },
+                                "examples": {
+                                    "configuration": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Lightspeed Stack configuration has not been initialized.",
+                                                "response": "Configuration is not loaded"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceUnavailableResponse"
+                                },
+                                "examples": {
+                                    "OGX": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Connection error while trying to reach backend service.",
+                                                "response": "Unable to connect to OGX"
+                                            }
+                                        }
+                                    },
+                                    "kubernetes api": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Failed to connect to Kubernetes API: Service Unavailable (status 503)",
+                                                "response": "Unable to connect to Kubernetes API"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -11249,6 +11590,361 @@
                 "type": "object",
                 "title": "A2AStateConfiguration",
                 "description": "A2A protocol persistent state configuration.\n\nConfigures how A2A task state and context-to-conversation mappings are\nstored. For multi-worker deployments, use SQLite or PostgreSQL to ensure\nstate is shared across all workers.\n\nIf no configuration is provided, in-memory storage is used (default).\nThis is suitable for single-worker deployments but state will be lost\non restarts and not shared across workers.\n\nAttributes:\n    sqlite: SQLite database configuration for A2A state storage.\n    postgres: PostgreSQL database configuration for A2A state storage."
+            },
+            "AGUIForwardedProps": {
+                "properties": {
+                    "provider": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Provider",
+                        "description": "The optional provider",
+                        "examples": [
+                            "openai",
+                            "anthropic"
+                        ]
+                    },
+                    "model": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Model",
+                        "description": "The optional model",
+                        "examples": [
+                            "gpt-4o-mini"
+                        ]
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "client",
+                            "server"
+                        ],
+                        "title": "Mode",
+                        "description": "Whether the client or the server should persist the conversation history",
+                        "default": "client"
+                    },
+                    "systemPrompt": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Systemprompt",
+                        "description": "The optional system prompt.",
+                        "examples": [
+                            "You are OpenShift assistant.",
+                            "You are Ansible assistant."
+                        ]
+                    },
+                    "noTools": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notools",
+                        "description": "Whether to bypass all tools and MCP servers",
+                        "default": false,
+                        "examples": [
+                            true,
+                            false
+                        ]
+                    },
+                    "vectorStoreIds": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Vectorstoreids",
+                        "description": "Optional list of specific vector store IDs to query for RAG. If not provided, all available vector stores will be queried.",
+                        "examples": [
+                            "ocp_docs",
+                            "knowledge_base",
+                            "vector_db_1"
+                        ]
+                    },
+                    "shieldIds": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Shieldids",
+                        "description": "Optional list of configured shield names to apply. If None, all configured shields are used.",
+                        "examples": [
+                            "topic-guard",
+                            "pii-redaction"
+                        ]
+                    },
+                    "okpProducts": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/OkpProductFilter"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Okpproducts",
+                        "description": "Optional list of product restrictions for the OKP knowledge source. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When omitted, OKP is not restricted by product.",
+                        "examples": [
+                            [
+                                {
+                                    "product": "openshift_container_platform",
+                                    "versions": [
+                                        "4.19",
+                                        "4.20"
+                                    ]
+                                }
+                            ],
+                            [
+                                {
+                                    "product": "rhel"
+                                }
+                            ]
+                        ]
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "title": "AGUIForwardedProps",
+                "description": "Lightspeed-specific parameters passed via AG-UI forwardedProps.",
+                "examples": [
+                    {
+                        "mode": "client",
+                        "model": "gpt-4o-mini",
+                        "noTools": false,
+                        "okpProducts": [
+                            {
+                                "product": "openshift_container_platform",
+                                "versions": [
+                                    "4.19",
+                                    "4.20"
+                                ]
+                            }
+                        ],
+                        "provider": "openai",
+                        "shieldIds": [
+                            "topic-guard",
+                            "pii-redaction"
+                        ],
+                        "systemPrompt": "You are a helpful assistant",
+                        "vectorStoreIds": [
+                            "ocp_docs",
+                            "knowledge_base"
+                        ]
+                    }
+                ]
+            },
+            "AGUIRunAgentInput": {
+                "properties": {
+                    "threadId": {
+                        "type": "string",
+                        "title": "Threadid"
+                    },
+                    "runId": {
+                        "type": "string",
+                        "title": "Runid"
+                    },
+                    "protocolVersion": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protocolversion"
+                    },
+                    "parentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Parentrunid"
+                    },
+                    "state": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "State"
+                    },
+                    "messages": {
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/DeveloperMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SystemMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/AssistantMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/UserMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ToolMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ActivityMessage"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ReasoningMessage"
+                                }
+                            ],
+                            "discriminator": {
+                                "propertyName": "role",
+                                "mapping": {
+                                    "activity": "#/components/schemas/ActivityMessage",
+                                    "assistant": "#/components/schemas/AssistantMessage",
+                                    "developer": "#/components/schemas/DeveloperMessage",
+                                    "reasoning": "#/components/schemas/ReasoningMessage",
+                                    "system": "#/components/schemas/SystemMessage",
+                                    "tool": "#/components/schemas/ToolMessage",
+                                    "user": "#/components/schemas/UserMessage"
+                                }
+                            }
+                        },
+                        "type": "array",
+                        "title": "Messages"
+                    },
+                    "tools": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/Tool"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Tools"
+                    },
+                    "context": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/Context"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Context"
+                    },
+                    "forwardedProps": {
+                        "$ref": "#/components/schemas/AGUIForwardedProps"
+                    },
+                    "resume": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ResumeEntry"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Resume"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "threadId",
+                    "runId",
+                    "messages"
+                ],
+                "title": "AGUIRunAgentInput",
+                "description": "RunAgentInput with typed forwardedProps for Lightspeed.",
+                "examples": [
+                    {
+                        "context": [],
+                        "forwardedProps": {
+                            "mode": "client",
+                            "model": "gpt-4o-mini",
+                            "noTools": false,
+                            "okpProducts": [
+                                {
+                                    "product": "openshift_container_platform",
+                                    "versions": [
+                                        "4.19",
+                                        "4.20"
+                                    ]
+                                }
+                            ],
+                            "provider": "openai",
+                            "shieldIds": [
+                                "topic-guard",
+                                "pii-redaction"
+                            ],
+                            "systemPrompt": "You are a helpful assistant",
+                            "vectorStoreIds": [
+                                "ocp_docs",
+                                "knowledge_base"
+                            ]
+                        },
+                        "messages": [
+                            {
+                                "content": "Write a deployment yaml for the mongodb image",
+                                "id": "msg-1",
+                                "role": "user"
+                            }
+                        ],
+                        "runId": "run-1",
+                        "threadId": "123e4567-e89b-12d3-a456-426614174000",
+                        "tools": []
+                    }
+                ]
             },
             "APIKeySecurityScheme": {
                 "properties": {
@@ -11343,6 +12039,7 @@
                     "query",
                     "responses",
                     "streaming_query",
+                    "agui",
                     "get_conversation",
                     "list_conversations",
                     "delete_conversation",
@@ -11375,6 +12072,61 @@
                 ],
                 "title": "Action",
                 "description": "Available actions in the system.\n\nNote: this is not a real model, just an enumeration of all action names."
+            },
+            "ActivityMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "activity",
+                        "title": "Role",
+                        "default": "activity"
+                    },
+                    "activityType": {
+                        "type": "string",
+                        "title": "Activitytype"
+                    },
+                    "content": {
+                        "additionalProperties": true,
+                        "type": "object",
+                        "title": "Content"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "activityType",
+                    "content"
+                ],
+                "title": "ActivityMessage",
+                "description": "Structured progress that is not conversation content, materialised as a\nmessage so it keeps its place in the sequence. Stands alone rather than\ncomposing BaseMessage, because its content is an object rather than a\nstring."
             },
             "AgentCapabilities": {
                 "properties": {
@@ -12540,6 +13292,97 @@
                 "title": "ApprovalsConfiguration",
                 "description": "Configuration for human-in-the-loop approvals.\n\nAttributes:\n    approval_timeout_seconds: How long approval requests remain pending\n        before expiring.\n    approval_retention_days: How long to retain decided approvals for audit\n        purposes before cleanup."
             },
+            "AssistantMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "assistant",
+                        "title": "Role",
+                        "default": "assistant"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    },
+                    "content": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Content"
+                    },
+                    "toolCalls": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ToolCall"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Toolcalls"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "title": "AssistantMessage",
+                "description": "A message from the agent. Content is optional because a turn may consist\nonly of tool calls."
+            },
             "Attachment": {
                 "properties": {
                     "attachment_type": {
@@ -12602,6 +13445,65 @@
                         "content_type": "image/png"
                     }
                 ]
+            },
+            "AudioPart": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "audio",
+                        "title": "Type",
+                        "default": "audio"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "source": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/DataSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/UrlSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/FileSource"
+                            }
+                        ],
+                        "title": "Source",
+                        "discriminator": {
+                            "propertyName": "type",
+                            "mapping": {
+                                "data": "#/components/schemas/DataSource",
+                                "file": "#/components/schemas/FileSource",
+                                "url": "#/components/schemas/UrlSource"
+                            }
+                        }
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "source"
+                ],
+                "title": "AudioPart",
+                "description": "An audio part."
             },
             "AuthenticationConfiguration": {
                 "properties": {
@@ -13897,6 +14799,26 @@
                     }
                 ]
             },
+            "Context": {
+                "properties": {
+                    "description": {
+                        "type": "string",
+                        "title": "Description"
+                    },
+                    "value": {
+                        "type": "string",
+                        "title": "Value"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "description",
+                    "value"
+                ],
+                "title": "Context",
+                "description": "A named piece of ambient information given to the agent for the run,\ndistinct from the conversation."
+            },
             "ContextStatus": {
                 "type": "string",
                 "enum": [
@@ -14611,6 +15533,32 @@
                 "title": "Customization",
                 "description": "Service customization."
             },
+            "DataSource": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "data",
+                        "title": "Type",
+                        "default": "data"
+                    },
+                    "value": {
+                        "type": "string",
+                        "title": "Value"
+                    },
+                    "mimeType": {
+                        "type": "string",
+                        "title": "Mimetype"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "value",
+                    "mimeType"
+                ],
+                "title": "DataSource",
+                "description": "Bytes carried inline."
+            },
             "DatabaseConfiguration": {
                 "properties": {
                     "sqlite": {
@@ -14663,6 +15611,136 @@
                 ],
                 "title": "DetailModel",
                 "description": "Nested detail model for error responses."
+            },
+            "DeveloperMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "developer",
+                        "title": "Role",
+                        "default": "developer"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    },
+                    "content": {
+                        "type": "string",
+                        "title": "Content"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "content"
+                ],
+                "title": "DeveloperMessage",
+                "description": "Instructions from the application developer."
+            },
+            "DocumentPart": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "document",
+                        "title": "Type",
+                        "default": "document"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "source": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/DataSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/UrlSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/FileSource"
+                            }
+                        ],
+                        "title": "Source",
+                        "discriminator": {
+                            "propertyName": "type",
+                            "mapping": {
+                                "data": "#/components/schemas/DataSource",
+                                "file": "#/components/schemas/FileSource",
+                                "url": "#/components/schemas/UrlSource"
+                            }
+                        }
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "source"
+                ],
+                "title": "DocumentPart",
+                "description": "A document part."
             },
             "FaissVectorStoreProvider": {
                 "properties": {
@@ -15037,6 +16115,49 @@
                     }
                 ]
             },
+            "FileSource": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "file",
+                        "title": "Type",
+                        "default": "file"
+                    },
+                    "value": {
+                        "type": "string",
+                        "title": "Value"
+                    },
+                    "provider": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Provider"
+                    },
+                    "mimeType": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Mimetype"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "title": "FileSource",
+                "description": "Bytes already at the provider, named by a handle the provider issued: an\nOpenAI or Anthropic file id, a Gemini file URI, a storage URL only that\nprovider can read. No bytes travel and nothing is fetched. Only the\nprovider that minted the handle can resolve it; a peer that cannot drops\nthe part as it drops any part it cannot use."
+            },
             "FileTooLargeResponse": {
                 "properties": {
                     "status_code": {
@@ -15157,6 +16278,26 @@
                         "label": "mcp server static"
                     }
                 ]
+            },
+            "FunctionCall": {
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "arguments": {
+                        "type": "string",
+                        "title": "Arguments"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "name",
+                    "arguments"
+                ],
+                "title": "FunctionCall",
+                "description": "The name and arguments of a tool call."
             },
             "GraniteGuardianConfig": {
                 "properties": {
@@ -15403,6 +16544,65 @@
                 "type": "object",
                 "title": "ImageContentPart",
                 "description": "Image reference for display (not raw bytes).\n\nClients render a URL (http or data URI) and/or an uploaded file id.\nInference-only fields such as vision detail are not stored in display history."
+            },
+            "ImagePart": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "image",
+                        "title": "Type",
+                        "default": "image"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "source": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/DataSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/UrlSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/FileSource"
+                            }
+                        ],
+                        "title": "Source",
+                        "discriminator": {
+                            "propertyName": "type",
+                            "mapping": {
+                                "data": "#/components/schemas/DataSource",
+                                "file": "#/components/schemas/FileSource",
+                                "url": "#/components/schemas/UrlSource"
+                            }
+                        }
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "source"
+                ],
+                "title": "ImagePart",
+                "description": "An image part."
             },
             "ImplicitOAuthFlow": {
                 "properties": {
@@ -20625,6 +21825,66 @@
                     }
                 ]
             },
+            "ReasoningMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "reasoning",
+                        "title": "Role",
+                        "default": "reasoning"
+                    },
+                    "content": {
+                        "type": "string",
+                        "title": "Content"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "content"
+                ],
+                "title": "ReasoningMessage",
+                "description": "A span of the agent's reasoning, materialised as a message. Stands alone\nrather than composing BaseMessage, because it carries no name."
+            },
             "ReasoningTurnItem": {
                 "properties": {
                     "id": {
@@ -21632,6 +22892,51 @@
                     }
                 ],
                 "sse_example": "event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_abc\",\"object\":\"response\",\"created_at\":1704067200,\"status\":\"in_progress\",\"model\":\"openai/gpt-4o-mini\",\"output\":[],\"store\":true,\"text\":{\"format\":{\"type\":\"text\"}},\"conversation\":\"0d21ba731f21f798dc9680125d5d6f49\",\"available_quotas\":{},\"output_text\":\"\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"sequence_number\":1,\"response_id\":\"resp_abc\",\"output_index\":0,\"item\":{\"id\":\"msg_abc\",\"type\":\"message\",\"status\":\"in_progress\",\"role\":\"assistant\",\"content\":[]}}\n\n...\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":30,\"response\":{\"id\":\"resp_abc\",\"object\":\"response\",\"created_at\":1704067200,\"status\":\"completed\",\"model\":\"openai/gpt-4o-mini\",\"output\":[{\"id\":\"msg_abc\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Hello! How can I help?\",\"annotations\":[]}]}],\"store\":true,\"text\":{\"format\":{\"type\":\"text\"}},\"usage\":{\"input_tokens\":10,\"output_tokens\":6,\"total_tokens\":16,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens_details\":{\"reasoning_tokens\":0}},\"conversation\":\"0d21ba731f21f798dc9680125d5d6f49\",\"available_quotas\":{\"daily\":1000,\"monthly\":50000},\"output_text\":\"Hello! How can I help?\"}}\n\ndata: [DONE]\n\n"
+            },
+            "ResumeEntry": {
+                "properties": {
+                    "interruptId": {
+                        "type": "string",
+                        "title": "Interruptid"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "resolved",
+                            "cancelled"
+                        ],
+                        "title": "Status"
+                    },
+                    "payload": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Payload"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "interruptId",
+                    "status"
+                ],
+                "title": "ResumeEntry",
+                "description": "An answer to one interrupt, sent on the run that continues from it."
             },
             "RetrievalConfiguration": {
                 "properties": {
@@ -23216,6 +24521,77 @@
                     }
                 ]
             },
+            "SystemMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "system",
+                        "title": "Role",
+                        "default": "system"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    },
+                    "content": {
+                        "type": "string",
+                        "title": "Content"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "content"
+                ],
+                "title": "SystemMessage",
+                "description": "Instructions from the system."
+            },
             "TLSConfiguration": {
                 "properties": {
                     "tls_certificate_path": {
@@ -23284,6 +24660,47 @@
                 "title": "TextContentPart",
                 "description": "Text segment within a multimodal message."
             },
+            "TextPart": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "text",
+                        "title": "Type",
+                        "default": "text"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "text": {
+                        "type": "string",
+                        "title": "Text"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "text"
+                ],
+                "title": "TextPart",
+                "description": "A text part."
+            },
             "TooManyConcurrentRequestsResponse": {
                 "properties": {
                     "status_code": {
@@ -23319,6 +24736,95 @@
                         "label": "vector store attach"
                     }
                 ]
+            },
+            "Tool": {
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "description": {
+                        "type": "string",
+                        "title": "Description"
+                    },
+                    "parameters": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Parameters"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "name",
+                    "description"
+                ],
+                "title": "Tool",
+                "description": "A tool the agent may call."
+            },
+            "ToolCall": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "function",
+                        "title": "Type",
+                        "default": "function"
+                    },
+                    "function": {
+                        "$ref": "#/components/schemas/FunctionCall"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "function"
+                ],
+                "title": "ToolCall",
+                "description": "A call an assistant message made. Carries no subagent attribution of its\nown and inherits its containing message's, since several calls can share\none parent."
             },
             "ToolCallSummary": {
                 "properties": {
@@ -23396,6 +24902,118 @@
                 ],
                 "title": "ToolCallTurnItem",
                 "description": "Tool invocation produced during a run."
+            },
+            "ToolMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "tool",
+                        "title": "Role",
+                        "default": "tool"
+                    },
+                    "content": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "items": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/TextPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ImagePart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AudioPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/VideoPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/DocumentPart"
+                                        }
+                                    ],
+                                    "discriminator": {
+                                        "propertyName": "type",
+                                        "mapping": {
+                                            "audio": "#/components/schemas/AudioPart",
+                                            "document": "#/components/schemas/DocumentPart",
+                                            "image": "#/components/schemas/ImagePart",
+                                            "text": "#/components/schemas/TextPart",
+                                            "video": "#/components/schemas/VideoPart"
+                                        }
+                                    }
+                                },
+                                "type": "array"
+                            }
+                        ],
+                        "title": "Content"
+                    },
+                    "toolCallId": {
+                        "type": "string",
+                        "title": "Toolcallid"
+                    },
+                    "error": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Error"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "content",
+                    "toolCallId"
+                ],
+                "title": "ToolMessage",
+                "description": "What a tool returned, as a message in the conversation. Stands alone\nrather than composing BaseMessage, because it carries no name."
             },
             "ToolResultBody": {
                 "anyOf": [
@@ -23839,6 +25457,38 @@
                     }
                 ]
             },
+            "UrlSource": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "url",
+                        "title": "Type",
+                        "default": "url"
+                    },
+                    "value": {
+                        "type": "string",
+                        "title": "Value"
+                    },
+                    "mimeType": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Mimetype"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "title": "UrlSource",
+                "description": "Bytes referenced by URL, fetched by whoever needs them."
+            },
             "UserDataCollection": {
                 "properties": {
                     "feedback_enabled": {
@@ -23882,6 +25532,113 @@
                 "type": "object",
                 "title": "UserDataCollection",
                 "description": "User data collection configuration."
+            },
+            "UserMessage": {
+                "properties": {
+                    "subagentRunId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subagentrunid"
+                    },
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "role": {
+                        "type": "string",
+                        "const": "user",
+                        "title": "Role",
+                        "default": "user"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "encryptedValue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Encryptedvalue"
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    },
+                    "content": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "items": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/TextPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ImagePart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AudioPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/VideoPart"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/DocumentPart"
+                                        }
+                                    ],
+                                    "discriminator": {
+                                        "propertyName": "type",
+                                        "mapping": {
+                                            "audio": "#/components/schemas/AudioPart",
+                                            "document": "#/components/schemas/DocumentPart",
+                                            "image": "#/components/schemas/ImagePart",
+                                            "text": "#/components/schemas/TextPart",
+                                            "video": "#/components/schemas/VideoPart"
+                                        }
+                                    }
+                                },
+                                "type": "array"
+                            }
+                        ],
+                        "title": "Content"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "id",
+                    "content"
+                ],
+                "title": "UserMessage",
+                "description": "A message from the person using the application."
             },
             "ValidationError": {
                 "properties": {
@@ -24717,6 +26474,65 @@
                 ],
                 "title": "VertexAIInferenceProviderEntry",
                 "description": "Vertex AI inference provider."
+            },
+            "VideoPart": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "video",
+                        "title": "Type",
+                        "default": "video"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "source": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/DataSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/UrlSource"
+                            },
+                            {
+                                "$ref": "#/components/schemas/FileSource"
+                            }
+                        ],
+                        "title": "Source",
+                        "discriminator": {
+                            "propertyName": "type",
+                            "mapping": {
+                                "data": "#/components/schemas/DataSource",
+                                "file": "#/components/schemas/FileSource",
+                                "url": "#/components/schemas/UrlSource"
+                            }
+                        }
+                    },
+                    "metadata": {
+                        "anyOf": [
+                            {},
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Metadata"
+                    }
+                },
+                "additionalProperties": true,
+                "type": "object",
+                "required": [
+                    "source"
+                ],
+                "title": "VideoPart",
+                "description": "A video part."
             },
             "VllmInferenceProviderConfig": {
                 "properties": {
