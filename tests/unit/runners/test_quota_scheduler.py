@@ -112,14 +112,6 @@ def test_get_subject_id(limiter_type: str, expected: str) -> None:
             RESET_QUOTA_STATEMENT_PG,
             id="postgres",
         ),
-        pytest.param(
-            QuotaHandlersConfiguration(
-                sqlite=SQLITE, postgres=POSTGRES
-            ),  # pyright: ignore[reportCallIssue]
-            INCREASE_QUOTA_STATEMENT_SQLITE,
-            RESET_QUOTA_STATEMENT_SQLITE,
-            id="both_prefers_sqlite",
-        ),
     ],
 )
 def test_statement_selection(
@@ -289,22 +281,26 @@ def test_init_tables_executes_the_create_statement_and_commits(
     connection.commit.assert_called_once()
 
 
-def test_connect_prefers_postgres_and_falls_back_to_sqlite(
+def test_connect_opens_the_configured_backend(
     mocker: MockerFixture,
 ) -> None:
-    """``connect`` opens PostgreSQL when configured, SQLite otherwise, nothing without both."""
+    """``connect`` opens PostgreSQL or SQLite, whichever is configured, nothing without either.
+
+    A configuration naming both backends does not exist: the configuration
+    model rejects it (LCORE-5932).
+    """
     connect_pg = mocker.patch(f"{SCHEDULER_MODULE}.connect_pg")
     connect_sqlite = mocker.patch(f"{SCHEDULER_MODULE}.connect_sqlite")
 
-    both = QuotaHandlersConfiguration(  # pyright: ignore[reportCallIssue]
-        postgres=POSTGRES, sqlite=SQLITE
+    postgres_only = QuotaHandlersConfiguration(  # pyright: ignore[reportCallIssue]
+        postgres=POSTGRES
     )
     sqlite_only = QuotaHandlersConfiguration(  # pyright: ignore[reportCallIssue]
         sqlite=SQLITE
     )
     neither = QuotaHandlersConfiguration()  # pyright: ignore[reportCallIssue]
 
-    assert connect(both) is connect_pg.return_value
+    assert connect(postgres_only) is connect_pg.return_value
     connect_pg.assert_called_once_with(POSTGRES)
     connect_sqlite.assert_not_called()
 

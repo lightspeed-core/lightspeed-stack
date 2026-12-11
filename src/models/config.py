@@ -3023,6 +3023,31 @@ class QuotaHandlersConfiguration(ConfigurationBase):
     )
 
     @model_validator(mode="after")
+    def check_one_storage_backend(self) -> Self:
+        """
+        Ensure that at most one quota storage backend is configured.
+
+        The quota scheduler opens the PostgreSQL connection when both backends
+        are set but builds its renewal statements for SQLite, so a
+        configuration naming both would run SQLite SQL on PostgreSQL. It is
+        rejected here, as the cache configuration rejects it, instead of being
+        resolved by a precedence rule the two code paths would have to share.
+
+        Returns:
+            Self: The validated configuration instance.
+
+        Raises:
+            ValueError: If both `sqlite` and `postgres` are configured.
+
+        """
+        if self.sqlite is not None and self.postgres is not None:
+            raise ValueError(
+                "Quota handlers: both sqlite and postgres storage are configured; "
+                "configure exactly one storage backend"
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_limiter_periods(self) -> Self:
         """
         Ensure that the SQLite storage can use the period of every limiter.
