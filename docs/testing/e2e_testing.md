@@ -404,6 +404,7 @@ The feature files below are run in the order given in `tests/e2e/test_list.txt`:
 | `info.feature`                   | Info, OpenAPI, shields, tools, metrics, MCP client auth options endpoints.                                                              |
 | `query.feature`                  | Query endpoint: LLM responses, system prompt, auth errors, missing/invalid params, attachments, context length (413), OGX down. |
 | `streaming_query.feature`        | Streaming query endpoint: token stream, system prompt, auth, params, attachments, context length (413 / stream error).                  |
+| `quota.feature`                  | Quota management: 429 once a user's quota is spent, balances reported by responses, cluster quota shared, renewal by the scheduler.      |
 | `rest_api.feature`               | REST API: OpenAPI endpoint.                                                                                                             |
 | `shields.feature`                | `GET /v1/shields` catalog: `question_validity`, `redaction`, and `granite_guardian` shapes.                                              |
 | `shields_granite_guardian.feature` | `granite_guardian` functional tests. CI uses `mock-guardian`; see [Granite Guardian: mock vs real](#granite-guardian-mock-ci-vs-real-model-local). |

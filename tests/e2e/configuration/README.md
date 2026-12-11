@@ -53,6 +53,7 @@ can shard by config (fewer restarts per job). See
 | `lightspeed-stack-okp-{offline,online}.yaml` | OKP inline RAG (`@cfg_okp`, Konflux) |
 | `lightspeed-stack-okp-tool-{offline,online}.yaml` | OKP tool RAG (`@cfg_okp`, Konflux) |
 | `lightspeed-stack-shields.yaml` | LCORE shields (`question_validity`, `redaction`, `granite_guardian`). CI points `granite_guardian` at `mock-guardian`. |
+| `lightspeed-stack-quota.yaml` / `-quota-renewal.yaml` | Quota management (`quota.feature`): user and cluster limiters on SQLite, `/v1/infer` enforced per user id; renewal variant exercises scheduler on the user limiter only (cluster keeps a high initial balance). |
 
 Bootstrap default: `lightspeed-stack.yaml`. Environment-specific:
 `lightspeed-stack-rhelai.yaml`, `lightspeed-stack-rhoai.yaml` (library / vLLM).

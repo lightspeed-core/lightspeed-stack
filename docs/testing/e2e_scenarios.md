@@ -186,6 +186,15 @@ Konflux only (`@konflux-only`) in CI. RHEL AI Konflux runs the offline inline RA
 * Check if LLM responds for query request with error for inability to connect to OGX
 * Check if LLM responds properly when XML and JSON attachments are sent
 
+## [`quota.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/quota.feature)
+
+* responses reports the balances in its body, then is rejected
+* query reports the balances in its body, then is rejected
+* streamed responses reports the balances in its terminal event, then is rejected
+* infer is served once, then is rejected, when the quota subject is the user id
+* the cluster balance is paid by every user and a rejected request costs nothing
+* an exhausted balance is renewed by the scheduler while the service runs
+
 ## [`rbac.feature`](https://github.com/lightspeed-core/lightspeed-stack/blob/main/tests/e2e/features/rbac.feature)
 
 * Request without token returns 401
