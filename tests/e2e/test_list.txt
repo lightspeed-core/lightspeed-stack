@@ -38,3 +38,4 @@ features/unified-mode-boot.feature
 features/unified-mode-migration.feature
 features/unified-mode-synthesis.feature
 features/okp_rag.feature
+features/agui.feature
