@@ -2,8 +2,8 @@
 # Quota renewal e2e (LCORE-4610): the same limiters as
 # lightspeed-stack-quota.yaml, but every user and the cluster start with
 # nothing and the scheduler adds a large allowance two seconds after a row
-# was last renewed, checking every second. A fresh user is rejected at once
-# and is served within a few seconds, which the feature observes by polling.
+# was last renewed, checking every second. A fresh user is rejected at once;
+# the feature waits past one renewal period, then sends a second request.
 # Only the increase is set, so the reset statement is skipped (LCORE-4606).
 name: Lightspeed Core Service (LCS)
 service:

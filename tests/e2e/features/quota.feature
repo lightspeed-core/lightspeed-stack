@@ -128,7 +128,11 @@ Feature: Quota management
      Then The status code of the response is 429
       And The response is the quota exceeded error for that user
       And The token metrics are not changed
-     When I resend the question once a second until it is served, at most 30 times
+      And I wait for 3 seconds
+     When I use "responses" to ask question
+     """
+     {"input": "Reply with the single word: ok.", "model": "{PROVIDER}/{MODEL}"}
+     """
      Then The status code of the response is 200
       And The response reports a positive token usage of the turn
-      And The available quota "UserQuotaLimiter" is at least 1000000 minus the tokens of the turn
+      And The available quota "UserQuotaLimiter" is 1000000 minus the tokens of the turn

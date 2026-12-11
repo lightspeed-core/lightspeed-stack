@@ -8,25 +8,17 @@ shared, so it is only ever compared with an earlier reading of the same
 scenario.
 """
 
-import json
 import time
 import uuid
 from typing import Any
 
-from behave import (
-    given,
-    step,
-    then,
-    when,
-)  # pyright: ignore[reportAttributeAccessIssue]
+from behave import given, step, then  # pyright: ignore[reportAttributeAccessIssue]
 from behave.runner import Context
 
 from tests.e2e.utils.utils import http_response_json_or_responses_sse_terminal
 
 QUOTA_EXCEEDED_RESPONSE = "The quota has been exceeded"
 CLUSTER_LIMITER = "ClusterQuotaLimiter"
-HTTP_TOO_MANY_REQUESTS = 429
-POLL_INTERVAL_SECONDS = 1.0
 
 
 @given("I am a user the service has not seen before")
@@ -39,29 +31,11 @@ def fresh_user(context: Context) -> None:
     context.request_user_id = str(uuid.uuid4())
 
 
-@when(
-    "I resend the question once a second until it is served, "
-    "at most {attempts:d} times"
-)
-def resend_until_served(context: Context, attempts: int) -> None:
-    """Resend the last question while it gets a 429, a bounded number of times.
-
-    A rejected request costs no tokens, so repeating it cannot delay the
-    renewal it waits for. The last response, served or not, is kept.
-    """
-    assert hasattr(context, "last_request"), "Send a question before resending"
-    endpoint, payload = context.last_request
-    for attempt in range(1, attempts + 1):
-        context.execute_steps(
-            f'When I use "{endpoint}" to ask question\n"""\n{json.dumps(payload)}\n"""'
-        )
-        if context.response.status_code != HTTP_TOO_MANY_REQUESTS:
-            return
-        if attempt < attempts:
-            time.sleep(POLL_INTERVAL_SECONDS)
-    raise AssertionError(
-        f"Still rejected after {attempts} attempts: {context.response.text}"
-    )
+@step("I wait for {seconds:d} seconds")
+def wait_for_seconds(context: Context, seconds: int) -> None:
+    """Block for the given wall-clock duration (e.g. quota scheduler period)."""
+    assert seconds >= 0, f"Wait duration must be non-negative, got {seconds}"
+    time.sleep(seconds)
 
 
 def _quota_exceeded_detail(user_id: str) -> dict[str, str]:
@@ -113,19 +87,14 @@ def _available_quota(context: Context, name: str) -> int:
     return int(quotas[name])
 
 
-def _assert_available_quota(
-    context: Context, name: str, initial: int, *, at_least: bool
-) -> None:
+def _assert_available_quota(context: Context, name: str, initial: int) -> None:
     """Check reported balance against initial quota minus the turn's token usage."""
     assert hasattr(
         context, "quota_turn_tokens"
     ), 'Run "The response reports a positive token usage of the turn" first'
     expected = initial - context.quota_turn_tokens
     actual = _available_quota(context, name)
-    if at_least:
-        assert actual >= expected, f"{name}: expected at least {expected}, got {actual}"
-    else:
-        assert actual == expected, f"{name}: expected {expected}, got {actual}"
+    assert actual == expected, f"{name}: expected {expected}, got {actual}"
 
 
 @then("The response reports a positive token usage of the turn")
@@ -139,15 +108,7 @@ def positive_turn_usage(context: Context) -> None:
 @then('The available quota "{name}" is {initial:d} minus the tokens of the turn')
 def available_quota_is(context: Context, name: str, initial: int) -> None:
     """Check that the reported balance is the initial quota less what the turn used."""
-    _assert_available_quota(context, name, initial, at_least=False)
-
-
-@then(
-    'The available quota "{name}" is at least {initial:d} minus the tokens of the turn'
-)
-def available_quota_is_at_least(context: Context, name: str, initial: int) -> None:
-    """Check balance is at least initial minus turn (renewal may have ticked more than once)."""
-    _assert_available_quota(context, name, initial, at_least=True)
+    _assert_available_quota(context, name, initial)
 
 
 @then('The available quota "{name}" is reported')
