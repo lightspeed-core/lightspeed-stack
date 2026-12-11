@@ -84,17 +84,15 @@ All those deployments methods will be covered later.
 *LCS* reads one operator-facing file: `lightspeed-stack.yaml`. There are two
 ways it can drive the underlying OGX:
 
-1. **Unified mode (recommended).** The single `lightspeed-stack.yaml` is the
-   only configuration file you maintain. LCORE *synthesizes* the OGX
-   `run.yaml` from it at startup — from a built-in default baseline, an
-   optional [profile](#profiles) you author, the high-level
-   `inference.providers` section, and a raw `native_override` escape hatch.
-   All examples in this guide show unified mode first.
-2. **Legacy two-file mode (deprecated).** `ogx.library_client_config_path`
-   (the deprecated `llama_stack` YAML-section alias is still accepted)
-   points at an external, hand-maintained `run.yaml`. This path is deprecated:
-   since release 0.6 it logs a startup warning, and it is **removed in
-   release 0.8**. See
+1. **Unified mode.** The single `lightspeed-stack.yaml` is the only
+   configuration file you maintain. LCORE *synthesizes* the OGX `run.yaml`
+   from it at startup — from a built-in default baseline, an optional
+   [profile](#profiles) you author, the high-level `inference.providers`
+   section, and a raw `native_override` escape hatch.
+2. **Legacy two-file mode (removed in 0.8).** `ogx.library_client_config_path`
+   pointed at an external, hand-maintained `run.yaml`. It was deprecated in
+   release 0.6 and removed in release 0.8: a configuration that still sets it
+   fails to load, with an error that names `--migrate-config`. See
    [Migrating from the legacy two-file configuration](#migrating-from-the-legacy-two-file-configuration).
 
 > [!NOTE]
@@ -102,11 +100,6 @@ ways it can drive the underlying OGX:
 > warning; use `ogx:` for new configuration. See
 > [Migrating from the legacy two-file configuration](#migrating-from-the-legacy-two-file-configuration)
 > and [v0.7.0 migration notes](../migrations/v0.7.0.md).
-
-The two modes are mutually exclusive in one file — configuration loading
-fails if a unified synthesis input and `library_client_config_path` are both
-present.
-
 
 
 ## Integration with OGX framework
@@ -172,9 +165,7 @@ ogx:
 
 A relative `profile:` path resolves against the directory of the loaded
 `lightspeed-stack.yaml` (not the current working directory); absolute paths
-are used as-is. When `profile` is set, the `baseline` selector is ignored,
-and `library_client_config_path` must not be set (unified and legacy inputs
-are mutually exclusive).
+are used as-is. When `profile` is set, the `baseline` selector is ignored.
 
 The reference profiles are sanity-checked by the unit suite
 (`tests/unit/test_ogx_synthesize.py`), so they stay loadable as the
@@ -235,11 +226,11 @@ When this mode is selected, OGX is started as a separate REST API service. All c
 
 ## Migrating from the legacy two-file configuration
 
-Three migration paths, per deployment:
+Since release 0.8 a legacy pair does not load; pick one of two migration
+paths, per deployment:
 
 | Path | Effort | Result |
 |---|---|---|
-| Do nothing | none | Legacy keeps working until removal in 0.8 (with a startup deprecation warning) |
 | Lift-and-shift | seconds — `--migrate-config` | Single file, byte-equivalent OGX behavior |
 | Re-express | hours+ | Single file; high-level sections and/or a profile replace the lifted `run.yaml` |
 
@@ -249,7 +240,7 @@ Given a legacy pair — a hand-maintained `run.yaml` plus a
 `lightspeed-stack.yaml` that points at it:
 
 ```yaml
-# lightspeed-stack.yaml (legacy, deprecated)
+# lightspeed-stack.yaml (legacy, does not load since 0.8)
 name: LCS
 llama_stack:
   use_as_library_client: true
@@ -297,11 +288,11 @@ Later, at your own pace, you can slim the `native_override` down by moving
 providers into the high-level `inference.providers` section or into a
 [profile](#profiles) — that is the "re-express" path.
 
-### Deprecation schedule
+### Removal schedule
 
 Unified mode shipped in release 0.6 with legacy mode fully functional plus
-a startup deprecation warning; the legacy two-file path is removed in
-release 0.8.
+a startup deprecation warning through 0.7; release 0.8 removed the legacy
+two-file path. The `--migrate-config` tool stays.
 
 
 
@@ -695,8 +686,7 @@ cp examples/lightspeed-stack-lls-library.yaml lightspeed-stack.yaml
 
 The example is a unified-mode configuration: the `run.yaml` you created above
 is consumed as the synthesis [profile](#profiles) via
-`ogx.config.profile` — there is no deprecated
-`library_client_config_path` in it.
+`ogx.config.profile`.
 
 
 #### Start LCS
@@ -1252,10 +1242,9 @@ authentication:
   module: "noop"
 ```
 
-> [!WARNING]
-> The legacy equivalent — `library_client_config_path: ./run.yaml` instead
-> of the `config:` block — is deprecated and will be removed in release
-> 0.8. See
+> [!NOTE]
+> The legacy equivalent, `library_client_config_path: ./run.yaml` instead
+> of the `config:` block, was removed in release 0.8 and no longer loads. See
 > [Migrating from the legacy two-file configuration](#migrating-from-the-legacy-two-file-configuration).
 
 
