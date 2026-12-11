@@ -1072,9 +1072,9 @@ sections so that CLA-specific options do not affect other endpoints.
 SQLite database configuration.
 
 
-| Field   | Type   | Description                                  |
-|---------|--------|----------------------------------------------|
-| db_path | string | Path to file where SQLite database is stored |
+| Field   | Type   | Description                                                                                                                                                                                       |
+|---------|--------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| db_path | string | Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error. |
 
 
 ## SavedPromptsConfiguration

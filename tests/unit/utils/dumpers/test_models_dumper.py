@@ -7705,7 +7705,7 @@ def test_dump_models(tmpdir: Path) -> None:
                     "description": "SQLite database configuration.",
                     "properties": {
                         "db_path": {
-                            "description": "Path to file where SQLite database is stored",
+                            "description": "Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error.",
                             "title": "DB path",
                             "type": "string"
                         }

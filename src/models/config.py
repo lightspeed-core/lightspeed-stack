@@ -170,7 +170,9 @@ class SQLiteDatabaseConfiguration(ConfigurationBase):
     db_path: str = Field(
         ...,
         title="DB path",
-        description="Path to file where SQLite database is stored",
+        description="Path to file where SQLite database is stored. The parent "
+        "directory is created when it does not exist; a path whose directory "
+        "cannot be created is reported at startup with the path in the error.",
     )
 
 
