@@ -21,14 +21,8 @@ relative `profile:` path resolves to that materialized file, which the unified
 synthesizer consumes as its baseline.
 
 The `tests/e2e/configs/run-*.yaml` files are the synthesis profile for library
-mode (provider matrix, vLLM on Konflux, etc.).
-
-## Unified-mode fixtures
-
-`unified-mode/library-mode/` holds YAML used by `unified-mode-*.feature` and by
-`tests/integration/test_unified_mode_cli.py`. `unified-mode/server-mode/` remains
-for **integration tests** that validate remote-`ogx.url` unified configs (not
-used by behave E2E anymore).
+mode (provider matrix, vLLM on Konflux, etc.). Scenario-specific YAML lives
+under `library-mode/` only.
 
 ## Config variants (`@cfg_*` tags)
 
