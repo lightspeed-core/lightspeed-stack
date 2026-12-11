@@ -41,6 +41,7 @@ from transcripts.transcripts import (
     store_transcript,
 )
 from utils.quota_utils import consume_tokens
+from utils.redaction import redact_shell_history
 from utils.suid import is_moderation_id, normalize_conversation_id
 from utils.token_counter import TokenCounter
 
@@ -85,6 +86,9 @@ def store_conversation_into_cache(
         topic_summary (Optional[str]): Optional topic summary to store alongside
                                     the conversation; ignored if None or empty.
 
+    Any <shell_history> blocks in the entry and topic summary are redacted
+    before they are stored.
+
     """
     if configuration.conversation_cache_configuration.type is None:
         logger.warning("Conversation cache is not configured")
@@ -95,10 +99,16 @@ def store_conversation_into_cache(
         logger.warning("Conversation cache configured but not initialized")
         return
 
-    cache.insert_or_append(user_id, conversation_id, cache_entry, skip_userid_check)
+    redacted_entry = CacheEntry.model_validate(
+        redact_shell_history(cache_entry.model_dump())
+    )
+    cache.insert_or_append(user_id, conversation_id, redacted_entry, skip_userid_check)
     if topic_summary:
         cache.set_topic_summary(
-            user_id, conversation_id, topic_summary, skip_userid_check
+            user_id,
+            conversation_id,
+            redact_shell_history(topic_summary),
+            skip_userid_check,
         )
 
 
@@ -386,7 +396,8 @@ def persist_user_conversation_details(
         completed_at: The timestamp when the conversation completed
         model_id: The model identifier
         provider_id: The provider identifier
-        topic_summary: Optional topic summary for the conversation
+        topic_summary: Optional topic summary for the conversation; any
+            <shell_history> blocks are redacted before it is stored
         response_id: Response ID for the conversation
 
     Returns:
@@ -412,7 +423,7 @@ def persist_user_conversation_details(
                 user_id=user_id,
                 last_used_model=model_id,
                 last_used_provider=provider_id,
-                topic_summary=topic_summary or "",
+                topic_summary=redact_shell_history(topic_summary or ""),
                 message_count=1,
                 # For new conversation either current response or None if moderation-blocked
                 last_response_id=(
@@ -477,12 +488,14 @@ def update_conversation_topic_summary(
 
     Args:
         conversation_id: The conversation ID (normalized or with conv_ prefix).
-        topic_summary: The topic summary to store.
+        topic_summary: The topic summary to store; any <shell_history>
+            blocks are redacted before it is stored.
         user_id: Optional user ID for cache update; when provided with cache
             configured, also updates the conversation cache.
         skip_userid_check: Whether to skip user ID validation for cache operations.
 
     """
+    topic_summary = redact_shell_history(topic_summary)
     normalized_id = normalize_conversation_id(conversation_id)
     with get_session() as session:
         existing = session.query(UserConversation).filter_by(id=normalized_id).first()

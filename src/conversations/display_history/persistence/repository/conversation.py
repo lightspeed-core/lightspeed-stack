@@ -6,6 +6,7 @@ from typing import Optional
 from conversations.display_history.persistence.models import UserAgenticTurn
 from conversations.display_history.persistence.session import display_history_session
 from models.database.conversations import UserConversation, UserTurn
+from utils.redaction import redact_shell_history
 
 
 def get_conversation_by_id(conversation_id: str) -> Optional[UserConversation]:
@@ -45,14 +46,18 @@ def insert_conversation(  # pylint: disable=too-many-arguments,too-many-position
     message_count: int,
     last_response_id: Optional[str],
 ) -> UserConversation:
-    """Create a conversation and return the saved record."""
+    """Create a conversation and return the saved record.
+
+    Any <shell_history> blocks in the topic summary are redacted before it is
+    stored.
+    """
     with display_history_session("create conversation") as session:
         conversation = UserConversation(
             id=conversation_id,
             user_id=user_id,
             last_used_model=last_used_model,
             last_used_provider=last_used_provider,
-            topic_summary=topic_summary,
+            topic_summary=redact_shell_history(topic_summary),
             message_count=message_count,
             last_response_id=last_response_id,
         )
@@ -95,6 +100,9 @@ def update_conversation_metadata(
 def update_conversation_topic_summary(conversation_id: str, topic_summary: str) -> bool:
     """Update the topic summary for a conversation.
 
+    Any <shell_history> blocks in the topic summary are redacted before it is
+    stored.
+
     Returns:
         True if updated, False if the conversation does not exist.
 
@@ -105,7 +113,7 @@ def update_conversation_topic_summary(conversation_id: str, topic_summary: str) 
         )
         if conversation is None:
             return False
-        conversation.topic_summary = topic_summary
+        conversation.topic_summary = redact_shell_history(topic_summary)
         session.commit()
         return True
 
