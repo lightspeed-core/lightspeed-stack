@@ -116,6 +116,7 @@ Feature: Quota management
       And The available cluster quota went down by the tokens of the last turn since I remembered it
 
 
+  # opened issue https://redhat.atlassian.net/browse/LCORE-5995 for the cluster balance renewal
   Scenario: an exhausted balance is renewed by the scheduler while the service runs
     Given The service uses the lightspeed-stack-quota-renewal.yaml configuration
       And The service is restarted
