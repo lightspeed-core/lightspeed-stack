@@ -8,8 +8,8 @@ Feature: Quota management
   seen is served (the check passes while the balance is positive) and its
   usage drives the balance below zero whatever the provider counts; the
   second request is rejected with HTTP 429 and costs nothing. The renewal
-  scenario uses a five-second limiter period and waits once so the scheduler
-  applies exactly one increase before the next request.
+  scenario uses a two-second user limiter period (cluster headroom unchanged
+  from the exhaustion fixture) and waits once for exactly one user increase.
 
   Every scenario acts as a user the service has never seen, so the balances
   it reads are its own whatever the quota database already holds, and the

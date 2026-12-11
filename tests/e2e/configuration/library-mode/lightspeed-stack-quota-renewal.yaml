@@ -1,11 +1,11 @@
 # @cfg_quota
-# Quota renewal e2e (LCORE-4610): the same limiters as
-# lightspeed-stack-quota.yaml, but every user and the cluster start with
-# nothing and the scheduler adds a large allowance five seconds after a row
-# was last renewed, checking every second. A fresh user is rejected at once.
-# The e2e wait is limiter period plus one scheduler tick (6s): one increase,
-# not a second. The longer period gives slow CI time before that window ends.
-# Only the increase is set, so the reset statement is skipped (LCORE-4606).
+# Quota renewal e2e (LCORE-4610): user limiter starts at zero; the scheduler
+# adds quota_increase after the user row's period elapses. Cluster limiter
+# keeps a large initial balance (same as lightspeed-stack-quota.yaml): the
+# first 429 fails on the user limiter before the cluster is checked, so no
+# cluster row exists until a later request would init it at zero and 429 again.
+# Only the user limiter uses a short period; cluster uses a day so it does not
+# renew during the scenario. Only quota_increase on the user limiter (LCORE-4606).
 name: Lightspeed Core Service (LCS)
 service:
   host: 0.0.0.0
@@ -51,11 +51,11 @@ quota_handlers:
       type: user_limiter
       initial_quota: 0
       quota_increase: 1000000
-      period: "5 seconds"
+      period: "2 seconds"
     - name: cluster quota
       type: cluster_limiter
-      initial_quota: 0
-      quota_increase: 1000000
-      period: "5 seconds"
+      initial_quota: 1000000
+      quota_increase: 0
+      period: "1 day"
   scheduler:
     period: 1

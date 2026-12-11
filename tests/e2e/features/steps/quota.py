@@ -21,7 +21,7 @@ QUOTA_EXCEEDED_RESPONSE = "The quota has been exceeded"
 CLUSTER_LIMITER = "ClusterQuotaLimiter"
 
 # Must match lightspeed-stack-quota-renewal.yaml limiter period and scheduler.period.
-_RENEWAL_LIMITER_PERIOD_SECONDS = 5
+_RENEWAL_LIMITER_PERIOD_SECONDS = 2
 _RENEWAL_SCHEDULER_PERIOD_SECONDS = 1
 # One limiter period plus one scheduler tick: first increase can run, second cannot yet.
 _RENEWAL_E2E_WAIT_SECONDS = (
@@ -50,7 +50,7 @@ def wait_for_seconds(context: Context, seconds: int) -> None:
 def wait_for_one_quota_scheduler_renewal(context: Context) -> None:
     """Sleep long enough for a single quota_increase, not a second one.
 
-    Tied to ``lightspeed-stack-quota-renewal.yaml`` (5s limiter period, 1s
+    Tied to ``lightspeed-stack-quota-renewal.yaml`` (2s user limiter period, 1s
     scheduler tick). The renewal scenario expects exactly one +1_000_000 before
     the next request.
     """
