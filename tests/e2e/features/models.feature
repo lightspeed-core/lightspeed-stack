@@ -26,8 +26,7 @@ Feature: Models endpoint tests
       And The models list is not empty
       And The models list contains only models of type "llm"
 
-  Scenario: Check if filtering can return empty list of models
+  Scenario: Check if filtering rejects unknown model type
     Given The system is in default state
      When I retrieve list of available models with type set to "xyzzy"
-     Then The status code of the response is 200
-      And The models list is empty
+     Then The status code of the response is 422
