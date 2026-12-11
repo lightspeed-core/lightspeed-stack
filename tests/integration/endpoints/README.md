@@ -74,7 +74,7 @@ Integration tests for the /info endpoint.
 
 ## [test_model_list.py](test_model_list.py)
 
-Integration tests for the /models endpoint (using Responses API).
+Integration tests for the registry-backed /v1/models endpoint.
 
 ## [test_query_byok_integration.py](test_query_byok_integration.py)
 
