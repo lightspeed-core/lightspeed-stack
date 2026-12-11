@@ -639,7 +639,25 @@ RAG evidence comes from file-search tool results. MCP connectors must return doc
 }
 ```
 
-The `documents` object may also be at the top level of the tool result. Each document requires one of `document_id`, `doc_id`, or `id`.
+The `documents` object may also be at the top level of the tool result. LCS also accepts the Solr-style shape used by the OKP connector:
+
+```json
+{
+  "output": {
+    "response": {
+      "docs": [
+        {
+          "id": "doc-1",
+          "title": "Document title",
+          "online_source_url": "https://example.com/document"
+        }
+      ]
+    }
+  }
+}
+```
+
+Each document requires one of `document_id`, `doc_id`, or `id`.
 
 ### Example: Python Client
 

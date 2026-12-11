@@ -44,6 +44,14 @@ logger = get_logger(__name__)
 
 _FILE_SEARCH_URL_KEYS = ("doc_url", "docs_url", "url", "link", "reference_url")
 _MCP_SERVER_TOOL_PREFIX = f"{MCPServerTool.kind}:"
+_MCP_DOCUMENT_URL_KEYS = (
+    "url",
+    "doc_url",
+    "online_source_url",
+    "docs_url",
+    "link",
+    "reference_url",
+)
 
 
 def summarize_function_tool_call(part: ToolCallPart) -> ToolCallSummary:
@@ -559,8 +567,8 @@ def referenced_documents_from_mcp_result(
     if not isinstance(payload, dict):
         return []
 
-    declared_documents = payload.get("documents")
-    if not isinstance(declared_documents, list):
+    declared_documents = _mcp_documents(payload)
+    if not declared_documents:
         return []
 
     server_label = part.tool_name.removeprefix(_MCP_SERVER_TOOL_PREFIX)
@@ -572,7 +580,7 @@ def referenced_documents_from_mcp_result(
         if not document_id:
             continue
 
-        url = _first_present(declared_document, "url", "doc_url")
+        url = _first_present(declared_document, *_MCP_DOCUMENT_URL_KEYS)
         try:
             parsed_url = AnyUrl(url) if url else None
         except ValidationError:
@@ -608,6 +616,28 @@ def _structured_mcp_payload(content: dict[str, Any]) -> Any:
     if "documents" in content:
         return content
     return None
+
+
+def _mcp_documents(payload: Mapping[str, Any]) -> list[Any]:
+    """Return documents from standard or LCS Solr-style MCP output.
+
+    Args:
+        payload: Structured MCP tool output.
+
+    Returns:
+        Document mappings from ``documents`` or ``response.docs``.
+
+    """
+    documents = payload.get("documents")
+    if isinstance(documents, list):
+        return documents
+
+    response = payload.get("response")
+    if isinstance(response, Mapping):
+        response_documents = response.get("docs")
+        if isinstance(response_documents, list):
+            return response_documents
+    return []
 
 
 def _first_present(mapping: Mapping[str, Any], *keys: str) -> Any:

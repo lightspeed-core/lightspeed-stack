@@ -137,6 +137,40 @@ def test_structured_mcp_result_becomes_referenced_documents() -> None:
     assert evidence.documents[0].url == AnyUrl("https://example.com/doc")
 
 
+def test_solr_style_mcp_result_becomes_referenced_documents() -> None:
+    """LCS Solr-style MCP output is converted to referenced documents."""
+    part = NativeToolReturnPart(
+        tool_name="mcp_server:redhatdocs",
+        tool_call_id="mcp-call-2",
+        content={
+            "output": {
+                "response": {
+                    "docs": [
+                        {
+                            "id": "solr-1",
+                            "title": "Kubernetes route",
+                            "online_source_url": "https://example.com/route",
+                        }
+                    ]
+                }
+            }
+        },
+    )
+
+    documents = referenced_documents_from_mcp_result(part)
+    evidence = build_a2a_evidence(
+        documents, [], _context(has_rag_tool=False, has_mcp_connector=True)
+    )
+
+    assert evidence.status == "available"
+    assert evidence.retrieved_by == "mcp"
+    assert evidence.documents[0].source == "mcp:redhatdocs"
+    assert evidence.documents[0].document_id == "solr-1"
+    assert evidence.documents[0].title == "Kubernetes route"
+    assert evidence.documents[0].url == AnyUrl("https://example.com/route")
+    assert evidence.documents[0].support == "retrieved"
+
+
 def test_plain_mcp_text_is_not_treated_as_document_evidence() -> None:
     """Plain MCP text output does not create evidence documents."""
     part = NativeToolReturnPart(
