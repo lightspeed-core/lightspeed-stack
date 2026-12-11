@@ -86,6 +86,8 @@ class ConfigurationResponse(AbstractSuccessfulResponse):
                                 "rhokp_url": None,
                                 "offline": True,
                                 "chunk_filter_query": None,
+                                "search_mode": None,
+                                "products": [],
                                 "max_chunks": 5,
                             },
                             "retrieval": {

@@ -1,5 +1,7 @@
 """Unit tests for knowledge.sources.okp."""
 
+# pylint: disable=too-many-lines
+
 from __future__ import annotations
 
 import json
@@ -28,6 +30,7 @@ from knowledge.sources.okp import OkpKnowledgeSource, OkpProductFilter
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
 from models.config import (
     OkpConfiguration,
+    OkpProductFilterConfiguration,
     RagConfiguration,
     RetrievalConfiguration,
     RetrievalStrategyConfiguration,
@@ -244,6 +247,31 @@ class TestOkpKnowledgeSourceFromRagConfiguration:
         assert source.offline is False
         assert source.mode == {"auto", "tool"}
         assert len(source.products) == 0
+
+    def test_copies_configured_product_filters(self) -> None:
+        """Static OKP product filters are stored on the source."""
+        rag = RagConfiguration(
+            okp=OkpConfiguration(
+                products=[
+                    OkpProductFilterConfiguration(
+                        product="openshift_container_platform",
+                        versions=["4.19", "4.20"],
+                    ),
+                    OkpProductFilterConfiguration(product="rhel"),
+                ],
+            ),
+            retrieval=RetrievalConfiguration(
+                inline=RetrievalStrategyConfiguration(sources=["okp"]),
+            ),
+        )
+
+        source = OkpKnowledgeSource.from_rag_configuration(rag)
+
+        assert source is not None
+        assert source.products == (
+            OkpProductFilter("openshift_container_platform", ("4.19", "4.20")),
+            OkpProductFilter("rhel"),
+        )
 
     def test_uses_the_default_url_when_rhokp_url_is_unset(self) -> None:
         """An inline OKP source without a URL uses the built-in default."""

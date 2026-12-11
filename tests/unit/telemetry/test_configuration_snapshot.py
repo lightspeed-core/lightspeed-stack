@@ -911,6 +911,13 @@ class TestBuildLightspeedStackSnapshot:
         # chunk_filter_query is passthrough (not treated as PII)
         assert okp["chunk_filter_query"] == OKP_CHUNK_FILTER
         assert okp["search_mode"] == "hybrid"
+        assert okp["products"] == [
+            {
+                "product": "openshift_container_platform",
+                "versions": ["4.19", "4.20"],
+            },
+            {"product": "rhel", "versions": []},
+        ]
         assert okp["max_chunks"] == 5
 
     def test_okp_defaults(self) -> None:
@@ -921,6 +928,7 @@ class TestBuildLightspeedStackSnapshot:
         assert okp["offline"] is True
         assert okp["chunk_filter_query"] is None
         assert okp["search_mode"] is None
+        assert okp["products"] == []
 
     def test_reranker_fields(self) -> None:
         """Test reranker fields extraction."""
