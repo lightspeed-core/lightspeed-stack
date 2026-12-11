@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from configuration import configuration
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from providers.inference.registry import ProviderRegistry
 from providers.inference.resolve import parse_responses_model_field
@@ -61,6 +61,30 @@ class CompactionSettings:
         provider_id, catalog_model = parse_responses_model_field(request.model)
         provider, model = ProviderRegistry().resolve_catalog_model_ids(
             "llm", provider_id, catalog_model, request.conversation
+        )
+        return cls(
+            enabled=configuration.compaction.enabled,
+            provider=provider,
+            model=model,
+        )
+
+    @classmethod
+    def from_agui_request(cls, request: AGUIForwardedProps) -> CompactionSettings:
+        """Build compaction settings for an AG-UI request.
+
+        Provider and model use the same registry resolution as inference.
+        ``enabled`` comes from compaction configuration.
+
+        Parameters:
+            request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. Supplies the provider and model.
+
+        Returns:
+            Compaction settings for the AGUI request.
+
+        """
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", request.provider, request.model
         )
         return cls(
             enabled=configuration.compaction.enabled,

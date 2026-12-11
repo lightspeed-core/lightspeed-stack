@@ -16,7 +16,7 @@ from agent.types.settings.output import OutputSettings
 from agent.types.settings.shield import ShieldSettings
 from agent.types.settings.skill import SkillSettings
 from agent.types.settings.step_persistence import StepPersistenceSettings
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from providers.inference.registry import ProviderRegistry
 from providers.inference.resolve import parse_responses_model_field
@@ -160,4 +160,39 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
             client_function_tools=ClientFunctionToolSettings.from_responses_request(
                 responses_request
             ),
+        )
+
+    @classmethod
+    def from_agui_request(
+        cls, request: Request, forwarded_props: AGUIForwardedProps, token: str
+    ) -> AgentSettings:
+        """Create agent settings from an AG-UI request and loaded configuration.
+
+        The Lightspeed options of an AG-UI request travel in its
+        ``forwardedProps``. They map the same way as a query request (see
+        ``from_query_request``), except that step persistence is enabled only
+        in server mode, where Lightspeed owns the chat history.
+
+        Parameters:
+            request: Incoming HTTP request. Used to build MCP headers.
+            forwarded_props: Lightspeed options from the AG-UI request.
+            token: Authenticated user token. Used for Kubernetes MCP headers.
+
+        Returns:
+            Settings for the agent that should handle the request.
+
+        """
+        provider, model = ProviderRegistry().resolve_catalog_model_ids(
+            "llm", forwarded_props.provider, forwarded_props.model
+        )
+        return cls(
+            provider=provider,
+            model=model,
+            instructions=get_system_prompt(forwarded_props.system_prompt),
+            compaction=CompactionSettings.from_agui_request(forwarded_props),
+            step_persistence=StepPersistenceSettings.from_agui_request(forwarded_props),
+            skills=SkillSettings.from_agui_request(forwarded_props),
+            shields=ShieldSettings.from_agui_request(forwarded_props),
+            knowledge=KnowledgeSettings.from_agui_request(forwarded_props),
+            mcp_servers=MCPSettings.from_agui_request(request, forwarded_props, token),
         )

@@ -12,7 +12,7 @@ from agent.types.settings.knowledge import (
 )
 from constants import OKP_RAG_ID
 from knowledge.sources.okp import OkpProductFilter
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from models.config import (
     ByokConfiguration,
@@ -252,3 +252,88 @@ def test_tool_choice_none_does_not_change_source_selection(
     )
 
     assert [source.enabled for source in settings.sources] == [True, True, True]
+
+
+class TestKnowledgeSettingsFromAGUIRequest:
+    """Knowledge source settings built from AG-UI forwarded props."""
+
+    def test_omitted_ids_leave_every_source_enabled(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Missing ``vector_store_ids`` leaves every configured source enabled."""
+        _install(mocker, _rag())
+
+        settings = KnowledgeSettings.from_agui_request(
+            AGUIForwardedProps.model_construct()
+        )
+
+        assert settings.sources == [
+            KnowledgeSourceSettings(id="alpha", enabled=True),
+            KnowledgeSourceSettings(id="beta", enabled=True),
+            OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=True),
+        ]
+
+    def test_ids_enable_only_the_named_sources(self, mocker: MockerFixture) -> None:
+        """A provided id list disables every configured source that is absent."""
+        _install(mocker, _rag())
+
+        settings = KnowledgeSettings.from_agui_request(
+            AGUIForwardedProps.model_construct(vector_store_ids=["beta", "unknown"])
+        )
+
+        assert settings.sources == [
+            KnowledgeSourceSettings(id="alpha", enabled=False),
+            KnowledgeSourceSettings(id="beta", enabled=True),
+            OKPKnowledgeSourceSettings(id=OKP_RAG_ID, enabled=False),
+        ]
+
+    def test_empty_id_list_disables_every_source(self, mocker: MockerFixture) -> None:
+        """An empty vector store id list disables every configured source."""
+        _install(mocker, _rag())
+
+        settings = KnowledgeSettings.from_agui_request(
+            AGUIForwardedProps.model_construct(vector_store_ids=[])
+        )
+
+        assert [source.enabled for source in settings.sources] == [
+            False,
+            False,
+            False,
+        ]
+
+    def test_no_configured_sources_produce_no_settings(
+        self, mocker: MockerFixture
+    ) -> None:
+        """An empty RAG configuration yields no knowledge source settings."""
+        _install(mocker, RagConfiguration())
+
+        assert (
+            KnowledgeSettings.from_agui_request(
+                AGUIForwardedProps.model_construct()
+            ).sources
+            == []
+        )
+
+    def test_okp_products_are_kept_on_the_okp_source(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Product filters from the AG-UI request are stored only on OKP."""
+        _install(mocker, _rag())
+        products = [
+            OkpProductFilter("openshift_container_platform", ("4.19", "4.20")),
+            OkpProductFilter("rhel"),
+        ]
+
+        settings = KnowledgeSettings.from_agui_request(
+            AGUIForwardedProps.model_construct(okp_products=products)
+        )
+
+        assert settings.sources[-1] == OKPKnowledgeSourceSettings(
+            id=OKP_RAG_ID,
+            enabled=True,
+            products=products,
+        )
+        assert all(
+            not isinstance(source, OKPKnowledgeSourceSettings)
+            for source in settings.sources[:-1]
+        )
