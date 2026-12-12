@@ -26,12 +26,13 @@ class ResponsesAgentRunInput:
     """Agent run arguments produced from Responses input.
 
     Attributes:
-        prompt: Current user turn text or multimodal parts.
+        prompt: Current user turn for Agent.run_stream_events, or None when the
+            client continues history or resumes deferred tools only.
         message_history: Earlier turns and in-thread tool activity.
         deferred_tool_results: Client tool results when resuming a deferred call.
 
     """
 
-    prompt: AgentUserPrompt = ""
+    prompt: Optional[AgentUserPrompt] = None
     message_history: list[ModelMessage] = field(default_factory=list)
     deferred_tool_results: Optional[DeferredToolResults] = None
