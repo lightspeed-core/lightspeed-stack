@@ -2150,6 +2150,13 @@
                         "title": "Output Items",
                         "type": "array"
                     },
+                    "shield_refusal": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "description": "The refusal, when a shield rejected the agent run. The turn is then stored as a blocked turn (LCORE-3788).",
+                        "title": "Shield Refusal"
+                    },
                     "partial_tokens": {
                         "description": "Accumulated text deltas during streaming, used to reconstruct partial content on interruption.",
                         "items": {
