@@ -28,9 +28,10 @@ def run_input_from_response_input(
     """Translate Responses input into agent run arguments.
 
     A string input becomes one user message. The list ends on a user message as
-    the current prompt only when that user message is last; otherwise the
-    prompt is empty. Pending client function outputs after the last model turn
-    results rather than history tool returns.
+    the current prompt only when that user message is last; otherwise prompt is
+    None so the agent does not add a blank user turn. Pending client function
+    outputs after the last model turn go to deferred_tool_results rather than
+    history tool returns.
 
     Args:
         response_input: Responses input as a string or item list.
@@ -42,20 +43,20 @@ def run_input_from_response_input(
     items = _items_from_response_input(response_input)
     prompt_message, history_items, pending_outputs = _partition_response_items(items)
     return ResponsesAgentRunInput(
-        prompt=user_prompt_from_message(prompt_message),
+        prompt=user_prompt_from_message(prompt_message) or None,
         message_history=messages_from_items(history_items),
         deferred_tool_results=_deferred_tool_results(pending_outputs),
     )
 
 
-def prompt_from_input(response_input: ResponseInput) -> AgentUserPrompt:
+def prompt_from_input(response_input: ResponseInput) -> Optional[AgentUserPrompt]:
     """Return only the current user prompt from Responses input.
 
     Args:
         response_input: Responses input as a string or item list.
 
     Returns:
-        Prompt content for an agent run.
+        Prompt content for an agent run, or None when there is no user turn.
 
     """
     return run_input_from_response_input(response_input).prompt
