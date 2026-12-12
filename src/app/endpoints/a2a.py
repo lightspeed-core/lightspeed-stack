@@ -60,10 +60,13 @@ from configuration import configuration
 from constants import ENDPOINT_PATH_A2A, MEDIA_TYPE_EVENT_STREAM
 from log import get_logger
 from models.api.requests import QueryRequest
-from models.common.agents import AgentRunDeps
+from models.common.agents import AgentRunDeps, AgentTurnAccumulator
 from models.common.responses.responses_api_params import ResponsesApiParams
+from models.common.turn_summary import TurnSummary
 from models.config import Action
+from utils.a2a_evidence import A2AEvidenceContext, build_a2a_evidence
 from utils.agents.error_handler import map_agent_inference_error
+from utils.agents.streaming import dispatch_stream_event
 from utils.blocked_turns import shield_refusal_of
 from utils.conversation_compaction import apply_compaction_blocking
 from utils.mcp.mcp_headers import McpHeaders, mcp_headers_dependency
@@ -77,7 +80,10 @@ from utils.otel_tracing import (
 from utils.pending_turn import PendingTurn
 from utils.pydantic_ai_helpers import build_agent, captured_output_items
 from utils.query import extract_provider_and_model_from_model_id
-from utils.responses import prepare_responses_params
+from utils.responses import (
+    extract_vector_store_ids_from_tools,
+    prepare_responses_params,
+)
 from utils.shields import request_redactor
 from utils.suid import normalize_conversation_id
 from version import __version__
@@ -348,6 +354,30 @@ class TaskResultAggregator:
         return self._task_status_message
 
 
+def _build_evidence_context(
+    responses_params: ResponsesApiParams,
+) -> A2AEvidenceContext:
+    """Build evidence accumulation settings for an A2A request.
+
+    Args:
+        responses_params: Prepared parameters for the Responses API request.
+
+    Returns:
+        Context used to accumulate references and build artifact evidence.
+
+    """
+    tools = responses_params.tools or []
+    return A2AEvidenceContext(
+        vector_store_ids=extract_vector_store_ids_from_tools(tools),
+        rag_id_mapping=configuration.rag_id_mapping,
+        has_rag_tool=any(
+            getattr(tool, "type", None) == "file_search" for tool in tools
+        ),
+        has_mcp_connector=any(getattr(tool, "type", None) == "mcp" for tool in tools),
+        document_limit=configuration.rag.retrieval.tool.max_chunks,
+    )
+
+
 # -----------------------------
 # Agent Executor Implementation
 # -----------------------------
@@ -530,6 +560,7 @@ class A2AAgentExecutor(AgentExecutor):
                     shields=query_request.shield_ids,
                 )
                 run_deps = AgentRunDeps()
+                evidence_context = _build_evidence_context(responses_params)
             except (
                 AgentRunError,
                 ApiException,
@@ -591,6 +622,7 @@ class A2AAgentExecutor(AgentExecutor):
                     prompt,
                     task_id,
                     context_id,
+                    evidence_context=evidence_context,
                     conversation_id=conversation_id,
                 ):
                     aggregator.process_event(a2a_event)
@@ -647,6 +679,7 @@ class A2AAgentExecutor(AgentExecutor):
         prompt: str,
         task_id: str,
         context_id: str,
+        evidence_context: A2AEvidenceContext,
         conversation_id: Optional[str] = None,
     ) -> AsyncIterator[Any]:
         """Run an agent and convert stream events to A2A events.
@@ -658,6 +691,7 @@ class A2AAgentExecutor(AgentExecutor):
             task_id: The task ID for this execution.
             context_id: The context ID for this execution.
             conversation_id: The conversation ID for this A2A context.
+            evidence_context: Evidence accumulation settings for the task.
 
         Yields:
             A2A events (TaskStatusUpdateEvent or TaskArtifactUpdateEvent)
@@ -668,7 +702,12 @@ class A2AAgentExecutor(AgentExecutor):
 
         artifact_id = str(uuid.uuid4())
         text_parts: list[str] = []
-        run_result: Optional[AgentRunResult[str]] = None
+        accumulator = AgentTurnAccumulator(
+            vector_store_ids=evidence_context.vector_store_ids,
+            rag_id_mapping=evidence_context.rag_id_mapping,
+            turn_summary=TurnSummary(),
+            conversation_id=conversation_id,
+        )
 
         async with agent.run_stream_events(
             prompt,
@@ -676,9 +715,9 @@ class A2AAgentExecutor(AgentExecutor):
             deps=run_deps,
         ) as stream:
             async for event in stream:
+                dispatch_stream_event(event, accumulator)
                 if isinstance(event, AgentRunResultEvent):
-                    run_result = event.result
-                    self._run_result = run_result
+                    self._run_result = accumulator.run_result
                     continue
                 if isinstance(event, FunctionToolCallEvent):
                     self._tool_call_names.append(event.part.tool_name)
@@ -692,16 +731,23 @@ class A2AAgentExecutor(AgentExecutor):
                 if a2a_event is not None:
                     yield a2a_event
 
-        a2a_parts = _build_a2a_parts_from_agent_result(run_result, text_parts)
-
         yield TaskArtifactUpdateEvent(
             task_id=task_id,
             last_chunk=True,
             context_id=context_id,
             artifact=Artifact(
                 artifact_id=artifact_id,
-                parts=a2a_parts,
-                metadata={"conversation_id": str(conversation_id or "")},
+                parts=_build_a2a_parts_from_agent_result(
+                    accumulator.run_result, text_parts
+                ),
+                metadata={
+                    "conversation_id": str(conversation_id or ""),
+                    "evidence": build_a2a_evidence(
+                        accumulator.turn_summary.referenced_documents,
+                        captured_output_items(agent),
+                        evidence_context,
+                    ).model_dump(mode="json", exclude_none=True),
+                },
             ),
         )
 

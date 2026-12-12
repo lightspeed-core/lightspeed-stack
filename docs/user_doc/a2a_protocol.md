@@ -586,6 +586,106 @@ payload = {
 
 > **Note:** If `model` and `provider` are not specified in metadata, the default model and provider configured in the service will be used. If `vector_store_ids` is not specified, all available vector stores will be queried for RAG.
 
+### Artifact Evidence Metadata
+
+The A2A response always uses one fixed evidence envelope, regardless of whether evidence comes from a RAG tool or an MCP connector. The `documents` array is empty when configured retrieval produces no supported evidence.
+
+The final task artifact includes an `evidence` object in artifact metadata. The same evidence is returned by `message/send`, the final `message/stream` artifact update, and `tasks/get`.
+
+```json
+{
+  "conversation_id": "context-id",
+  "evidence": {
+    "schema_version": 1,
+    "status": "available",
+    "retrieved_by": "rag_tool",
+    "documents": [
+      {
+        "source": "knowledge-base",
+        "document_id": "doc-1",
+        "title": "Document title",
+        "url": "https://example.com/document",
+        "support": "retrieved"
+      }
+    ]
+  }
+}
+```
+
+The evidence fields have the following meanings:
+
+| Field          | Values                                                | Description |
+|----------------|-------------------------------------------------------|-------------|
+| `status`       | `available`, `unavailable`, `not_configured`          | Whether retrieval evidence is available |
+| `retrieved_by` | `rag_tool`, `mcp`, `none`                             | Primary retrieval mechanism used for the task |
+| `documents`    | Array of document objects                             | Deduplicated documents returned by the configured retrieval tools |
+| `reason`       | Optional string                                       | Explanation when evidence is unavailable or not configured |
+| `support`      | `retrieved`, `cited`                                  | Whether a document was retrieved or explicitly cited by an output annotation |
+
+The number of documents is capped by `rag.retrieval.tool.max_chunks`. Documents are deduplicated by source and document identifier, using the document URL or title as fallback identifiers.
+
+RAG evidence comes from file-search tool results. MCP connectors must return documents in structured output; URLs in plain text are ignored.
+
+LCS accepts these three MCP document-collection shapes:
+
+1. Standard `documents`:
+
+```json
+{
+  "output": {
+    "documents": [
+      {
+        "source": "mcp:connector-name",
+        "document_id": "doc-1",
+        "title": "Document title",
+        "url": "https://example.com/document"
+      }
+    ]
+  }
+}
+```
+
+The `documents` collection may also be at the top level of the tool result.
+
+2. Solr-style `response.docs`, used by the OKP connector:
+
+```json
+{
+  "output": {
+    "response": {
+      "docs": [
+        {
+          "id": "doc-1",
+          "title": "Document title",
+          "online_source_url": "https://example.com/document"
+        }
+      ]
+    }
+  }
+}
+```
+
+3. Red Hat docs MCP `result.results`:
+
+```json
+{
+  "output": {
+    "result": {
+      "results": [
+        {
+          "allTitle": "Document title",
+          "url": "https://docs.redhat.com/document"
+        }
+      ]
+    }
+  }
+}
+```
+
+Each document must provide a recognized title or URL. Recognized document ID keys are `document_id`, `doc_id`, and `id`; if none is present, the URL or title is used as the document identifier. Recognized title keys are `title`, `allTitle`, `doc_title`, and `document_title`. Recognized URL keys are `url`, `doc_url`, `online_source_url`, `docs_url`, `link`, and `reference_url`.
+
+An MCP tool return is treated as retrieval evidence only when it uses one of the supported document-collection shapes. LCS does not infer a retrieval role from tool names; unsupported schemas and plain text are ignored, and the fixed evidence envelope reports `status: "unavailable"` with an empty `documents` array.
+
 ### Example: Python Client
 
 ```python

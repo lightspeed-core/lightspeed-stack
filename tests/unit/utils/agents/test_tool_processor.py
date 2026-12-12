@@ -383,6 +383,24 @@ class TestBuildReferencedDocument:
         assert doc.doc_url is None
         assert doc.doc_title == "Title Only"
 
+    def test_invalid_url_with_title_is_retained_without_url(self) -> None:
+        """Invalid file-search URL metadata does not abort document extraction."""
+        result = _file_search_result(
+            attributes={"url": "/runbooks/pod", "title": "Runbook"}
+        )
+
+        doc = build_referenced_document(result, ["vs-001"], {})
+
+        assert doc is not None
+        assert doc.doc_url is None
+        assert doc.doc_title == "Runbook"
+
+    def test_invalid_url_without_title_is_skipped(self) -> None:
+        """Invalid file-search URL metadata without a title creates no document."""
+        result = _file_search_result(attributes={"url": "/runbooks/pod"})
+
+        assert build_referenced_document(result, ["vs-001"], {}) is None
+
     def test_okp_online_builds_full_url(self, mocker: MockerFixture) -> None:
         """Test OKP online mode joins reference_url with OKP base URL."""
         mock_config = mocker.patch("utils.responses.configuration")
