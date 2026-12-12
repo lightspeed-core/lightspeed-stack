@@ -7,6 +7,7 @@ from typing import Any, Optional
 from fastapi import FastAPI, routing
 from fastapi.params import Depends
 from starlette.routing import BaseRoute
+from typing_extensions import TypeForm
 
 from app.endpoints import (
     a2a,
@@ -59,7 +60,7 @@ class MockFastAPI(FastAPI):
         *,
         prefix: str = "",
         tags: Optional[list[str | Enum]] = None,
-        dependencies: Optional[Sequence[Depends]] = None,
+        dependencies: Optional[Sequence[Depends | TypeForm[Any]]] = None,
         responses: Optional[  # pylint: disable=redefined-outer-name
             dict[int | str, dict[str, Any]]
         ] = None,
