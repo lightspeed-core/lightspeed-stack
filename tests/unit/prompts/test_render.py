@@ -15,6 +15,10 @@ from tests.unit.prompts.conftest import (
 class TestRenderPrompt:
     """Tests for looking up a stored prompt and rendering it."""
 
+    def test_omitted_prompt_returns_none(self) -> None:
+        """No stored prompt reference yields no rendered instructions."""
+        assert render_prompt(None) is None
+
     def test_renders_default_version(self, db_session: Session) -> None:
         """Omitted version uses the catalog default."""
         seed_catalog_prompt(db_session, True)
