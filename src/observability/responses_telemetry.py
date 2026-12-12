@@ -24,7 +24,7 @@ def queue_responses_splunk_event(  # pylint: disable=too-many-arguments,too-many
     background_tasks: Optional[BackgroundTasks],
     input_text: str,
     response_text: str,
-    conversation_id: str,
+    conversation_id: Optional[str],
     model: str,
     rh_identity_context: tuple[str, str],
     inference_time: float,
@@ -43,7 +43,7 @@ def queue_responses_splunk_event(  # pylint: disable=too-many-arguments,too-many
         background_tasks: FastAPI background task manager, or None if disabled.
         input_text: User input text.
         response_text: Response text from LLM or shield.
-        conversation_id: Conversation identifier.
+        conversation_id: Conversation identifier, or None for stateless runs.
         model: Model name used for inference.
         rh_identity_context: Tuple of (org_id, system_id) from RH identity.
         inference_time: Request processing duration in seconds.
