@@ -44,6 +44,10 @@ Unit tests for the /health REST API endpoint.
 
 Unit tests for the /info REST API endpoint.
 
+## [test_local_prompts.py](test_local_prompts.py)
+
+Unit tests for the local_prompts REST API handlers (not mounted yet).
+
 ## [test_mcp_auth.py](test_mcp_auth.py)
 
 Unit tests for MCP auth endpoint.
@@ -60,13 +64,13 @@ Unit tests for the /metrics REST API endpoint.
 
 Unit tests for the /models REST API endpoint.
 
+## [test_models_registry.py](test_models_registry.py)
+
+Unit tests for the registry-backed /models endpoint.
+
 ## [test_prompts.py](test_prompts.py)
 
-Unit tests for the /prompts REST API endpoints.
-
-## [test_local_prompts.py](test_local_prompts.py)
-
-Unit tests for the local_prompts REST API handlers.
+Unit tests for the /prompts REST API endpoints (OGX, mounted on /v1).
 
 ## [test_query.py](test_query.py)
 

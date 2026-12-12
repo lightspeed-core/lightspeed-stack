@@ -24,6 +24,10 @@ Unit tests for MCP settings built from a query and request.
 
 Unit tests for model settings built from a query or Responses request.
 
+## [test_output.py](test_output.py)
+
+Unit tests for output settings built from a Responses request (LCORE-4717).
+
 ## [test_shield.py](test_shield.py)
 
 Unit tests for shield settings built from a query or Responses request.

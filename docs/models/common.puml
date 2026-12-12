@@ -193,6 +193,7 @@ class "ReferencedDocument" as src.models.common.turn_summary.ReferencedDocument 
   source : Optional[str]
 }
 class "ResponseGeneratorContext" as src.models.common.responses.contexts.ResponseGeneratorContext {
+  cancellation_token : CancellationToken
   client : AsyncOgxClient
   conversation_id : str
   inline_rag_context : RAGContext
@@ -359,6 +360,7 @@ class "TurnSummary" as src.models.common.turn_summary.TurnSummary {
   partial_tokens : list[str]
   rag_chunks : list[RAGChunk]
   referenced_documents : list[ReferencedDocument]
+  shield_refusal : Optional[str]
   token_usage : TokenCounter
   tool_calls : list[ToolCallSummary]
   tool_results : list[ToolResultSummary]

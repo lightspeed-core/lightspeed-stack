@@ -28,6 +28,10 @@ MCP server settings for an agent.
 
 Model settings for an agent.
 
+## [output.py](output.py)
+
+Output settings for an agent, from a Responses request (LCORE-4717).
+
 ## [shield.py](shield.py)
 
 Shield settings for an agent.

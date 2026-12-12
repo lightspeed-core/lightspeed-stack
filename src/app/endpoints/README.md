@@ -40,6 +40,10 @@ Handlers for health REST API endpoints.
 
 Handler for REST API call to provide info.
 
+## [local_prompts.py](local_prompts.py)
+
+Handler for REST API calls to manage locally stored prompt templates.
+
 ## [mcp_auth.py](mcp_auth.py)
 
 Handler for REST API calls related to MCP server authentication.
@@ -56,13 +60,13 @@ Handler for REST API call to provide metrics.
 
 Handler for REST API call to list available models.
 
+## [models_registry.py](models_registry.py)
+
+Handler for listing cached inference catalog models from ProviderRegistry.
+
 ## [prompts.py](prompts.py)
 
 Handler for REST API calls to manage OGX stored prompt templates.
-
-## [local_prompts.py](local_prompts.py)
-
-Handler for locally stored prompt templates (replaces OGX ``prompts`` when mounted).
 
 ## [query.py](query.py)
 

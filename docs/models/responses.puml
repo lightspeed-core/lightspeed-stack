@@ -152,6 +152,7 @@ class "ModelsResponse" as src.models.api.responses.successful.catalog.ModelsResp
 class "NotFoundResponse" as src.models.api.responses.error.not_found.NotFoundResponse {
   description : ClassVar[str]
   model_config : dict
+  prompt_version() -> Self
 }
 class "PromptDeleteResponse" as src.models.api.responses.successful.prompts.PromptDeleteResponse {
   model_config : dict
