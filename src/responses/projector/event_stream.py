@@ -28,6 +28,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.ui import UIEventStream
 
+from agent.execution.projector import AgentEventProjector
 from responses.models.config import ResponseError
 from responses.models.content import (
     OutputMessageContent,
@@ -107,7 +108,10 @@ _ResponseStatus = Literal["in_progress", "completed", "failed", "incomplete"]
 
 # pylint: disable=too-many-public-methods
 @dataclass(kw_only=True)
-class OpenResponsesEventStream(UIEventStream[None, ResponseStreamEvent, Any, Any]):
+class OpenResponsesEventStream(
+    UIEventStream[None, ResponseStreamEvent, Any, Any],
+    AgentEventProjector[ResponseStreamEvent],
+):
     """Maps agent run events to OpenResponses stream events.
 
     Feed agent stream output into transform_stream. Streaming mode encodes SSE;
