@@ -8,6 +8,10 @@ Unit tests for the prompts module.
 
 Shared fixtures for prompts unit tests.
 
+## [test_ids.py](test_ids.py)
+
+Tests for prompt identifier validation.
+
 ## [test_render.py](test_render.py)
 
 Unit tests for render_prompt.
