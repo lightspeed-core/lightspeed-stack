@@ -37,9 +37,11 @@ def start_inference_span(prepared: PreparedRun) -> trace.Span:
 
 
 def end_inference_span(run: AgentRun[ProjectorT]) -> None:
-    """End the inference span when it is still recording."""
-    if run.inference_span.is_recording():
-        run.inference_span.end()
+    """Emit completion and end the inference span when it is still recording."""
+    if not run.inference_span.is_recording():
+        return
+    add_span_event(run.inference_span, SpanEvents.LLM_INFERENCE_COMPLETED)
+    run.inference_span.end()
 
 
 async def create_agent_run(
@@ -47,7 +49,7 @@ async def create_agent_run(
     projector: ProjectorT,
     accumulator: TurnAccumulator,
 ) -> AgentRun[ProjectorT]:
-    """Create the agent, inference span, and run handle for a projector.
+    """Create the agent, inference span, and in-flight run handle.
 
     Raises:
         HTTPException: When agent construction fails validation.
