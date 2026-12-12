@@ -17,9 +17,6 @@ from app.database import get_session
 from cache.cache_entry import CacheEntry
 from cache.cache_error import CacheError
 from configuration import configuration
-from conversations.display_history.persistence.facade.agentic_turn import (
-    store_agentic_turn,
-)
 from log import get_logger
 from models.api.requests import QueryRequest
 from models.api.responses.error import (
@@ -30,7 +27,6 @@ from models.api.responses.error import (
     QuotaExceededResponse,
     UnprocessableEntityResponse,
 )
-from models.common.agents import AgentTurnArtifacts
 from models.common.query import Attachment
 from models.common.turn_summary import TurnSummary
 from models.config import Action
@@ -191,8 +187,7 @@ def store_query_results(  # pylint: disable=too-many-arguments,too-many-position
     skip_userid_check: bool,
     attachments: Optional[list[Attachment]] = None,
     topic_summary: Optional[str] = None,
-    artifacts: Optional[AgentTurnArtifacts] = None,
-) -> None:
+) -> int:
     """
     Store query results: transcript, conversation details, and cache.
 
@@ -212,7 +207,9 @@ def store_query_results(  # pylint: disable=too-many-arguments,too-many-position
         skip_userid_check: Whether to skip user ID validation
         attachments: Optional list of attachments (for transcript only)
         topic_summary: Optional topic summary for the conversation
-        artifacts: Optional PAI run artifacts for agentic display history.
+
+    Returns:
+        The turn number assigned to the new UserTurn row.
 
     Raises:
         HTTPException: On any database, cache, or IO errors during processing
@@ -258,9 +255,6 @@ def store_query_results(  # pylint: disable=too-many-arguments,too-many-position
         response = InternalServerErrorResponse.database_error()
         raise HTTPException(**response.model_dump()) from e
 
-    if artifacts is not None and artifacts.is_recorded():
-        store_agentic_turn(conversation_id, turn_number, artifacts.run, artifacts.deps)
-
     # Store conversation in cache
     cache_entry = CacheEntry(
         query=query,
@@ -286,6 +280,7 @@ def store_query_results(  # pylint: disable=too-many-arguments,too-many-position
         logger.exception("Error storing conversation in cache: %s", e)
         response = InternalServerErrorResponse.database_error()
         raise HTTPException(**response.model_dump()) from e
+    return turn_number
 
 
 def consume_query_tokens(
