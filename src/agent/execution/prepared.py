@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, Optional, TypedDict, TypeVar
 
 from opentelemetry import trace
-from pydantic_ai import Agent
+from pydantic_ai import Agent, CancellationToken
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.tools import DeferredToolResults
 from pydantic_ai.usage import UsageLimits
@@ -33,6 +33,7 @@ class AgentStreamKwargs(TypedDict, total=False):
         deps: Per-run collector passed into the agent.
         usage_limits: Optional pydantic-ai usage limits.
         instructions: Extra instructions for this run.
+        cancellation_token: When set, allows external cancellation of the run.
 
     """
 
@@ -43,6 +44,7 @@ class AgentStreamKwargs(TypedDict, total=False):
     deps: AgentRunDeps
     usage_limits: Optional[UsageLimits]
     instructions: Optional[str]
+    cancellation_token: Optional[CancellationToken]
 
 
 @dataclass(kw_only=True)

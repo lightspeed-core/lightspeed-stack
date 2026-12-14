@@ -86,6 +86,8 @@ def get_agent_finish_reason(response: ModelResponse) -> AgentFinishReason:
         return AgentFinishReason.CANCELLED
     if response.finish_reason is None:
         return AgentFinishReason.ERROR
+    if response.finish_reason == "tool_call":
+        return AgentFinishReason.SUCCESS
     return AgentFinishReason(response.finish_reason)
 
 

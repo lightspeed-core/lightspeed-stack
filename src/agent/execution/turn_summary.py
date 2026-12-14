@@ -94,13 +94,13 @@ def build_turn_summary(  # pylint: disable=too-many-arguments
                 state.turn_summary.llm_response = message.text
             for response_part in message.parts:
                 if isinstance(response_part, ToolCallPart):
-                    _record_tool_call(state, response_part)
+                    record_tool_call(state, response_part)
                 elif isinstance(response_part, ToolReturnPart):
-                    _record_tool_result(state, response_part)
+                    record_tool_result(state, response_part)
         elif isinstance(message, ModelRequest):
             for request_part in message.parts:
                 if isinstance(request_part, ToolReturnPart):
-                    _record_tool_result(state, request_part)
+                    record_tool_result(state, request_part)
 
     state.turn_summary.id = _run_id(run)
     state.turn_summary.referenced_documents = deduplicate_referenced_documents(
@@ -120,29 +120,53 @@ def _run_id(run: AgentRunOutcome) -> str:
     return run_id or ""
 
 
-def _record_tool_call(state: AgentTurnAccumulator, part: ToolCallPart) -> None:
-    """Record a function tool call on the turn, skipping duplicate ids."""
+def record_tool_call(
+    state: AgentTurnAccumulator, part: ToolCallPart
+) -> Optional[ToolCallSummary]:
+    """Record a function tool call on the turn, skipping duplicate ids.
+
+    Args:
+        state: Mutable turn reducer state.
+        part: Function tool call part from the agent.
+
+    Returns:
+        Tool call summary when recorded, otherwise None if already emitted.
+
+    """
     if part.tool_call_id in state.emitted_tool_call_ids:
-        return
+        return None
     state.increment_round_if_pending()
-    summary = _summarize_tool_call(part)
+    summary = summarize_tool_call(part)
     state.emitted_tool_call_ids.add(summary.id)
     state.turn_summary.tool_calls.append(summary)
+    return summary
 
 
-def _record_tool_result(state: AgentTurnAccumulator, part: ToolReturnPart) -> None:
-    """Record a function tool return on the turn, skipping denied duplicates."""
+def record_tool_result(
+    state: AgentTurnAccumulator, part: ToolReturnPart
+) -> Optional[ToolResultSummary]:
+    """Record a function tool return on the turn, skipping denied duplicates.
+
+    Args:
+        state: Mutable turn reducer state.
+        part: Function tool return part from the agent.
+
+    Returns:
+        Tool result summary when recorded, otherwise None if skipped.
+
+    """
     if part.tool_call_id in state.emitted_tool_result_ids:
-        return
+        return None
     if part.outcome == "denied":
-        return
-    tool_result = _summarize_tool_result(state, part)
+        return None
+    tool_result = summarize_tool_result(state, part)
     state.emitted_tool_result_ids.add(tool_result.id)
     state.turn_summary.tool_results.append(tool_result)
     state.round_increment_pending = True
+    return tool_result
 
 
-def _summarize_tool_call(part: ToolCallPart) -> ToolCallSummary:
+def summarize_tool_call(part: ToolCallPart) -> ToolCallSummary:
     """Map a function tool call onto the public query tool-call summary."""
     kind, _label = classify_tool(part.tool_name)
     args = part.args_as_dict()
@@ -168,7 +192,7 @@ def _summarize_tool_call(part: ToolCallPart) -> ToolCallSummary:
     )
 
 
-def _summarize_tool_result(
+def summarize_tool_result(
     state: AgentTurnAccumulator, part: ToolReturnPart
 ) -> ToolResultSummary:
     """Map a function tool return onto the public query tool-result summary."""
