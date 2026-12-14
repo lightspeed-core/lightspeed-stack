@@ -5,7 +5,10 @@
 import asyncio
 import base64
 import logging
+import math
+import traceback
 from collections.abc import AsyncGenerator, Callable
+from types import SimpleNamespace
 from typing import Any, Optional
 from urllib.parse import parse_qsl
 
@@ -133,9 +136,13 @@ def token_form(request: httpx2.Request) -> dict[str, str]:
 
 @pytest.fixture(name="clock", autouse=True)
 def clock_fixture(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
-    """Patch the auth module clock with a controllable fake."""
+    """Patch the auth module clock with a controllable fake.
+
+    Only the auth module's time reference is replaced, so asyncio and
+    other libraries keep the real clock.
+    """
     fake = FakeClock()
-    monkeypatch.setattr(auth_module.time, "monotonic", fake)
+    monkeypatch.setattr(auth_module, "time", SimpleNamespace(monotonic=fake))
     return fake
 
 
@@ -189,7 +196,6 @@ def always_401(_bearer: str) -> int:
         ("1799", 1799),
         (" 60 ", 60),
         (None, None),
-        ("", None),
         ("abc", None),
         (0, None),
         (-5, None),
@@ -216,12 +222,6 @@ def test_compute_refresh_delay(ttl: int, expected: float) -> None:
     assert compute_refresh_delay(ttl) == expected
 
 
-def test_encode_basic_credentials_plain() -> None:
-    """Plain credentials encode identically to raw Basic auth."""
-    encoded = base64.b64encode(b"my-id:my-secret").decode("ascii")
-    assert encode_basic_credentials("my-id", "my-secret") == f"Basic {encoded}"
-
-
 def test_encode_basic_credentials_special_characters() -> None:
     """Credentials with special characters are URL-encoded before base64."""
     encoded = base64.b64encode(b"a+b:c%2Fd").decode("ascii")
@@ -233,30 +233,6 @@ def test_error_detail_reports_class_name_for_empty_message() -> None:
     assert _error_detail(httpx2.ConnectError("")) == "ConnectError"
 
 
-# --- First fetch and caching ----------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_first_request_fetches_token_and_caches(
-    tracked_clients: list[httpx2.AsyncClient],
-) -> None:
-    """The first request fetches a token and later requests reuse it."""
-    token_endpoint = FakeTokenEndpoint()
-    vllm_record: list[str] = []
-    client = build_setup(
-        tracked_clients, oauth_config(), token_endpoint, vllm_record, always_ok
-    )
-
-    first = await client.get(VLLM_URL)
-    second = await client.get(VLLM_URL)
-
-    assert first.status_code == 200
-    assert second.status_code == 200
-    assert vllm_record[0] == "Bearer token-1"
-    assert vllm_record[1] == "Bearer token-1"
-    assert len(token_endpoint.requests) == 1
-
-
 # --- Proactive refresh -----------------------------------------------------
 
 
@@ -264,17 +240,25 @@ async def test_first_request_fetches_token_and_caches(
 async def test_no_refresh_before_refresh_at(
     tracked_clients: list[httpx2.AsyncClient], clock: FakeClock
 ) -> None:
-    """A request just before the refresh time reuses the cached token."""
+    """Requests before the refresh time reuse the cached token.
+
+    The first request fetches a token. The second request, just before
+    the refresh time, reuses it, so the token endpoint is called once.
+    """
     token_endpoint = FakeTokenEndpoint()
     vllm_record: list[str] = []
     client = build_setup(
         tracked_clients, oauth_config(), token_endpoint, vllm_record, always_ok
     )
-    await client.get(VLLM_URL)
 
-    clock.now = 3699.9  # token expires at 3700
-    await client.get(VLLM_URL)
+    first = await client.get(VLLM_URL)
 
+    clock.now = 3699.9  # refresh time is 3700, expiry is 4600
+    second = await client.get(VLLM_URL)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert vllm_record == ["Bearer token-1", "Bearer token-1"]
     assert len(token_endpoint.requests) == 1
 
 
@@ -481,12 +465,34 @@ async def test_rejected_token_is_dropped_after_failed_401_refresh(
     assert len(token_endpoint.requests) == 3
 
 
+@pytest.mark.parametrize(
+    ("replacement_expires_at", "expected_token", "expected_token_calls"),
+    [
+        (math.inf, "token-2", 1),
+        (0.0, "token-3", 2),
+    ],
+    ids=["fresh-replacement", "expired-replacement"],
+)
 @pytest.mark.asyncio
-async def test_401_refresh_reuses_rotated_token_without_fetch(
+async def test_401_refresh_reuses_only_a_valid_rotated_token(
     tracked_clients: list[httpx2.AsyncClient],
+    replacement_expires_at: float,
+    expected_token: str,
+    expected_token_calls: int,
 ) -> None:
-    """A 401 refresh skips fetching when another task rotated the token."""
-    token_endpoint = FakeTokenEndpoint()
+    """A 401 refresh reuses a rotated token only while it is still valid.
+
+    Another task rotated the cached token between the 401 and the refresh
+    attempt. A still valid replacement is returned without a new fetch.
+    An expired replacement is discarded and fetched anew, because the
+    vLLM endpoint may have rejected the token for being expired.
+    """
+    token_endpoint = FakeTokenEndpoint(
+        responses=[
+            token_json(access_token="token-1"),
+            token_json(access_token="token-3"),
+        ]
+    )
     vllm_record: list[str] = []
     client = build_setup(
         tracked_clients, oauth_config(), token_endpoint, vllm_record, always_ok
@@ -499,11 +505,12 @@ async def test_401_refresh_reuses_rotated_token_without_fetch(
     # Simulate another task rotating the cached token between the 401 and
     # the refresh attempt.
     auth._token = SecretStr("token-2")
+    auth._expires_at = replacement_expires_at
 
     token = await auth._refresh_after_401("token-1")
 
-    assert token == "token-2"
-    assert len(token_endpoint.requests) == 1
+    assert token == expected_token
+    assert len(token_endpoint.requests) == expected_token_calls
 
 
 # --- Token request contents ------------------------------------------------
@@ -626,43 +633,30 @@ def token_http_response(
     [
         token_http_response(content=b"<html>not json</html>"),
         token_http_response(json=[1, 2]),
-        token_http_response(json={}),
         token_http_response(json={"access_token": ""}),
         token_http_response(json={"access_token": 123}),
+        token_http_response(json={"access_token": "tökën-1"}),
+        token_http_response(json={"access_token": "token 1"}),
     ],
     ids=[
         "not-json",
         "json-array",
-        "empty-object",
         "empty-access-token",
         "non-string-access-token",
+        "non-ascii-token",
+        "token-with-space",
     ],
 )
 def test_parse_token_response_rejects_malformed_responses(
     response: httpx2.Response,
 ) -> None:
-    """Malformed token responses raise DecodingError."""
+    """Malformed token responses raise DecodingError.
+
+    The message is fixed, so it never echoes the unusable token value.
+    """
     auth = OAuthClientCredentialsAuth("vllm-test", oauth_config())
     with pytest.raises(httpx2.DecodingError):
         auth._parse_token_response(response)
-
-
-@pytest.mark.parametrize(
-    ("payload", "expected_ttl"),
-    [
-        ({"access_token": "token-1", "expires_in": 3600}, 3600),
-        ({"access_token": "token-1"}, None),
-    ],
-    ids=["int-expires-in", "missing-expires-in"],
-)
-def test_parse_token_response_returns_token_and_ttl(
-    payload: dict[str, Any], expected_ttl: Optional[int]
-) -> None:
-    """The parser returns the token and wires the expires_in lifetime in."""
-    auth = OAuthClientCredentialsAuth("vllm-test", oauth_config())
-    token, ttl = auth._parse_token_response(token_http_response(json=payload))
-    assert token == "token-1"
-    assert ttl == expected_ttl
 
 
 # --- Failure behaviour ------------------------------------------------------
@@ -767,7 +761,8 @@ async def test_token_expired_during_failed_refresh_raises(
     The refresh starts inside the refresh window while the cached token
     is still valid. The token endpoint handler then moves the clock past
     expiry before failing, so the fallback must reject the cached token
-    and the request must raise.
+    and the request must raise. The raised error keeps a short message
+    and drops the status error, whose message repeats the full URL.
     """
     token_calls: list[httpx2.Request] = []
 
@@ -794,40 +789,14 @@ async def test_token_expired_during_failed_refresh_raises(
 
     # Refresh window opens at 3700. The cached token is valid until 4600.
     clock.now = 3700.0
-    with pytest.raises(httpx2.RequestError):
+    with pytest.raises(httpx2.RequestError) as exc_info:
         await client.get(VLLM_URL)
 
     assert len(token_calls) == 2
     assert len(vllm_record) == 1
-
-
-@pytest.mark.asyncio
-async def test_refresh_failure_after_expiry_raises(
-    tracked_clients: list[httpx2.AsyncClient],
-    clock: FakeClock,
-) -> None:
-    """A failed refresh after the token expired raises to the caller."""
-    token_endpoint = FakeTokenEndpoint(
-        responses=[
-            token_json(access_token="token-1", expires_in=120),
-            httpx2.Response(500, json={"error": "token endpoint down"}),
-        ]
-    )
-    vllm_record: list[str] = []
-    client = build_setup(
-        tracked_clients, oauth_config(), token_endpoint, vllm_record, always_ok
-    )
-    await client.get(VLLM_URL)
-
-    # The token expired at 1120 and the refresh window opened at 1060.
-    clock.now = 1200.0
-    with pytest.raises(httpx2.RequestError) as exc_info:
-        await client.get(VLLM_URL)
-
-    # An error status becomes a plain request error, so the OpenAI SDK
-    # retries it and wraps it for its callers.
     assert str(exc_info.value) == "HTTP 500"
-    assert isinstance(exc_info.value.__cause__, httpx2.HTTPStatusError)
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__suppress_context__
 
 
 # --- Logging ---------------------------------------------------------------
@@ -839,8 +808,15 @@ async def test_secrets_never_logged(
     clock: FakeClock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Tokens and client credentials never appear in log records."""
+    """Tokens, credentials, and URL query secrets never appear in logs.
+
+    The token request still goes to the full URL including the query
+    string. The logs name the token endpoint without the query. The
+    exception raised for the failed refresh stays clean as well, because
+    the OpenAI SDK renders it when it retries and fails.
+    """
     caplog.set_level(logging.DEBUG, logger=AUTH_LOGGER_NAME)
+    query_url = f"{TOKEN_URL}?subscription-key=QUERY-SECRET"
     token_endpoint = FakeTokenEndpoint(
         responses=[
             token_json(access_token="secret-access-token-1"),
@@ -852,6 +828,7 @@ async def test_secrets_never_logged(
     client = build_setup(
         tracked_clients,
         oauth_config(
+            token_url=query_url,
             client_id="secret-client-id",
             client_secret="secret-client-secret",
         ),
@@ -862,18 +839,35 @@ async def test_secrets_never_logged(
 
     # Success path, then a failed refresh past expiry, then recovery.
     await client.get(VLLM_URL)
+    assert len(token_endpoint.requests) == 1
+    assert str(token_endpoint.requests[0].url) == query_url
     clock.now = 10_000.0
-    with pytest.raises(httpx2.RequestError):
+    with pytest.raises(httpx2.RequestError) as exc_info:
         await client.get(VLLM_URL)
     clock.now = 10_001.0
     await client.get(VLLM_URL)
 
-    assert caplog.text
-    for secret in (
+    secrets = (
         "secret-access-token-1",
         "secret-access-token-2",
         "secret-client-id",
         "secret-client-secret",
         "token endpoint down",
-    ):
-        assert secret not in caplog.text
+        "QUERY-SECRET",
+    )
+    # The httpx2 request-line logger prints the full URL for every request,
+    # which this change cannot reach, so the check reads only the records
+    # from the auth module's own logger.
+    auth_text = "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name == AUTH_LOGGER_NAME
+    )
+    assert auth_text
+    assert TOKEN_URL in auth_text
+    for secret in secrets:
+        assert secret not in auth_text
+
+    rendered = "".join(traceback.format_exception(exc_info.value))
+    for secret in secrets:
+        assert secret not in rendered

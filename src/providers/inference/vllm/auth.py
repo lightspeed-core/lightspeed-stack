@@ -113,6 +113,30 @@ def _error_detail(exc: httpx2.HTTPError) -> str:
     return f"{exc.__class__.__name__}: {message}"
 
 
+def _url_for_logs(url: str) -> str:
+    """Render a URL for log messages without a query, fragment, or userinfo.
+
+    Query strings can carry secrets such as an API gateway subscription
+    key, so logs omit them. Requests still go to the full URL.
+
+    Parameters:
+        url: The configured token URL.
+
+    Returns:
+        The scheme, host, optional port, and path of the URL.
+
+    """
+    parsed = httpx2.URL(url)
+    return str(
+        httpx2.URL(
+            scheme=parsed.scheme,
+            host=parsed.host,
+            port=parsed.port,
+            path=parsed.path,
+        )
+    )
+
+
 class OAuthClientCredentialsAuth(httpx2.Auth):
     """Fetch and refresh OAuth2 bearer tokens for vLLM HTTP requests.
 
@@ -146,6 +170,11 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
         self._client: httpx2.AsyncClient = httpx2.AsyncClient(
             timeout=TOKEN_REQUEST_TIMEOUT
         )
+
+    @property
+    def _token_url_for_logs(self) -> str:
+        """Return the token URL for log messages, without its query string."""
+        return _url_for_logs(str(self._config.token_url))
 
     async def async_auth_flow(
         self, request: httpx2.Request
@@ -200,14 +229,14 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
                         "failed (%s). Using the cached token. The next "
                         "request will try to refresh again.",
                         self._provider_id,
-                        str(self._config.token_url),
+                        self._token_url_for_logs,
                         _error_detail(exc),
                     )
                     return self._token.get_secret_value()
                 logger.error(
                     "OAuth2 token fetch for provider '%s' from '%s' failed (%s).",
                     self._provider_id,
-                    str(self._config.token_url),
+                    self._token_url_for_logs,
                     _error_detail(exc),
                 )
                 raise
@@ -215,17 +244,21 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
     async def _refresh_after_401(self, rejected_token: str) -> str:
         """Refresh the token after the vLLM endpoint rejected it.
 
-        The rejected token is dropped from the cache before the fetch, so
-        a failed refresh never falls back to a token the vLLM endpoint
-        already rejected. The next request fetches a new token.
+        A replacement another request installed is reused only while it
+        is still valid. An expired replacement is discarded and fetched
+        anew, because the vLLM endpoint may have rejected the token for
+        being expired. The rejected token is dropped from the cache
+        before the fetch, so a failed refresh never falls back to a token
+        the vLLM endpoint already rejected. The next request fetches a
+        new token.
 
         Parameters:
             rejected_token: Bearer token the vLLM endpoint rejected.
 
         Returns:
             A replacement bearer token. When another request already
-            replaced the cached token, that token is returned without a
-            new fetch.
+            replaced the cached token with one that is still valid, that
+            token is returned without a new fetch.
 
         Raises:
             httpx2.HTTPError: The token endpoint failed.
@@ -235,6 +268,7 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
             if (
                 self._token is not None
                 and self._token.get_secret_value() != rejected_token
+                and time.monotonic() < self._expires_at
             ):
                 return self._token.get_secret_value()
             self._token = None
@@ -247,7 +281,7 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
                     "OAuth2 token refresh after 401 for provider '%s' from "
                     "'%s' failed (%s).",
                     self._provider_id,
-                    str(self._config.token_url),
+                    self._token_url_for_logs,
                     _error_detail(exc),
                 )
                 raise
@@ -273,10 +307,13 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
         try:
             response.raise_for_status()
         except httpx2.HTTPStatusError as exc:
+            # The chained status error message repeats the full URL and the
+            # redirect location, so the cause is dropped. The status code
+            # stays in the message.
             raise httpx2.RequestError(
                 f"HTTP {exc.response.status_code}",
                 request=exc.request,
-            ) from exc
+            ) from None
         token, ttl = self._parse_token_response(response)
         self._cache_token(token, ttl)
         return token
@@ -295,7 +332,8 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
 
         Raises:
             httpx2.DecodingError: The response is not JSON, is not a JSON
-                object, or has no usable access_token.
+                object, or the access_token is missing, empty, contains a
+                space, or is not printable ASCII.
 
         """
         try:
@@ -316,13 +354,18 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
                 "OAuth2 token response has no access_token",
                 request=response.request,
             )
+        if " " in token or not (token.isascii() and token.isprintable()):
+            raise httpx2.DecodingError(
+                "OAuth2 token response has an unusable access_token",
+                request=response.request,
+            )
         raw_expires_in = payload.get("expires_in")
         ttl = parse_expires_in(raw_expires_in)
         if raw_expires_in is not None and ttl is None:
             logger.warning(
                 "Token endpoint '%s' for provider '%s' returned an invalid "
                 "expires_in value. Refresh will happen only on a 401.",
-                str(self._config.token_url),
+                self._token_url_for_logs,
                 self._provider_id,
             )
         return token, ttl
@@ -348,7 +391,7 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
                 "OAuth2 token for provider '%s' fetched from '%s' with no "
                 "usable expires_in. Refresh will happen only on a 401.",
                 self._provider_id,
-                str(self._config.token_url),
+                self._token_url_for_logs,
             )
         else:
             delay = compute_refresh_delay(ttl)
@@ -358,7 +401,7 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
                 "OAuth2 token for provider '%s' fetched from '%s'. Refresh "
                 "in %s s. Expires in %s s.",
                 self._provider_id,
-                str(self._config.token_url),
+                self._token_url_for_logs,
                 delay,
                 ttl,
             )

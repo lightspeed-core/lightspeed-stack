@@ -865,6 +865,32 @@ class VllmOAuthConfiguration(ConfigurationBase):
         title="Token URL",
         description="OAuth2 token endpoint that issues access tokens.",
     )
+
+    @field_validator("token_url")
+    @classmethod
+    def validate_token_url(cls, value: AnyHttpUrl) -> AnyHttpUrl:
+        """Reject a token URL that embeds credentials.
+
+        httpx2 turns URL userinfo into a Basic Authorization header,
+        which would override the configured client authentication.
+
+        Parameters:
+            value: The token URL specified in the configuration.
+
+        Returns:
+            The validated token URL.
+
+        Raises:
+            ValueError: If the URL carries a username or a password.
+
+        """
+        if value.username or value.password:
+            raise ValueError(
+                "token_url must not contain credentials; "
+                "use client_id and client_secret"
+            )
+        return value
+
     client_id: SecretStr = Field(
         ...,
         title="Client ID",
