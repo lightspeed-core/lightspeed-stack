@@ -265,12 +265,14 @@ def build_interrupted_response(partial_tokens: list[str]) -> tuple[str, str]:
     return final_text, suffix
 
 
-async def persist_interrupted_turn(
+async def persist_interrupted_turn(  # pylint: disable=too-many-arguments
     context: ResponseGeneratorContext,
     responses_params: ResponsesApiParams,
     turn_summary: TurnSummary,
     background_topic_summary_tasks: list[asyncio.Task[None]],
     turn: Optional[PendingTurn] = None,
+    *,
+    blocked: bool = False,
 ) -> None:
     """Persist the user query and an interrupted response into the conversation.
 
@@ -290,6 +292,10 @@ async def persist_interrupted_turn(
         turn: The pending turn of the request, which stores the turn against
             the input as it arrived and does so once (LCORE-3908). Required in
             compacted mode; created from the parameters otherwise.
+        blocked: Store the turn with the blocked mark, for an interrupt that
+            came before any answer text: the question may have been rejected
+            by a shield, or never judged, and must not reach the model through
+            a later compacted request (LCORE-4604).
 
     Raises:
     ------
@@ -299,7 +305,7 @@ async def persist_interrupted_turn(
     if turn is None:
         turn = PendingTurn.for_request(context.client, responses_params)
     try:
-        await turn.store_interrupted(turn_summary.llm_response)
+        await turn.store_interrupted(turn_summary.llm_response, blocked=blocked)
     except Exception:  # pylint: disable=broad-except
         logger.exception(
             "Failed to append interrupted turn to conversation for request %s",

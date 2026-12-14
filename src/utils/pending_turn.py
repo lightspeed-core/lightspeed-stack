@@ -225,12 +225,19 @@ class PendingTurn:
             OpenAIResponseMessage(role="assistant", content=shield_refusal)
         )
 
-    async def store_interrupted(self, partial_response: str) -> bool:
+    async def store_interrupted(
+        self, partial_response: str, *, blocked: bool = False
+    ) -> bool:
         """Store the turn of a stream the client interrupted.
 
         Parameters:
             partial_response: The part of the answer that was received, with
                 the interruption notice.
+            blocked: Whether to store the turn with the blocked mark. An
+                interrupt before any answer text was released leaves a
+                question no shield is known to have passed: stored marked,
+                it stays out of what compaction sends to the model later
+                (LCORE-4604).
 
         Returns:
             Whether this call stored the turn.
@@ -242,6 +249,7 @@ class PendingTurn:
         return await self._store(
             "interrupted",
             [OpenAIResponseMessage(role="assistant", content=partial_response)],
+            blocked=blocked,
         )
 
     def ensure_settled(self) -> None:

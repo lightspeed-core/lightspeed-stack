@@ -414,20 +414,29 @@ class TestQueryTurnPersistence:
 # ==========================================
 
 
-def _stream_that_stops_when_cancelled(token: CancellationToken) -> Any:
+def _stream_that_stops_when_cancelled(
+    token: CancellationToken, *, before_any_text: bool = False
+) -> Any:
     """Build an agent stream that sends one token, then waits for its cancellation.
 
     It ends the way pydantic-ai ends a cancelled run: with RunCancelled that
-    carries what the run produced so far.
+    carries what the run produced so far. With ``before_any_text`` the run
+    produces nothing before the cancellation, as a run interrupted while a
+    shield is still judging the question.
     """
 
     async def _events() -> AsyncIterator[Any]:
-        yield PartStartEvent(index=0, part=TextPart(content=PARTIAL_ANSWER))
+        if not before_any_text:
+            yield PartStartEvent(index=0, part=TextPart(content=PARTIAL_ANSWER))
         while not token.cancelled:
             await asyncio.sleep(0.01)
         raise RunCancelled(
             "The agent run was cancelled.",
-            messages=[ModelResponse(parts=[TextPart(PARTIAL_ANSWER)])],
+            messages=(
+                []
+                if before_any_text
+                else [ModelResponse(parts=[TextPart(PARTIAL_ANSWER)])]
+            ),
         )
 
     class _RunStreamCtx:
@@ -442,11 +451,15 @@ def _stream_that_stops_when_cancelled(token: CancellationToken) -> Any:
     return _RunStreamCtx()
 
 
-def _agent_stream_is_interruptible(agent: Any) -> None:
+def _agent_stream_is_interruptible(
+    agent: Any, *, before_any_text: bool = False
+) -> None:
     """Make the agent's stream react to the cancellation token it is given."""
 
     def _run(_prompt: Any, cancellation_token: Any, **_kwargs: Any) -> Any:
-        return _stream_that_stops_when_cancelled(cancellation_token)
+        return _stream_that_stops_when_cancelled(
+            cancellation_token, before_any_text=before_any_text
+        )
 
     agent.run_stream_events.side_effect = _run
 
@@ -463,8 +476,14 @@ async def _send_streaming_query(
     )
 
 
-async def _interrupt_stream(test_request: Request, test_auth: AuthTuple) -> list[str]:
-    """Start a stream, interrupt it after its first token, read it to the end."""
+async def _interrupt_stream(
+    test_request: Request, test_auth: AuthTuple, *, after: str = "token"
+) -> list[str]:
+    """Start a stream, interrupt it after its first ``after`` event, read it to the end.
+
+    ``after="start"`` interrupts as soon as the request id is known, before
+    any answer text.
+    """
     response = await _send_streaming_query(test_request, test_auth)
     assert isinstance(response, StreamingResponse)
     chunks: list[str] = []
@@ -473,7 +492,7 @@ async def _interrupt_stream(test_request: Request, test_auth: AuthTuple) -> list
     async def _consume() -> None:
         async for chunk in response.body_iterator:
             chunks.append(str(chunk))
-            if '"event": "token"' in str(chunk):
+            if f'"event": "{after}"' in str(chunk):
                 first_token.set()
 
     consumer = asyncio.create_task(_consume())
@@ -590,6 +609,59 @@ class TestStreamingQueryTurnPersistence:
         params = mock_streaming_query_agent.build_agent_mock.call_args[0][1]
         assert params.omit_conversation is False
         await _assert_stored(mock_conversation_store, _plain_conversation())
+
+    @pytest.mark.asyncio
+    async def test_interrupt_before_any_answer_stores_the_turn_blocked(
+        self,
+        test_config: AppConfig,
+        mock_ogx_client: AsyncMockType,
+        mock_streaming_query_agent: AsyncMockType,
+        mock_conversation_store: InMemoryConversationStore,
+        test_request: Request,
+        test_auth: AuthTuple,
+        patch_db_session: Session,
+        mocker: MockerFixture,
+    ) -> None:
+        """A stream interrupted before any text is stored blocked and not replayed.
+
+        No shield is known to have passed the question, so the stored turn
+        carries the blocked mark and the next compacted request leaves it
+        out (LCORE-4604). A follow-up on the same conversation checks that.
+        """
+        _ = mock_ogx_client
+        agent = mock_streaming_query_agent
+        create_existing_conversation(patch_db_session, test_auth[0])
+        await _seed(test_config, mock_conversation_store, _compacted_conversation())
+        _agent_answer(agent)
+        _agent_stream_is_interruptible(agent, before_any_text=True)
+
+        chunks = await _interrupt_stream(test_request, test_auth, after="start")
+        assert any('"event": "interrupted"' in chunk for chunk in chunks)
+        assert not any(
+            '"event": "token"' in chunk and PARTIAL_ANSWER in chunk for chunk in chunks
+        )
+
+        agent.run_stream_events.side_effect = None
+        agent.run_stream_events.return_value = mock_agent_run_stream(
+            create_text_agent_stream_events(mocker)
+        )
+        await _drain(
+            await _send_streaming_query(test_request, test_auth, "A follow-up")
+        )
+
+        interrupted_answer, _ = build_interrupted_response([])
+        await _assert_stored(
+            mock_conversation_store,
+            _compacted_conversation()
+            + _turn(interrupted_answer, NEW_QUERY)
+            + _turn(DEFAULT_MODEL_RESPONSE, "A follow-up"),
+        )
+        stored = await collect_items(mock_conversation_store, CONV_ID_LLAMA)
+        assert all(str(item.id).startswith("msg_blocked_") for item in stored[3:5])
+        assert not any(is_blocked_item(item) for item in stored[5:])
+        sent_input = agent.build_agent_mock.call_args[0][1].input
+        assert "A follow-up" in str(sent_input[-1])
+        assert not any(NEW_QUERY in str(item) for item in sent_input)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(

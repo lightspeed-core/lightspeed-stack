@@ -215,6 +215,18 @@ async def test_only_a_blocked_turn_is_stored_as_blocked() -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_interrupt_before_any_answer_is_stored_as_blocked() -> None:
+    """An interrupted turn asked to be blocked carries the mark on both messages (LCORE-4604)."""
+    client = RecordingClient()
+
+    await _turn(client, compacted=True).store_interrupted(
+        "*Response stopped by the user.*", blocked=True
+    )
+
+    assert client.marked_blocked == [True, True]
+
+
+@pytest.mark.asyncio
 async def test_agent_turn_a_shield_rejected_is_stored_as_blocked() -> None:
     """In compacted mode the refusal is stored, marked, not what the model returned."""
     client = RecordingClient()

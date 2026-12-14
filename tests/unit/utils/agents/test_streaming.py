@@ -2088,6 +2088,8 @@ class TestRunCancelledFinalization:
         assert last_token["token"] == suffix
         assert turn_summary.llm_response == full_text
         persist_mock.assert_awaited_once()
+        # Text was released, so a shield passed the question: stored unmarked.
+        assert persist_mock.await_args.kwargs["blocked"] is False
         stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
 
     @pytest.mark.asyncio
@@ -2128,6 +2130,8 @@ class TestRunCancelledFinalization:
         assert token == {"id": 0, "token": INTERRUPTED_INDICATOR}
         assert turn_summary.llm_response == INTERRUPTED_INDICATOR
         persist_mock.assert_awaited_once()
+        # No shield is known to have passed the question: stored blocked (LCORE-4604).
+        assert persist_mock.await_args.kwargs["blocked"] is True
 
     @pytest.mark.asyncio
     async def test_text_the_run_completed_but_never_streamed_is_sent_with_the_indicator(

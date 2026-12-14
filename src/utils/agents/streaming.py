@@ -240,7 +240,9 @@ async def _finish_interrupted_turn(  # pylint: disable=too-many-arguments,too-ma
     repaired and the interruption indicator appended, the turn is stored once
     as interrupted, and the client receives what it is still missing followed
     by the ``interrupted`` event. A cancellation before any model text is an
-    interrupt all the same: the client gets the indicator alone.
+    interrupt all the same: the client gets the indicator alone, and the turn
+    is stored with the blocked mark, since no shield is known to have passed
+    its question (LCORE-4604); a later compacted request leaves it out.
 
     Parameters:
         cancelled: The exception pydantic-ai raised for the cancelled run.
@@ -282,6 +284,7 @@ async def _finish_interrupted_turn(  # pylint: disable=too-many-arguments,too-ma
         turn_summary,
         background_topic_summary_tasks,
         turn,
+        blocked=not tokens,
     )
     yield serialize_event(
         TokenStreamPayload.create(chunk_id=turn_summary.next_chunk_id, token=suffix),
