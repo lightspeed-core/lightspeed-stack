@@ -3232,6 +3232,19 @@
             "default": null,
             "description": "API key used to authenticate requests to vLLM.",
             "title": "API key"
+          },
+          "oauth": {
+            "anyOf": [
+              {
+                "$ref": "`#/components/schemas/`VllmOAuthConfiguration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "OAuth2 settings for fetching and refreshing access tokens for this provider. Mutually exclusive with api_key.",
+            "title": "OAuth2"
           }
         },
         "title": "VllmInferenceProviderConfig",
@@ -3292,7 +3305,7 @@
           },
           "config": {
             "$ref": "`#/components/schemas/`VllmInferenceProviderConfig",
-            "description": "Base URL and optional API key.",
+            "description": "Base URL, optional API key, and optional OAuth2 settings.",
             "title": "Connection settings"
           }
         },
@@ -3300,6 +3313,73 @@
           "id"
         ],
         "title": "VllmInferenceProviderEntry",
+        "type": "object"
+      },
+      "VllmOAuthConfiguration": {
+        "additionalProperties": false,
+        "description": "OAuth2 configuration for a vLLM inference provider.",
+        "properties": {
+          "token_url": {
+            "description": "OAuth2 token endpoint that issues access tokens.",
+            "format": "uri",
+            "minLength": 1,
+            "title": "Token URL",
+            "type": "string"
+          },
+          "client_id": {
+            "description": "OAuth2 client ID used to authenticate at the token endpoint.",
+            "format": "password",
+            "title": "Client ID",
+            "type": "string",
+            "writeOnly": true
+          },
+          "client_secret": {
+            "description": "OAuth2 client secret used to authenticate at the token endpoint.",
+            "format": "password",
+            "title": "Client secret",
+            "type": "string",
+            "writeOnly": true
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true,
+            "default": null,
+            "description": "Permissions to request, as a space-separated list. Sent only when set. Examples: 'inference' (a Keycloak or Okta custom scope), 'api://<app-id>/.default' (Microsoft Entra ID v2), 'vllm/invoke' (an AWS Cognito resource-server scope).",
+            "title": "Scope"
+          },
+          "audience": {
+            "type": "string",
+            "nullable": true,
+            "default": null,
+            "description": "The API the token is for, sent as the 'audience' parameter only when set. Auth0 requires it for client credentials. Example: 'https://vllm.example.com'. Any string; not validated as a URL.",
+            "title": "Audience"
+          },
+          "resource": {
+            "type": "string",
+            "nullable": true,
+            "default": null,
+            "description": "The API the token is for, sent as the RFC 8707 'resource' parameter only when set. Microsoft Entra ID v1 and ADFS use it instead of 'audience'. Examples: 'https://vllm.example.com', or an application ID GUID. Any string; not validated as a URL.",
+            "title": "Resource"
+          },
+          "grant_type": {
+            "default": "client_credentials",
+            "description": "OAuth2 grant type for the token request. Supported: 'client_credentials'.",
+            "title": "Grant type",
+            "type": "string"
+          },
+          "client_auth_method": {
+            "default": "post_body",
+            "description": "How the client authenticates at the token endpoint. Supported values: 'post_body' sends client_id and client_secret in the form body (client_secret_post); 'basic_auth' sends them as an HTTP Basic header (client_secret_basic).",
+            "title": "Client authentication method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_url",
+          "client_id",
+          "client_secret"
+        ],
+        "title": "VllmOAuthConfiguration",
         "type": "object"
       },
       "WatsonxInferenceProviderConfig": {
