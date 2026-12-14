@@ -499,7 +499,7 @@ async def test_success_end_carries_context_quotas_and_usage(
     end_event = _events_named(events, "end")[0]
     assert end_event["available_quotas"] == {"daily": 3}
     end_body = end_event["data"]
-    assert end_body["context_status"] == "summarized"
+    assert end_body["context_status"] == "compacted"
     assert end_body["input_tokens"] == 3
     assert end_body["output_tokens"] == 2
 

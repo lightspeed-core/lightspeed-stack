@@ -349,7 +349,7 @@ async def _handle_query_with_tracing(
     set_span_attributes(
         root_span,
         root_span_turn_attributes(
-            turn_summary, conversation_id, context_status == "summarized"
+            turn_summary, conversation_id, context_status == "compacted"
         ),
     )
 

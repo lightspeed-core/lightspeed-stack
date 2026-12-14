@@ -663,7 +663,7 @@ class TestGenerateAgentResponse:
                         input_tokens=640, output_tokens=72, llm_calls=1
                     ),
                 },
-                "summarized",
+                "compacted",
                 (643, 79),
             ),
         ],
@@ -796,7 +796,7 @@ class TestGenerateAgentResponse:
             == "end"
         ]
         assert len(end_events) == 1
-        assert end_events[0]["data"]["context_status"] == "summarized"
+        assert end_events[0]["data"]["context_status"] == "compacted"
 
     @pytest.mark.asyncio
     async def test_client_disconnect_is_not_an_interrupt(

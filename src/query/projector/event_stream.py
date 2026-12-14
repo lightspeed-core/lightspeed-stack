@@ -28,7 +28,6 @@ from models.api.responses.error import (
     AbstractErrorResponse,
     InternalServerErrorResponse,
 )
-from models.common import ContextStatus
 from models.common.agents import (
     AgentRunDeps,
     AgentTurnAccumulator,
@@ -43,7 +42,6 @@ from models.common.agents import (
     ToolResultStreamPayload,
     TurnCompleteStreamPayload,
 )
-from models.common.agents.run_deps import public_context_status
 from models.common.turn_summary import TurnSummary
 from utils.agents.error_handler import map_agent_inference_error
 from utils.agents.query import (
@@ -75,7 +73,6 @@ class QueryEventStream(  # pylint: disable=too-many-instance-attributes
         model_id: provider/model label used in error payloads.
         endpoint_path: Metrics path when recording token usage.
         run_deps: Per-run metadata for the end event (including in-run compaction).
-        pre_agent_context_status: Pre-agent compaction outcome for the wire end field.
         available_quotas: Remaining quotas; observe updates before the end event.
         state: Accumulator for tools, text, and the wire turn summary.
             Its conversation_id, when set, is used on start and compaction events.
@@ -87,7 +84,6 @@ class QueryEventStream(  # pylint: disable=too-many-instance-attributes
     model_id: str
     endpoint_path: str
     run_deps: AgentRunDeps
-    pre_agent_context_status: ContextStatus = "full"
     available_quotas: dict[str, int]
     state: AgentTurnAccumulator
     _run_failed: bool = field(default=False, init=False, repr=False)
@@ -208,9 +204,7 @@ class QueryEventStream(  # pylint: disable=too-many-instance-attributes
         )
         yield EndStreamPayload.create(
             referenced_documents=self.state.turn_summary.referenced_documents,
-            context_status=public_context_status(
-                self.pre_agent_context_status, self.run_deps.context_status
-            ),
+            context_status=self.run_deps.context_status,
             input_tokens=self.state.turn_summary.token_usage.input_tokens,
             output_tokens=self.state.turn_summary.token_usage.output_tokens,
             available_quotas=self.available_quotas,
