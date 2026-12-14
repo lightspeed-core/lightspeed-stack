@@ -153,8 +153,10 @@ def test_non_user_tail_leaves_empty_prompt() -> None:
     tail_output = run_input_from_response_input(
         [user("q"), function_call(), FunctionToolCallOutput(call_id="c1", output="ok")]
     )
-    assert tail_output.prompt == ""
-    assert prompt_from_input([FunctionToolCallOutput(call_id="c1", output="ok")]) == ""
+    assert tail_output.prompt is None
+    assert (
+        prompt_from_input([FunctionToolCallOutput(call_id="c1", output="ok")]) is None
+    )
     assert prompt_from_input([user("question")]) == "question"
 
 
@@ -223,7 +225,7 @@ def test_inline_file_base64_and_data_uri() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
 
 
@@ -247,7 +249,7 @@ def test_data_uri_image_sets_media_type() -> None:
 
 
 def test_only_unmappable_parts_yield_empty_prompt() -> None:
-    """When every part is dropped the prompt is empty."""
+    """When every part is dropped there is no agent run prompt."""
     assert (
         prompt_from_input(
             [
@@ -260,7 +262,7 @@ def test_only_unmappable_parts_yield_empty_prompt() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
 
 
@@ -275,7 +277,7 @@ def test_file_part_without_payload_is_dropped() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
 
 
@@ -290,7 +292,7 @@ def test_invalid_inline_file_data_is_dropped() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
     assert (
         prompt_from_input(
@@ -301,7 +303,7 @@ def test_invalid_inline_file_data_is_dropped() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
     assert (
         prompt_from_input(
@@ -314,5 +316,5 @@ def test_invalid_inline_file_data_is_dropped() -> None:
                 )
             ]
         )
-        == ""
+        is None
     )
