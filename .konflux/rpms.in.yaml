@@ -8,12 +8,20 @@ packages:
     cargo,
   ]
 upgradePackages:
-  [
-    libXrender,
-    python3,
-    python3-libs,
-    tesseract,
-  ]
+  - emacs-filesystem
+  - libxslt
+  - cpp
+  - gcc
+  - gcc-c++
+  - libgcc
+  - libgfortran
+  - libgomp
+  # RHEL does not build libquadmath for aarch64.
+  - name: libquadmath
+    arches:
+      only: x86_64
+  - libstdc++
+  - libstdc++-devel
 contentOrigin:
   repofiles: ["./redhat.repo"]
 arches: [x86_64, aarch64]
