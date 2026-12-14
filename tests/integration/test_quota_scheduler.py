@@ -48,9 +48,13 @@ from tests.integration._quota_helpers import (
 ALICE, BOB = "alice", "bob"
 
 ELAPSED = "2 seconds"
-NOT_ELAPSED = "10 seconds"
-PAST_NOT_ELAPSED = 11
-"""Back-dating by this much puts a row past a ``NOT_ELAPSED`` period."""
+NOT_ELAPSED = "1 hour"
+PAST_NOT_ELAPSED = 3601
+"""Back-dating by this much puts a row past a ``NOT_ELAPSED`` period.
+
+The period is an hour so that no pause of the runner between two renewals
+can let it elapse; the tests back-date rows instead of waiting.
+"""
 
 
 class StopLoop(Exception):
@@ -208,7 +212,7 @@ def test_renewal_happens_once_per_period(  # pylint: disable=too-many-arguments,
     scheduler itself was renewed on every tick, which turned any
     ``quota_increase`` into an unlimited quota. The last renewal works on the
     stamp the scheduler wrote, in SQLite's own ``datetime('now')`` text. The
-    period is ten seconds so that a slow runner can not let it elapse between
+    period is an hour so that a slow runner can not let it elapse between
     the first and the second renewal.
     """
     config = handlers(quota_db, with_period(limiter, NOT_ELAPSED))

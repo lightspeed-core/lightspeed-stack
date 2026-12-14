@@ -19,9 +19,9 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="49.4758" x="285.5107" y="28.432">Prompt</text>
       <line style="stroke:#181818;stroke-width:0.5;" x1="185" x2="402.9972" y1="39" y2="39"/>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="202.5233" x="190" y="57.9659">created_at : Mapped[datetime]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="192.7793" x="190" y="77.0339">default_version : Mapped[int]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="104.2856" x="190" y="96.1018">id : Mapped[str]</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="129.5555" x="190" y="115.1697">name : Mapped[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="163.8414" x="190" y="77.0339">created_by : Mapped[str]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="192.7793" x="190" y="96.1018">default_version : Mapped[int]</text>
+      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="104.2856" x="190" y="115.1697">id : Mapped[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="207.9972" x="190" y="134.2376">updated_at : Mapped[datetime]</text>
       <line style="stroke:#181818;stroke-width:0.5;" x1="185" x2="402.9972" y1="142.3396" y2="142.3396"/>
     </g>
@@ -88,6 +88,6 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="178.8773" x="555.66" y="394.7834">turn_number : Mapped[int]</text>
       <line style="stroke:#181818;stroke-width:0.5;" x1="550.66" x2="783.3292" y1="402.8854" y2="402.8854"/>
     </g>
-    <!--SRC=[hLFBQiGm3BplLvZzW7n0Z-svKDYsbrACrbQB8NuWAO5I-kzLads4pMEtq8iFcXbRCx8OnII8o0KSxh00WMGoAIVSk1gOpVOU6BS6s32vAcQFDLSU1FPQh_gZOvZlpSzHyKGv5bdKb1xcQg2fq1X728BUWfWxymYbe7zJFag8-AwunmzeQh4j4eUSpgIGfCE3FvTOg2jrhYR5flYLTouCl0wFtUZZmBx9pg2qCrqBnb8hSmAqG07sDV8PgGDB3_VuR38dHpjeqL-P2tSSUtGrKWoUSX9CCcdicjV_6OtYZ3HDx6JmHU67dBeOGDQcvaOahYvbDurlnf8s8LRNYE4J5tKzYNJNz6MqIxUeKM_xhbTmdL8RFDA4Skp1vMOyhCEUI2x1MMvY1FgQZk1wnCyD_INQZdxuFVglSItKiNWkc_b45dDOYva5QAqLqQvjQk9-VE-mJxy0]-->
+    <!--SRC=[bLD9QiGm4BpFAyGym0_8CJa70fFa4e9eIvqWi1QwsuOGylT8zYncl8pdueEhIgggLZEA2k2H4nWyO082YQH23BWp3J2h_ICmxXMmOZALZnORhYm8rFb_rNyAG_tk_awA5ue-oQ8czJ1N0oqBbJA486WrY7fGpv0Ise_CHt4UFqTu_NF1MQX05h-WRKHtIEnYkE0kIC6TdKZQP5TkkuhnFfoxCSsHlIdKeDGp1WLzQZ9p0dH03ke6-O8qZgM7UtosX7EY0tHeRqo72qUVKeqKGwOO18DCZDtAEXEoFBixHvDnHfesTWxubk6d64eD86jJCoCILzUoJUERYPHDYCxBnF2DYxgUH7dZyisebqx9GQtkNQ_WUKgTiqWJoic3YUruMCULa9YSqTnw3pHTg0qLlxPqJxM5Vdmz-LtZwgAFn7FTp3UosCDQpIn0QrOakzQXzVNut66V_W40]-->
   </g>
 </svg>

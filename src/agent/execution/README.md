@@ -1,7 +1,8 @@
-# Agent request execution
+# List of source files stored in `src/agent/execution` directory
 
-Execute prepared agent requests from native events through projection and
-finalize.
+## [__init__.py](__init__.py)
+
+Execute prepared agent requests from native events through projection and finalize.
 
 ## [accumulator.py](accumulator.py)
 
@@ -38,3 +39,4 @@ Native pydantic-ai event streaming for an in-flight agent run.
 ## [turn_summary.py](turn_summary.py)
 
 Build a turn summary from a completed or cancelled agent run.
+

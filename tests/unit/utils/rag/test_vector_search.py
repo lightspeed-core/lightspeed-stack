@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
+from ogx_client import QueryChunksResponse
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
@@ -24,6 +25,7 @@ from utils.rag.reranker import (
     rerank_chunks_with_cross_encoder,
 )
 from utils.rag.vector_search import (
+    ByokRagChunk,
     _build_document_url,
     _build_query_params,
     _convert_solr_chunks_to_rag_format,
@@ -310,31 +312,58 @@ class TestExtractByokRagChunks:
             search_response, vector_store_id="test_store", weight=1.5
         )
 
-        assert len(result) == 2
-        assert result[0]["content"] == "Content 1"
-        assert result[0]["score"] == 0.9
-        assert result[0]["weighted_score"] == 0.9 * 1.5
-        assert result[0]["source"] == "test_store"
-        assert result[0]["doc_id"] == "doc_1"
+        expected: list[ByokRagChunk] = [
+            {
+                "content": "Content 1",
+                "score": 0.9,
+                "weighted_score": 0.9 * 1.5,
+                "source": "test_store",
+                "doc_id": "doc_1",
+                "metadata": {"document_id": "doc_1", "title": "Document 1"},
+            },
+            {
+                "content": "Content 2",
+                "score": 0.8,
+                "weighted_score": 0.8 * 1.5,
+                "source": "test_store",
+                "doc_id": "doc_2",
+                "metadata": {"document_id": "doc_2", "title": "Document 2"},
+            },
+        ]
+        assert result == expected
 
-    def test_extract_chunks_without_metadata(self, mocker: MockerFixture) -> None:
-        """Test extraction of chunks without metadata."""
-        chunk = mocker.Mock()
-        chunk.content = "Test content"
-        chunk.chunk_id = "chunk_id"
-        chunk.metadata = None
-
-        search_response = mocker.Mock()
-        search_response.chunks = [chunk]
-        search_response.scores = [0.75]
+    def test_extract_chunks_without_metadata(self) -> None:
+        """Use the OGX chunk ID when an SDK response omits metadata."""
+        search_response = QueryChunksResponse.from_dict(
+            {
+                "chunks": [
+                    {
+                        "content": "Test content",
+                        "chunk_id": "chunk_id",
+                        "chunk_metadata": {},
+                        "embedding": [1.0],
+                        "embedding_model": "test-embedding",
+                        "embedding_dimension": 1,
+                    }
+                ],
+                "scores": [0.75],
+            }
+        )
+        assert search_response is not None
 
         result = _extract_byok_rag_chunks(
             search_response, vector_store_id="test_store", weight=1.0
         )
 
-        assert len(result) == 1
-        assert result[0]["doc_id"] == "chunk_id"
-        assert result[0]["metadata"] == {}
+        expected: ByokRagChunk = {
+            "content": "Test content",
+            "score": 0.75,
+            "weighted_score": 0.75,
+            "source": "test_store",
+            "doc_id": "chunk_id",
+            "metadata": {},
+        }
+        assert result == [expected]
 
 
 class TestFormatRagContext:
@@ -684,9 +713,22 @@ class TestFetchByokRag:
 
         rag_chunks, referenced_docs = await _fetch_byok_rag(client_mock, "test query")
 
-        assert len(rag_chunks) > 0
-        assert rag_chunks[0].content == "Test content"
-        assert len(referenced_docs) > 0
+        assert rag_chunks == [
+            RAGChunk(
+                content="Test content",
+                source="rag_1",
+                score=0.9 * 1.5,
+                attributes=chunk_mock.metadata,
+            )
+        ]
+        assert referenced_docs == [
+            ReferencedDocument(
+                doc_url=AnyUrl("https://example.com/doc"),
+                doc_title="Test Doc",
+                source="rag_1",
+                document_id="doc_1",
+            )
+        ]
         client_mock.vector_io.query.assert_awaited_once()
 
     @pytest.mark.asyncio
@@ -892,10 +934,15 @@ class TestFetchByokRag:
                 "score_threshold": score_threshold,
             },
         )
-        assert len(result) == 1
-        assert result[0]["content"] == "chunk text"
-        assert result[0]["score"] == 0.91
-        assert result[0]["weighted_score"] == pytest.approx(1.82)
+        expected: ByokRagChunk = {
+            "content": "chunk text",
+            "score": 0.91,
+            "weighted_score": 1.82,
+            "source": "vs-test",
+            "doc_id": "doc-1",
+            "metadata": {"document_id": "doc-1"},
+        }
+        assert result == [expected]
 
     @pytest.mark.asyncio
     async def test_fetch_byok_rag_omits_chunks_below_vector_io_score_threshold(
