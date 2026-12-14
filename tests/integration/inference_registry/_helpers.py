@@ -1,8 +1,10 @@
 """Shared helpers for inference registry startup integration tests."""
 
+import json
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import parse_qsl
 
 import httpx2
 import yaml
@@ -262,3 +264,245 @@ def mock_vertex_models_list(
         return_value=pai_provider,
     )
     return list_mock
+
+
+# vLLM OAuth2 fixtures: token and vLLM mock endpoints on separate hosts,
+# so a routing handler can tell the two apart.
+VLLM_OAUTH_TOKEN_URL = "https://idp.example.test/token"
+VLLM_OAUTH_TOKEN_HOST = "idp.example.test"
+VLLM_OAUTH_BASE_URL = "https://vllm.example.test/v1"
+VLLM_OAUTH_TOKEN_PATH = httpx2.URL(VLLM_OAUTH_TOKEN_URL).path
+VLLM_OAUTH_MODELS_PATH = f"{httpx2.URL(VLLM_OAUTH_BASE_URL).path}/models"
+VLLM_OAUTH_CHAT_PATH = f"{httpx2.URL(VLLM_OAUTH_BASE_URL).path}/chat/completions"
+
+# The real client class captured at import time, before any patching, so
+# the fake network patch cannot recurse into itself.
+RealAsyncClient = httpx2.AsyncClient
+
+
+def vllm_oauth_entry(
+    *,
+    skip_model_discovery: bool = True,
+    client_secret: str = "test-client-secret",
+) -> dict[str, Any]:
+    """Build a vLLM provider entry whose config uses an OAuth2 block."""
+    return {
+        "type": "vllm",
+        "id": "vllm",
+        "skip_model_discovery": skip_model_discovery,
+        "allowed_models": [CHAT],
+        "config": {
+            "base_url": VLLM_OAUTH_BASE_URL,
+            "oauth": {
+                "token_url": VLLM_OAUTH_TOKEN_URL,
+                "client_id": "test-client-id",
+                "client_secret": client_secret,
+            },
+        },
+    }
+
+
+def skip_openai_retry_sleep(mocker: MockerFixture) -> None:
+    """Patch out the OpenAI SDK retry backoff sleep for this test.
+
+    The SDK sleeps between retries of a request error, which slows tests
+    that exercise the retry path without adding coverage.
+    """
+
+    async def skip_sleep(*args: Any, **kwargs: Any) -> None:
+        del args, kwargs
+
+    mocker.patch(
+        "openai._base_client.AsyncAPIClient._sleep_for_retry",
+        new=skip_sleep,
+    )
+
+
+class FakeVllmOAuthNetwork:  # pylint: disable=too-few-public-methods
+    """Fake token and vLLM endpoints behind one recording handler.
+
+    The token endpoint serves the scripted tokens in order and repeats
+    the last one. The vLLM endpoint serves the model list and chat
+    completions, streams when the chat request asks for it, and serves
+    the scripted chat statuses in order. The chat bearers are recorded
+    per request, because the OAuth2 auth flow mutates and reuses one
+    request object across a 401 retry.
+
+    Attributes:
+        token_requests: Token endpoint requests received, in order.
+        vllm_requests: vLLM endpoint requests received, in order.
+        chat_bearers: Authorization header of each chat request, in order.
+
+    """
+
+    def __init__(
+        self,
+        *,
+        tokens: Optional[list[str]] = None,
+        token_status: int = 200,
+        chat_statuses: Optional[list[int]] = None,
+    ) -> None:
+        """Script the tokens, the token status, and the chat statuses."""
+        self.token_requests: list[httpx2.Request] = []
+        self.vllm_requests: list[httpx2.Request] = []
+        self.chat_bearers: list[str] = []
+        self._tokens = tokens if tokens is not None else ["oauth-token-1"]
+        self._token_status = token_status
+        self._chat_statuses = chat_statuses if chat_statuses is not None else [200]
+
+    async def handler(self, request: httpx2.Request) -> httpx2.Response:
+        """Route one request to the token or the vLLM endpoint by host.
+
+        Any method or path other than the token POST, the models GET, and
+        the chat POST fails the test, so a wrong destination cannot pass.
+        """
+        if request.url.host == VLLM_OAUTH_TOKEN_HOST:
+            if request.method != "POST" or request.url.path != VLLM_OAUTH_TOKEN_PATH:
+                raise AssertionError(
+                    f"unexpected token endpoint request: {request.method} {request.url}"
+                )
+            return self._token_reply(request)
+        if request.method == "GET" and request.url.path == VLLM_OAUTH_MODELS_PATH:
+            self.vllm_requests.append(request)
+            return self._models_reply()
+        if request.method == "POST" and request.url.path == VLLM_OAUTH_CHAT_PATH:
+            self.vllm_requests.append(request)
+            return self._chat_reply(request)
+        raise AssertionError(f"unexpected vLLM request: {request.method} {request.url}")
+
+    def _token_reply(self, request: httpx2.Request) -> httpx2.Response:
+        self.token_requests.append(request)
+        if self._token_status != 200:
+            return httpx2.Response(self._token_status, json={"error": "invalid_client"})
+        index = min(len(self.token_requests) - 1, len(self._tokens) - 1)
+        return httpx2.Response(
+            200,
+            json={
+                "access_token": self._tokens[index],
+                "token_type": "Bearer",
+                "expires_in": 3600,
+            },
+        )
+
+    def _models_reply(self) -> httpx2.Response:
+        """Build the model list."""
+        return httpx2.Response(
+            200,
+            json={
+                "object": "list",
+                "data": [
+                    {
+                        "id": CHAT["provider_model_id"],
+                        "object": "model",
+                        "owned_by": "vllm",
+                    },
+                    {
+                        "id": EXTRA_DISCOVERED_ID,
+                        "object": "model",
+                        "owned_by": "vllm",
+                    },
+                ],
+            },
+        )
+
+    def _chat_reply(self, request: httpx2.Request) -> httpx2.Response:
+        """Build the chat completion reply, streaming when asked."""
+        self.chat_bearers.append(request.headers["Authorization"])
+        index = min(len(self.chat_bearers) - 1, len(self._chat_statuses) - 1)
+        status = self._chat_statuses[index]
+        if status != 200:
+            return httpx2.Response(status, json={"error": "unauthorized"})
+        body: dict[str, Any] = json.loads(request.content)
+        if body.get("stream") is True:
+            return self._streamed_chat_response()
+        return self._chat_response()
+
+    def token_form(self, index: int = 0) -> dict[str, str]:
+        """Decode the form body of a recorded token request.
+
+        Parameters:
+            index: Which recorded token request to decode, in call order.
+
+        """
+        return dict(parse_qsl(self.token_requests[index].content.decode("utf-8")))
+
+    def _chat_response(self) -> httpx2.Response:
+        """Build a minimal chat completion response."""
+        return httpx2.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "object": "chat.completion",
+                "created": 1_736_200_800,
+                "model": CHAT["provider_model_id"],
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "hello world"},
+                        "finish_reason": "stop",
+                    }
+                ],
+            },
+        )
+
+    def _stream_chunk(
+        self, delta: dict[str, Any], finish_reason: Optional[str]
+    ) -> dict[str, Any]:
+        """Build one chat completion chunk payload."""
+        return {
+            "id": "chatcmpl-test",
+            "object": "chat.completion.chunk",
+            "created": 1_736_200_800,
+            "model": CHAT["provider_model_id"],
+            "choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}],
+        }
+
+    def _streamed_chat_response(self) -> httpx2.Response:
+        """Build a minimal streamed chat completion response."""
+        first = json.dumps(
+            self._stream_chunk({"role": "assistant", "content": "hello world"}, None)
+        )
+        last = json.dumps(self._stream_chunk({}, "stop"))
+        content = f"data: {first}\n\ndata: {last}\n\ndata: [DONE]\n\n"
+        return httpx2.Response(
+            200,
+            content=content,
+            headers={"content-type": "text/event-stream"},
+        )
+
+
+def fake_vllm_oauth_network(
+    mocker: MockerFixture,
+    *,
+    tokens: Optional[list[str]] = None,
+    token_status: int = 200,
+    chat_statuses: Optional[list[int]] = None,
+) -> FakeVllmOAuthNetwork:
+    """Route every HTTP client created during the test through a fake network.
+
+    The patch replaces httpx2.AsyncClient with a subclass that always uses
+    the fake network's transport, so it covers both the vLLM client the
+    provider creates and the token client the OAuth2 auth layer creates.
+    It uses a subclass, not a function, because the OpenAI SDK checks the
+    client with isinstance against httpx2.AsyncClient. mocker restores the
+    real class after each test.
+    """
+    network = FakeVllmOAuthNetwork(
+        tokens=tokens, token_status=token_status, chat_statuses=chat_statuses
+    )
+    transport = httpx2.MockTransport(network.handler)
+
+    class TransportedAsyncClient(
+        RealAsyncClient
+    ):  # pylint: disable=too-few-public-methods
+        """Async client that always routes through the fake network."""
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            kwargs["transport"] = transport
+            super().__init__(*args, **kwargs)
+
+    mocker.patch(
+        "providers.inference.vllm.provider.httpx2.AsyncClient",
+        new=TransportedAsyncClient,
+    )
+    return network
