@@ -18,6 +18,7 @@ from tests.unit.agent.execution.helpers import (
     patch_observe_quota,
     raising_events,
 )
+from utils.otel_tracing import SpanEvents
 
 
 class _RaisingProjector(SwallowingProjector):
@@ -58,7 +59,9 @@ async def test_run_agent_happy_path_finalizes(mocker: MockerFixture) -> None:
     """A drained native stream returns the finalize value without on_error."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock(return_value="done")
+    span_event = mocker.patch("agent.execution.execute.add_span_event")
 
     result = await run_agent(
         prepared,
@@ -67,11 +70,16 @@ async def test_run_agent_happy_path_finalizes(mocker: MockerFixture) -> None:
         observe=observe_turn,
         finalize=finalize,
         on_error=on_error,
+        on_success=on_success,
     )
 
     assert result == "done"
     on_error.assert_not_called()
+    on_success.assert_called_once()
     finalize.assert_awaited_once()
+    span_event.assert_called_once_with(
+        prepared.root_span, SpanEvents.LLM_RESPONSE_COMPLETED
+    )
 
 
 @pytest.mark.asyncio
@@ -79,6 +87,7 @@ async def test_run_agent_swallowed_error_runs_on_error(mocker: MockerFixture) ->
     """Projector-swallowed native failures still reach on_error via observe_turn."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock(return_value="done")
     patch_observe_quota(mocker)
 
@@ -89,10 +98,12 @@ async def test_run_agent_swallowed_error_runs_on_error(mocker: MockerFixture) ->
         observe=observe_turn,
         finalize=finalize,
         on_error=on_error,
+        on_success=on_success,
     )
 
     assert result == "done"
     on_error.assert_called_once()
+    on_success.assert_not_called()
     assert isinstance(on_error.call_args.args[2], RuntimeError)
     finalize.assert_awaited_once()
 
@@ -104,6 +115,7 @@ async def test_run_agent_propagated_error_skips_finalize(
     """A projector that re-raises still runs on_error and does not finalize."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock()
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -114,9 +126,11 @@ async def test_run_agent_propagated_error_skips_finalize(
             observe=observe_turn,
             finalize=finalize,
             on_error=on_error,
+            on_success=on_success,
         )
 
     on_error.assert_called_once()
+    on_success.assert_not_called()
     finalize.assert_not_awaited()
     run = on_error.call_args.args[1]
     assert isinstance(run.accumulator.error, RuntimeError)
@@ -127,6 +141,7 @@ async def test_stream_happy_path_appends_trailer(mocker: MockerFixture) -> None:
     """A drained stream encodes projected events then the trailer."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock()
 
     response = await stream_agent_run(
@@ -137,12 +152,14 @@ async def test_stream_happy_path_appends_trailer(mocker: MockerFixture) -> None:
         finalize=finalize,
         trailer=_end_trailer,
         on_error=on_error,
+        on_success=on_success,
         media_type="text/event-stream",
     )
     chunks = [chunk async for chunk in response.body_iterator]
 
     assert chunks == ["end"]
     on_error.assert_not_called()
+    on_success.assert_called_once()
     finalize.assert_awaited_once()
 
 
@@ -151,6 +168,7 @@ async def test_stream_swallowed_error_runs_on_error(mocker: MockerFixture) -> No
     """A projector that streams the error still invokes on_error after observe_turn."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock()
     patch_observe_quota(mocker)
 
@@ -162,12 +180,14 @@ async def test_stream_swallowed_error_runs_on_error(mocker: MockerFixture) -> No
         finalize=finalize,
         trailer=empty_trailer,
         on_error=on_error,
+        on_success=on_success,
         media_type="text/event-stream",
     )
     chunks = [chunk async for chunk in response.body_iterator]
 
     assert chunks == ["error"]
     on_error.assert_called_once()
+    on_success.assert_not_called()
     assert isinstance(on_error.call_args.args[2], RuntimeError)
     finalize.assert_awaited_once()
     run = on_error.call_args.args[1]
@@ -181,6 +201,7 @@ async def test_stream_swallowed_cancel_does_not_run_on_error(
     """Interrupted runs are streamed by the projector without the error hook."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock()
 
     response = await stream_agent_run(
@@ -191,12 +212,14 @@ async def test_stream_swallowed_cancel_does_not_run_on_error(
         finalize=finalize,
         trailer=empty_trailer,
         on_error=on_error,
+        on_success=on_success,
         media_type="text/event-stream",
     )
     chunks = [chunk async for chunk in response.body_iterator]
 
     assert chunks == ["error"]
     on_error.assert_not_called()
+    on_success.assert_called_once()
     finalize.assert_awaited_once()
 
 
@@ -205,6 +228,7 @@ async def test_stream_propagated_error_skips_finalize(mocker: MockerFixture) -> 
     """A projector that re-raises during the body still runs on_error."""
     prepared = make_prepared()
     on_error = mocker.MagicMock()
+    on_success = mocker.MagicMock()
     finalize = mocker.AsyncMock()
 
     response = await stream_agent_run(
@@ -215,6 +239,7 @@ async def test_stream_propagated_error_skips_finalize(mocker: MockerFixture) -> 
         finalize=finalize,
         trailer=empty_trailer,
         on_error=on_error,
+        on_success=on_success,
         media_type="text/event-stream",
     )
 
@@ -223,5 +248,6 @@ async def test_stream_propagated_error_skips_finalize(mocker: MockerFixture) -> 
             pass
 
     on_error.assert_called_once()
+    on_success.assert_not_called()
     finalize.assert_not_awaited()
     assert isinstance(on_error.call_args.args[1].accumulator.error, RuntimeError)

@@ -12,6 +12,7 @@ from agent.execution.accumulator import TurnAccumulator
 from agent.execution.lifecycle import end_inference_span
 from agent.execution.prepared import AgentRun, PreparedRun
 from agent.execution.projector import AgentEventProjector
+from utils.otel_tracing import SpanEvents, add_span_event
 
 PreparedT = TypeVar("PreparedT", bound=PreparedRun)
 ProjectorT = TypeVar("ProjectorT", bound=AgentEventProjector)
@@ -46,13 +47,19 @@ type Finalize[
     [PreparedT, AgentRun[ProjectorT]],
     Awaitable[ResultT],
 ]
-"""Persist the turn and return the product response."""
+"""Shared cleanup: persist, close spans, and return the product response."""
 
 type OnError[PreparedT: PreparedRun, ProjectorT: AgentEventProjector] = Callable[
     [PreparedT, AgentRun[ProjectorT], Exception],
     None,
 ]
-"""Record product-specific failure work; query may no-op."""
+"""Record product-specific failure telemetry; query may no-op."""
+
+type OnSuccess[PreparedT: PreparedRun, ProjectorT: AgentEventProjector] = Callable[
+    [PreparedT, AgentRun[ProjectorT]],
+    None,
+]
+"""Record product-specific success telemetry; query may no-op."""
 
 
 async def run_agent(  # pylint: disable=too-many-arguments
@@ -63,6 +70,7 @@ async def run_agent(  # pylint: disable=too-many-arguments
     observe: Observe[PreparedT, ProjectorT],
     finalize: Finalize[PreparedT, ProjectorT, ResultT],
     on_error: OnError[PreparedT, ProjectorT],
+    on_success: OnSuccess[PreparedT, ProjectorT],
 ) -> ResultT:
     """Run a non-streaming agent request to a product response body.
 
@@ -71,8 +79,9 @@ async def run_agent(  # pylint: disable=too-many-arguments
         start: Build the agent run and projector.
         native_events: Native pydantic-ai event stream.
         observe: Record turn facts and re-yield events.
-        finalize: Persist the turn and build the HTTP body.
-        on_error: Product failure recording; query may no-op.
+        finalize: Persist the turn after the outcome hook and inference close.
+        on_error: Failure telemetry for swallowed native errors and leaks.
+        on_success: Success telemetry when the projector drained without error.
 
     Returns:
         Value returned by finalize.
@@ -83,8 +92,12 @@ async def run_agent(  # pylint: disable=too-many-arguments
     try:
         observed = observe(prepared, run, native_events(prepared, run))
         await run.projector.consume(observed)
-        if error := accumulator.error:
+        add_span_event(prepared.root_span, SpanEvents.LLM_RESPONSE_COMPLETED)
+        if error := run.accumulator.error:
             on_error(prepared, run, error)
+        else:
+            on_success(prepared, run)
+        end_inference_span(run)
         return await finalize(prepared, run)
     except Exception as exc:
         run.accumulator.error = exc
@@ -103,6 +116,7 @@ async def stream_agent_run(  # pylint: disable=too-many-arguments
     finalize: Finalize[PreparedT, ProjectorT, ResultT],
     trailer: Trailer[PreparedT, ProjectorT],
     on_error: OnError[PreparedT, ProjectorT],
+    on_success: OnSuccess[PreparedT, ProjectorT],
     media_type: str,
 ) -> StreamingResponse:
     """Run a streaming agent request and encode projected events as the body.
@@ -114,7 +128,8 @@ async def stream_agent_run(  # pylint: disable=too-many-arguments
         observe: Record turn facts and re-yield events.
         finalize: Persist after the projected stream ends.
         trailer: Extra encoded chunks after finalize.
-        on_error: Product failure recording; query may no-op.
+        on_error: Failure telemetry for swallowed native errors and leaks.
+        on_success: Success telemetry when the projector drained without error.
         media_type: Response Content-Type.
 
     Returns:
@@ -132,6 +147,7 @@ async def stream_agent_run(  # pylint: disable=too-many-arguments
             finalize=finalize,
             trailer=trailer,
             on_error=on_error,
+            on_success=on_success,
         ),
         media_type=media_type,
     )
@@ -146,8 +162,9 @@ async def _iter_stream_chunks(  # pylint: disable=too-many-arguments
     finalize: Finalize[PreparedT, ProjectorT, ResultT],
     trailer: Trailer[PreparedT, ProjectorT],
     on_error: OnError[PreparedT, ProjectorT],
+    on_success: OnSuccess[PreparedT, ProjectorT],
 ) -> AsyncIterator[str]:
-    """Encode projected events, then run finalize and trailer.
+    """Encode projected events, then run the outcome hook, finalize, and trailer.
 
     Args:
         prepared: Resolved request state.
@@ -156,7 +173,8 @@ async def _iter_stream_chunks(  # pylint: disable=too-many-arguments
         observe: Record turn facts and re-yield events.
         finalize: Persist after the projected stream ends.
         trailer: Extra encoded chunks after finalize.
-        on_error: Product failure recording; query may no-op.
+        on_error: Failure telemetry for swallowed native errors and leaks.
+        on_success: Success telemetry when the projector drained without error.
 
     Yields:
         Encoded stream body chunks.
@@ -166,8 +184,12 @@ async def _iter_stream_chunks(  # pylint: disable=too-many-arguments
         observed = observe(prepared, run, native_events(prepared, run))
         async for event in run.projector.transform_stream(observed):
             yield run.projector.encode_event(event)
+        add_span_event(prepared.root_span, SpanEvents.LLM_RESPONSE_COMPLETED)
         if error := run.accumulator.error:
             on_error(prepared, run, error)
+        else:
+            on_success(prepared, run)
+        end_inference_span(run)
         await finalize(prepared, run)
         async for chunk in trailer(prepared, run):
             yield chunk
