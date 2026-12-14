@@ -274,6 +274,7 @@ VLLM_OAUTH_BASE_URL = "https://vllm.example.test/v1"
 VLLM_OAUTH_TOKEN_PATH = httpx2.URL(VLLM_OAUTH_TOKEN_URL).path
 VLLM_OAUTH_MODELS_PATH = f"{httpx2.URL(VLLM_OAUTH_BASE_URL).path}/models"
 VLLM_OAUTH_CHAT_PATH = f"{httpx2.URL(VLLM_OAUTH_BASE_URL).path}/chat/completions"
+VLLM_OAUTH_BASE_ORIGIN = httpx2.URL(VLLM_OAUTH_BASE_URL)
 
 # The real client class captured at import time, before any patching, so
 # the fake network patch cannot recurse into itself.
@@ -351,10 +352,11 @@ class FakeVllmOAuthNetwork:  # pylint: disable=too-few-public-methods
         self._chat_statuses = chat_statuses if chat_statuses is not None else [200]
 
     async def handler(self, request: httpx2.Request) -> httpx2.Response:
-        """Route one request to the token or the vLLM endpoint by host.
+        """Route one request to the token or the vLLM endpoint.
 
-        Any method or path other than the token POST, the models GET, and
-        the chat POST fails the test, so a wrong destination cannot pass.
+        Only the token POST, the models GET, and the chat POST are
+        accepted, and the vLLM routes require the full configured origin.
+        Anything else fails the test, so a wrong destination cannot pass.
         """
         if request.url.host == VLLM_OAUTH_TOKEN_HOST:
             if request.method != "POST" or request.url.path != VLLM_OAUTH_TOKEN_PATH:
@@ -362,6 +364,14 @@ class FakeVllmOAuthNetwork:  # pylint: disable=too-few-public-methods
                     f"unexpected token endpoint request: {request.method} {request.url}"
                 )
             return self._token_reply(request)
+        if (request.url.scheme, request.url.host, request.url.port) != (
+            VLLM_OAUTH_BASE_ORIGIN.scheme,
+            VLLM_OAUTH_BASE_ORIGIN.host,
+            VLLM_OAUTH_BASE_ORIGIN.port,
+        ):
+            raise AssertionError(
+                f"unexpected vLLM request: {request.method} {request.url}"
+            )
         if request.method == "GET" and request.url.path == VLLM_OAUTH_MODELS_PATH:
             self.vllm_requests.append(request)
             return self._models_reply()

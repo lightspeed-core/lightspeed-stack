@@ -5,7 +5,6 @@
 import asyncio
 import base64
 import logging
-import math
 import traceback
 from collections.abc import AsyncGenerator, Callable
 from types import SimpleNamespace
@@ -468,8 +467,8 @@ async def test_rejected_token_is_dropped_after_failed_401_refresh(
 @pytest.mark.parametrize(
     ("replacement_expires_at", "expected_token", "expected_token_calls"),
     [
-        (math.inf, "token-2", 1),
-        (0.0, "token-3", 2),
+        (2000.0, "token-2", 1),
+        (999.0, "token-3", 2),
     ],
     ids=["fresh-replacement", "expired-replacement"],
 )
@@ -560,7 +559,7 @@ async def test_basic_auth_sends_credentials_in_header(
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("scope", "inference"),
+        ("scope", "openid inference"),
         ("audience", "https://vllm.example.com"),
         ("resource", "00000000-1111-2222-3333-444444444444"),
     ],
@@ -629,14 +628,20 @@ def token_http_response(
 
 
 @pytest.mark.parametrize(
-    "response",
+    ("response", "message"),
     [
-        token_http_response(content=b"<html>not json</html>"),
-        token_http_response(json=[1, 2]),
-        token_http_response(json={"access_token": ""}),
-        token_http_response(json={"access_token": 123}),
-        token_http_response(json={"access_token": "tökën-1"}),
-        token_http_response(json={"access_token": "token 1"}),
+        (token_http_response(content=b"<html>not json</html>"), None),
+        (token_http_response(json=[1, 2]), None),
+        (token_http_response(json={"access_token": ""}), None),
+        (token_http_response(json={"access_token": 123}), None),
+        (
+            token_http_response(json={"access_token": "tökën-1"}),
+            r"^OAuth2 token response has an unusable access_token$",
+        ),
+        (
+            token_http_response(json={"access_token": "token 1"}),
+            r"^OAuth2 token response has an unusable access_token$",
+        ),
     ],
     ids=[
         "not-json",
@@ -649,13 +654,15 @@ def token_http_response(
 )
 def test_parse_token_response_rejects_malformed_responses(
     response: httpx2.Response,
+    message: Optional[str],
 ) -> None:
     """Malformed token responses raise DecodingError.
 
-    The message is fixed, so it never echoes the unusable token value.
+    For an unusable token, the message is fixed and anchored, so it never
+    echoes the token value.
     """
     auth = OAuthClientCredentialsAuth("vllm-test", oauth_config())
-    with pytest.raises(httpx2.DecodingError):
+    with pytest.raises(httpx2.DecodingError, match=message):
         auth._parse_token_response(response)
 
 
@@ -769,8 +776,8 @@ async def test_token_expired_during_failed_refresh_raises(
     async def advancing_token_handler(request: httpx2.Request) -> httpx2.Response:
         token_calls.append(request)
         if len(token_calls) == 1:
-            return token_json(access_token="token-1")
-        clock.now = 10_000.0
+            return token_json(access_token="token-1", expires_in=120)
+        clock.now = 1120.0
         return httpx2.Response(500, json={"error": "token endpoint down"})
 
     auth = OAuthClientCredentialsAuth("vllm-test", oauth_config())
@@ -787,8 +794,9 @@ async def test_token_expired_during_failed_refresh_raises(
 
     await client.get(VLLM_URL)
 
-    # Refresh window opens at 3700. The cached token is valid until 4600.
-    clock.now = 3700.0
+    # Fetched at 1000 with a 120 second lifetime, so the refresh window
+    # opens at 1060 and the token expires at 1120.
+    clock.now = 1060.0
     with pytest.raises(httpx2.RequestError) as exc_info:
         await client.get(VLLM_URL)
 
@@ -816,7 +824,9 @@ async def test_secrets_never_logged(
     the OpenAI SDK renders it when it retries and fails.
     """
     caplog.set_level(logging.DEBUG, logger=AUTH_LOGGER_NAME)
-    query_url = f"{TOKEN_URL}?subscription-key=QUERY-SECRET"
+    # The encoded question mark in the path must not break log rendering.
+    query_url = "https://idp.example.com/oauth%3Ftoken?subscription-key=QUERY-SECRET"
+    redacted_url = "https://idp.example.com/oauth%3Ftoken"
     token_endpoint = FakeTokenEndpoint(
         responses=[
             token_json(access_token="secret-access-token-1"),
@@ -864,7 +874,7 @@ async def test_secrets_never_logged(
         if record.name == AUTH_LOGGER_NAME
     )
     assert auth_text
-    assert TOKEN_URL in auth_text
+    assert redacted_url in auth_text
     for secret in secrets:
         assert secret not in auth_text
 

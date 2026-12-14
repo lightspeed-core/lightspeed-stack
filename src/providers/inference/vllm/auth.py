@@ -117,24 +117,18 @@ def _url_for_logs(url: str) -> str:
     """Render a URL for log messages without a query, fragment, or userinfo.
 
     Query strings can carry secrets such as an API gateway subscription
-    key, so logs omit them. Requests still go to the full URL.
+    key, so logs omit them. Requests still go to the full URL. The path
+    keeps its original percent-encoding, so an encoded path never breaks
+    the rendering.
 
     Parameters:
         url: The configured token URL.
 
     Returns:
-        The scheme, host, optional port, and path of the URL.
+        The scheme, host, optional port, and encoded path of the URL.
 
     """
-    parsed = httpx2.URL(url)
-    return str(
-        httpx2.URL(
-            scheme=parsed.scheme,
-            host=parsed.host,
-            port=parsed.port,
-            path=parsed.path,
-        )
-    )
+    return str(httpx2.URL(url).copy_with(query=None, fragment=None, userinfo=b""))
 
 
 class OAuthClientCredentialsAuth(httpx2.Auth):
