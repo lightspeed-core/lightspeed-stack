@@ -108,9 +108,14 @@ COPY --from=builder /app-root/LICENSE /licenses/
 
 USER root
 
-# Additional tools for derived images
+# Additional tools for derived images.
+# emacs-filesystem comes from the base image, is unused at runtime, and is
+# removed so unfixed Emacs CVEs are not shipped with the image.
 RUN ${RUNTIME_DNF_COMMAND} install -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs jq patch && \
-    ${RUNTIME_DNF_COMMAND} update -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs
+    ${RUNTIME_DNF_COMMAND} update -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs && \
+    if rpm -q emacs-filesystem >/dev/null 2>&1; then \
+        ${RUNTIME_DNF_COMMAND} remove -y emacs-filesystem; \
+    fi
 
 # Create OGX directories for library mode
 RUN mkdir -p /opt/app-root/src/.llama/storage /opt/app-root/src/.llama/providers.d && \
