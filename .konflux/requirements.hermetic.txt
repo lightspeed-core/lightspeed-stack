@@ -1,0 +1,4 @@
+# The RHOAI base image no longer ships uv. Prefetch the wheel so the
+# builder stage can install it with pip. Keep it out of the app venv.
+--index-url https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.5/cpu-ubi9/simple/
+uv==0.11.28

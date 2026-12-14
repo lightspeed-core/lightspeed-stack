@@ -27,7 +27,8 @@ USER root
 RUN ${BUILDER_DNF_COMMAND} install -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs gcc gcc-c++ cmake cargo patch && \
     ${BUILDER_DNF_COMMAND} update -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs
 
-# Install uv package manager
+# The base image no longer includes uv. Install it with pip.
+# Konflux prefetches the wheel listed in .konflux/requirements.hermetic.txt.
 RUN pip3.12 install "uv>=0.8.15"
 
 # Add explicit files and directories
