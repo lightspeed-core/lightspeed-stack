@@ -43,7 +43,11 @@ def mock_agent_stream(run: AgentRun[Any], native_stream: NativeStream) -> None:
     cast(Any, run.agent).run_stream_events.return_value = native_stream
 
 
-def make_prepared(*, root_span: Optional[Any] = None) -> PreparedRun:
+def make_prepared(
+    *,
+    root_span: Optional[Any] = None,
+    generate_topic_summary: bool = False,
+) -> PreparedRun:
     """Build shared prepared-run state with stable ids for execution tests."""
     settings = AgentSettings(
         provider="openai",
@@ -63,7 +67,7 @@ def make_prepared(*, root_span: Optional[Any] = None) -> PreparedRun:
             message_history=[],
         ),
         auth=MOCK_AUTH,
-        generate_topic_summary=False,
+        generate_topic_summary=generate_topic_summary,
         started_at=datetime.now(UTC),
         endpoint_path="/v1/query",
         root_span=root_span if root_span is not None else trace.INVALID_SPAN,

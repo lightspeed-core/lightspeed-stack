@@ -17,7 +17,7 @@ class ResponsesEventData:  # pylint: disable=too-many-instance-attributes
 
     input_text: str
     response_text: str
-    conversation_id: str
+    conversation_id: Optional[str]
     model: str
     org_id: str
     system_id: str

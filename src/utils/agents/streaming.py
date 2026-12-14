@@ -474,7 +474,6 @@ async def generate_agent_response(  # pylint: disable=too-many-statements
         query=context.query_request.query,
         skip_userid_check=context.skip_userid_check,
         topic_summary=topic_summary,
-        artifacts=artifacts,
     )
 
     # Set final OTEL root-span attributes (input set earlier; llm.* on llm.inference)
