@@ -5783,6 +5783,14 @@
                                                 "response": "Saved prompt limit exceeded"
                                             }
                                         }
+                                    },
+                                    "server mode unavailable": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                                                "response": "Server mode is not available"
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -6150,6 +6158,14 @@
                                             "detail": {
                                                 "cause": "Saved prompt limit exceeded: 50 existing prompts, maximum is 50",
                                                 "response": "Saved prompt limit exceeded"
+                                            }
+                                        }
+                                    },
+                                    "server mode unavailable": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                                                "response": "Server mode is not available"
                                             }
                                         }
                                     }
@@ -10010,6 +10026,14 @@
                                                 "response": "Saved prompt limit exceeded"
                                             }
                                         }
+                                    },
+                                    "server mode unavailable": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                                                "response": "Server mode is not available"
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -10342,6 +10366,14 @@
                                             "detail": {
                                                 "cause": "Saved prompt limit exceeded: 50 existing prompts, maximum is 50",
                                                 "response": "Saved prompt limit exceeded"
+                                            }
+                                        }
+                                    },
+                                    "server mode unavailable": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                                                "response": "Server mode is not available"
                                             }
                                         }
                                     }
@@ -11214,6 +11246,26 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "Invalid request format",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadRequestResponse"
+                                },
+                                "examples": {
+                                    "conversation_id": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "The conversation ID 123e4567-e89b-12d3-a456-426614174000 has invalid format.",
+                                                "response": "Invalid conversation ID format"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "content": {
@@ -11354,6 +11406,34 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "Resource already exists",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ConflictResponse"
+                                },
+                                "examples": {
+                                    "run id": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Run '123e4567-e89b-12d3-a456-426614174000' already exists. Use a new run id for each run.",
+                                                "response": "Run already exists"
+                                            }
+                                        }
+                                    },
+                                    "thread": {
+                                        "value": {
+                                            "detail": {
+                                                "cause": "Thread 123e4567-e89b-12d3-a456-426614174000 cannot continue from run resp_abc123: parent run is not the latest run in this thread; branch into a new thread_id instead",
+                                                "response": "Thread conflict"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "description": "Request validation failed",
                         "content": {
@@ -11362,43 +11442,11 @@
                                     "$ref": "#/components/schemas/UnprocessableEntityResponse"
                                 },
                                 "examples": {
-                                    "invalid format": {
+                                    "server mode unavailable": {
                                         "value": {
                                             "detail": {
-                                                "cause": "Invalid request format. The request body could not be parsed.",
-                                                "response": "Invalid request format"
-                                            }
-                                        }
-                                    },
-                                    "missing attributes": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Missing required attributes: ['query', 'model', 'provider']",
-                                                "response": "Missing required attributes"
-                                            }
-                                        }
-                                    },
-                                    "invalid value": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Invalid attachment type: must be one of ['text/plain', 'application/json', 'application/yaml', 'application/xml']",
-                                                "response": "Invalid attribute value"
-                                            }
-                                        }
-                                    },
-                                    "saved prompt invalid": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Saved prompt name must not be empty",
-                                                "response": "Invalid attribute value"
-                                            }
-                                        }
-                                    },
-                                    "saved prompt limit": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Saved prompt limit exceeded: 50 existing prompts, maximum is 50",
-                                                "response": "Saved prompt limit exceeded"
+                                                "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                                                "response": "Server mode is not available"
                                             }
                                         }
                                     }
@@ -14903,6 +14951,20 @@
                             "response": "Saved Prompt already exists"
                         },
                         "label": "saved prompt"
+                    },
+                    {
+                        "detail": {
+                            "cause": "Run '123e4567-e89b-12d3-a456-426614174000' already exists. Use a new run id for each run.",
+                            "response": "Run already exists"
+                        },
+                        "label": "run id"
+                    },
+                    {
+                        "detail": {
+                            "cause": "Thread 123e4567-e89b-12d3-a456-426614174000 cannot continue from run resp_abc123: parent run is not the latest run in this thread; branch into a new thread_id instead",
+                            "response": "Thread conflict"
+                        },
+                        "label": "thread"
                     }
                 ]
             },
@@ -24982,6 +25044,13 @@
                             "response": "Saved prompt limit exceeded"
                         },
                         "label": "saved prompt limit"
+                    },
+                    {
+                        "detail": {
+                            "cause": "This instance has agent step persistence disabled, so it cannot keep chat history. Use mode 'client' and send the full message history with each request.",
+                            "response": "Server mode is not available"
+                        },
+                        "label": "server mode unavailable"
                     }
                 ]
             },
