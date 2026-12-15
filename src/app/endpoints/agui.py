@@ -4,14 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic_ai import AgentRunResult
 from pydantic_ai.ui import SSE_CONTENT_TYPE
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 
 from agent.factory import AgentFactory, AgentSettings
-from agui.run_completion import (
-    record_run_token_usage,
-)
+from agui.run_resolution import resolve_server_mode_run
+from agui.run_stream import run_agui_stream
 from authentication import get_auth_dependency
 from authentication.interface import AuthTuple
 from authorization.middleware import authorize
@@ -20,6 +18,7 @@ from log import get_logger
 from models.api.requests.agui import AGUIRunAgentInput
 from models.api.responses.constants import UNAUTHORIZED_OPENAPI_EXAMPLES_WITH_MCP_OAUTH
 from models.api.responses.error import (
+    ConflictResponse,
     ForbiddenResponse,
     InternalServerErrorResponse,
     NotFoundResponse,
@@ -29,7 +28,6 @@ from models.api.responses.error import (
     UnprocessableEntityResponse,
 )
 from models.api.responses.successful import AGUIResponse
-from models.common.agents.run_deps import AgentRunDeps
 from models.config import Action
 from utils.endpoints import (
     check_configuration_loaded,
@@ -50,7 +48,10 @@ agui_responses: Responses = {
     ),
     403: ForbiddenResponse.openapi_response(examples=["endpoint", "model override"]),
     404: NotFoundResponse.openapi_response(examples=["model", "provider"]),
-    422: UnprocessableEntityResponse.openapi_response(),
+    409: ConflictResponse.openapi_response(examples=["run id", "thread"]),
+    422: UnprocessableEntityResponse.openapi_response(
+        examples=["server mode unavailable"]
+    ),
     429: QuotaExceededResponse.openapi_response(),
     500: InternalServerErrorResponse.openapi_response(examples=["configuration"]),
     503: ServiceUnavailableResponse.openapi_response(
@@ -127,21 +128,15 @@ async def agui_endpoint_handler(
 
     agent_settings = AgentSettings.from_agui_request(request, lsp, token)
     agent = await AgentFactory.create_agent(agent_settings)
-
-    if lsp.mode == "server":
-        # TODO: Get chat histtory from the persistence store  # pylint: disable=fixme
-        pass
-
     adapter = AGUIAdapter(agent=agent, run_input=run_input, accept=accept)
+    resolved_run = await resolve_server_mode_run(request, run_input, user_id)
 
-    # This might be the main way we collect everything after an AGUI streaming.
-    # It runs after the response has streamed, so it must not raise.
-    def record_run_result(run_result: AgentRunResult) -> None:
-        record_run_token_usage(
-            run_result, user_id, agent_settings.provider, agent_settings.model
-        )
-
-    event_stream = adapter.run_stream(
-        on_complete=record_run_result, deps=AgentRunDeps()
+    event_stream = run_agui_stream(
+        adapter,
+        user_id=user_id,
+        provider_id=agent_settings.provider,
+        model_id=agent_settings.model,
+        resolved_run=resolved_run,
     )
+
     return StreamingResponse(adapter.encode_stream(event_stream), media_type=accept)
