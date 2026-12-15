@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Optional
+
+from pydantic_ai.messages import ModelMessage
 
 from conversations.display_history.agentic.projection import (
     AgentRunOutcome,
@@ -23,6 +26,8 @@ def store_agentic_turn(
     turn_number: int,
     run: AgentRunOutcome,
     deps: AgentRunDeps,
+    *,
+    input_messages: Sequence[ModelMessage] = (),
 ) -> Optional[UserAgenticTurn]:
     """Project an agent run and save agentic display history for one turn.
 
@@ -34,12 +39,15 @@ def store_agentic_turn(
         turn_number: Turn index to attach agentic data to.
         run: Completed or cancelled agent run.
         deps: Per-run collector updated by capabilities.
+        input_messages: Messages that belong to this turn but were passed to
+            the run as message history (for example the user's message in an
+            AG-UI run); see ``project_agent_turn_summary``.
 
     Returns:
         Saved agentic turn row, or None when the run has no run id.
 
     """
-    summary = project_agent_turn_summary(run, deps)
+    summary = project_agent_turn_summary(run, deps, input_messages=input_messages)
     if summary is None:
         logger.debug("Skipping agentic persist: run was cancelled before it started")
         return None

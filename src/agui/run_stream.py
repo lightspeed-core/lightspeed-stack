@@ -66,6 +66,10 @@ def run_agui_stream(
                 deps=run_deps,
                 provider_id=provider_id,
                 model_id=model_id,
+                input_messages=adapter.sanitize_messages(
+                    adapter.messages,
+                    deferred_tool_results=adapter.deferred_tool_results,
+                ),
             )
 
     if resolved_run is None:

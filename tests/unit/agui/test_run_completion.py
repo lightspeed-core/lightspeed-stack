@@ -6,6 +6,7 @@ from datetime import datetime
 import psycopg2
 import pytest
 from pydantic_ai import RunUsage
+from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pytest_mock import MockerFixture, MockType
 from sqlalchemy.exc import OperationalError
 
@@ -23,6 +24,9 @@ RESOLVED_RUN = ResolvedAgentRun(
 )
 PROVIDER_ID = "openai"
 MODEL_ID = "gpt-5.2"
+INPUT_MESSAGES: list[ModelMessage] = [
+    ModelRequest(parts=[UserPromptPart(content="What is my name?")])
+]
 
 
 def _run_result(mocker: MockerFixture) -> MockType:
@@ -107,6 +111,7 @@ def test_persistence_saves_conversation_and_turn(mocker: MockerFixture) -> None:
         deps=AgentRunDeps(),
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
     )
 
     persist.assert_called_once()
@@ -138,6 +143,7 @@ def test_persistence_skips_run_without_conversation(mocker: MockerFixture) -> No
         deps=AgentRunDeps(),
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
     )
 
     persist.assert_not_called()
@@ -161,6 +167,7 @@ def test_persistence_database_error_is_logged_not_raised(
         deps=AgentRunDeps(),
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
     )
 
     persist.assert_called_once()
@@ -184,10 +191,15 @@ def test_persistence_stores_agentic_turn_for_saved_turn(
         deps=deps,
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
     )
 
     store_agentic.assert_called_once_with(
-        RESOLVED_RUN.conversation_id, TURN_NUMBER, run_result, deps
+        RESOLVED_RUN.conversation_id,
+        TURN_NUMBER,
+        run_result,
+        deps,
+        input_messages=INPUT_MESSAGES,
     )
     logger.exception.assert_not_called()
 
@@ -208,6 +220,7 @@ def test_agentic_turn_database_error_is_logged_not_raised(
         deps=AgentRunDeps(),
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
     )
 
     persist.assert_called_once()

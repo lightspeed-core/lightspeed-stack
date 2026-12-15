@@ -218,3 +218,44 @@ def test_project_missing_response_is_failed() -> None:
     )
     assert summary is not None
     assert summary.status == "failed"
+
+
+def test_project_input_messages_become_turn_input() -> None:
+    """Messages passed as input_messages are projected before the run's messages.
+
+    AG-UI sends the user's new message as message history, so the run's
+    ``new_messages()`` starts at the model response.
+    """
+    response_only = [
+        ModelResponse(
+            parts=[TextPart(content="Your name is Tao!")], finish_reason="stop"
+        )
+    ]
+    summary = project_agent_turn_summary(
+        _completed_run(messages=response_only),
+        AgentRunDeps(),
+        input_messages=[
+            ModelRequest(parts=[UserPromptPart(content="What is my name?")])
+        ],
+    )
+    assert summary is not None
+    assert len(summary.input) == 1
+    assert isinstance(summary.input[0], MessageTurnItem)
+    assert summary.input[0].role == "user"
+    assert summary.input[0].content[0].text == "What is my name?"  # type: ignore[union-attr]
+    assert len(summary.output) == 1
+    assert isinstance(summary.output[0], MessageTurnItem)
+    assert summary.output[0].role == "assistant"
+
+
+def test_project_without_input_messages_has_empty_input_for_response_only_run() -> None:
+    """Without input_messages, a run whose new messages start at the response has no input."""
+    response_only = [
+        ModelResponse(parts=[TextPart(content="there")], finish_reason="stop")
+    ]
+    summary = project_agent_turn_summary(
+        _completed_run(messages=response_only), AgentRunDeps()
+    )
+    assert summary is not None
+    assert not summary.input
+    assert len(summary.output) == 1
