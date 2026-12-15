@@ -4,13 +4,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelAPIError
 from pytest_mock import MockerFixture
 
-from agent.factory import AgentFactory
-from agent.types.settings import AgentSettings
 from configuration import configuration
-from models.common.agents import AgentRunDeps
 from providers.inference.errors import ModelDiscoveryError
 from providers.inference.registry import ProviderRegistry
 from tests.integration.inference_registry._helpers import (
@@ -29,6 +27,17 @@ def _catalog() -> list[dict[str, Any]]:
         model.model_dump(exclude={"metadata"})
         for model in ProviderRegistry().list_models()
     ]
+
+
+def _registry_agent() -> Agent[None, str]:
+    """Build an agent on the registry's vLLM chat model.
+
+    This is the same model lookup AgentFactory does. AgentFactory itself
+    isn't used, because its capability imports need FAISS, which the
+    integration test environment doesn't install.
+    """
+    model = ProviderRegistry().get_provider("vllm").get_model_instance("chat", "llm")
+    return Agent(model)
 
 
 @pytest.mark.asyncio
@@ -105,12 +114,11 @@ async def test_registry_vllm_oauth_agents_share_one_token(
     assert not network.token_requests
     assert not network.vllm_requests
 
-    settings = AgentSettings(provider="vllm", model="chat")
-    first = await AgentFactory.create_agent(settings)
-    second = await AgentFactory.create_agent(settings)
+    first = _registry_agent()
+    second = _registry_agent()
 
-    first_result = await first.run("hello", deps=AgentRunDeps())
-    second_result = await second.run("hello", deps=AgentRunDeps())
+    first_result = await first.run("hello")
+    second_result = await second.run("hello")
 
     assert first_result.output == "hello world"
     assert second_result.output == "hello world"
@@ -135,12 +143,10 @@ async def test_registry_vllm_oauth_model_call_maps_token_error_status(
     load_inference(tmp_path, [vllm_oauth_entry()])
     await ProviderRegistry().initialize(configuration.inference)
 
-    agent = await AgentFactory.create_agent(
-        AgentSettings(provider="vllm", model="chat")
-    )
+    agent = _registry_agent()
 
     with pytest.raises(ModelAPIError):
-        await agent.run("hello", deps=AgentRunDeps())
+        await agent.run("hello")
 
     assert network.token_requests
     assert not network.vllm_requests
@@ -165,10 +171,8 @@ async def test_registry_vllm_oauth_refreshes_and_retries_streamed_chat(
     load_inference(tmp_path, [vllm_oauth_entry()])
     await ProviderRegistry().initialize(configuration.inference)
 
-    agent = await AgentFactory.create_agent(
-        AgentSettings(provider="vllm", model="chat")
-    )
-    async with agent.run_stream("hello", deps=AgentRunDeps()) as result:
+    agent = _registry_agent()
+    async with agent.run_stream("hello") as result:
         chunks = [
             chunk async for chunk in result.stream_text(delta=True, debounce_by=None)
         ]
