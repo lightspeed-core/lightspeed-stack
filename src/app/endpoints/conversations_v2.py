@@ -36,6 +36,7 @@ from models.common import (
 )
 from models.config import Action
 from utils.endpoints import check_configuration_loaded
+from utils.redaction import redact_shell_history
 from utils.suid import check_suid
 from utils.types import Responses
 
@@ -253,9 +254,12 @@ async def update_conversation_endpoint_handler(
 
         check_conversation_existence(user_id, conversation_id)
 
-        # Update the topic summary in the cache
+        # Update the topic summary in the cache, redacting any shell history
         configuration.conversation_cache.set_topic_summary(
-            user_id, conversation_id, update_request.topic_summary, skip_userid_check
+            user_id,
+            conversation_id,
+            redact_shell_history(update_request.topic_summary),
+            skip_userid_check,
         )
 
         logger.info(

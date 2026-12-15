@@ -24,7 +24,11 @@ from models.api.responses.error import (
     QuotaExceededResponse,
 )
 from models.common.query import Attachment
-from models.common.turn_summary import TurnSummary
+from models.common.turn_summary import (
+    ToolCallSummary,
+    ToolResultSummary,
+    TurnSummary,
+)
 from models.config import Action
 from models.database.conversations import UserConversation, UserTurn
 from tests.unit import config_dict
@@ -39,6 +43,7 @@ from utils.query import (
     prepare_input,
     store_conversation_into_cache,
     store_query_results,
+    update_conversation_topic_summary,
     validate_attachments_metadata,
     validate_model_provider_override,
 )
@@ -117,6 +122,53 @@ class TestStoreConversationIntoCache:
 
         mock_cache.insert_or_append.assert_called_once()
         mock_cache.set_topic_summary.assert_not_called()
+
+    def test_store_redacts_shell_history(self, mocker: MockerFixture) -> None:
+        """Test <shell_history> blocks are redacted before reaching the cache."""
+        mock_config = mocker.Mock(spec=AppConfig)
+        mock_cache = mocker.Mock()
+        mock_config.conversation_cache = mock_cache
+        mock_config.conversation_cache_configuration = mocker.Mock()
+        mock_config.conversation_cache_configuration.type = "postgres"
+        mocker.patch("utils.query.configuration", mock_config)
+
+        secret = "<shell_history>export TOKEN=s3cret</shell_history>"
+        redacted = "<shell_history>[REDACTED]</shell_history>"
+        cache_entry = CacheEntry(
+            query=f"fix this {secret}",
+            response=f"you ran {secret}",
+            provider="test_provider",
+            model="test_model",
+            started_at="2024-01-01T00:00:00Z",
+            completed_at="2024-01-01T00:00:05Z",
+            tool_calls=[
+                ToolCallSummary(id="c1", name="run", args={"cmd": secret}),
+            ],
+            tool_results=[
+                ToolResultSummary(id="c1", status="success", content=secret, round=1),
+            ],
+        )
+
+        store_conversation_into_cache(
+            user_id="test_user",
+            conversation_id="test_conv",
+            cache_entry=cache_entry,
+            skip_userid_check=False,
+            topic_summary=f"Topic {secret}",
+        )
+
+        stored_entry = mock_cache.insert_or_append.call_args[0][2]
+        assert stored_entry.query == f"fix this {redacted}"
+        assert stored_entry.response == f"you ran {redacted}"
+        assert stored_entry.tool_calls is not None
+        assert stored_entry.tool_calls[0].args == {"cmd": redacted}
+        assert stored_entry.tool_results is not None
+        assert stored_entry.tool_results[0].content == redacted
+        assert stored_entry.provider == "test_provider"
+        assert cache_entry.query == f"fix this {secret}"
+        mock_cache.set_topic_summary.assert_called_once_with(
+            "test_user", "test_conv", f"Topic {redacted}", False
+        )
 
     def test_store_with_cache_not_initialized(self, mocker: MockerFixture) -> None:
         """Test storing when cache is configured but not initialized."""
@@ -474,6 +526,46 @@ class TestPersistUserConversationDetails:
 
         mock_session.add.assert_called()
         mock_session.commit.assert_called_once()
+
+    def test_create_new_conversation_redacts_shell_history(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Test <shell_history> blocks are redacted from the stored topic summary."""
+        mock_session = mocker.Mock()
+        mock_conv_query = mocker.Mock()
+        mock_conv_query.filter_by.return_value.first.return_value = None
+        mock_max_query = mocker.Mock()
+        mock_max_query.filter_by.return_value.scalar.return_value = None
+
+        def query_side_effect(*args: Any) -> Any:
+            """Route queries based on the argument type."""
+            if args and args[0] is UserConversation:
+                return mock_conv_query
+            return mock_max_query
+
+        mock_session.query.side_effect = query_side_effect
+        mock_session.__enter__ = mocker.Mock(return_value=mock_session)
+        mock_session.__exit__ = mocker.Mock(return_value=None)
+        mocker.patch("utils.query.get_session", return_value=mock_session)
+
+        persist_user_conversation_details(
+            user_id="user1",
+            conversation_id="conv1",
+            started_at="2024-01-01T00:00:00Z",
+            completed_at="2024-01-01T00:00:05Z",
+            model_id="model1",
+            provider_id="provider1",
+            topic_summary="Topic <shell_history>export TOKEN=s3cret</shell_history>",
+            response_id="resp_1",
+        )
+
+        added = [call.args[0] for call in mock_session.add.call_args_list]
+        conversations = [row for row in added if isinstance(row, UserConversation)]
+        assert len(conversations) == 1
+        assert (
+            conversations[0].topic_summary
+            == "Topic <shell_history>[REDACTED]</shell_history>"
+        )
 
     def test_update_existing_conversation(self, mocker: MockerFixture) -> None:
         """Test updating an existing conversation."""
@@ -854,3 +946,57 @@ class TestStoreQueryResults:
                 topic_summary=None,
             )
         assert exc_info.value.status_code == 500
+
+
+class TestUpdateConversationTopicSummary:
+    """Tests for update_conversation_topic_summary function."""
+
+    def test_redacts_shell_history(self, mocker: MockerFixture) -> None:
+        """Test <shell_history> blocks are redacted in the database and cache."""
+        existing_conv = UserConversation(
+            id="conv1",
+            user_id="user1",
+            last_used_model="model1",
+            last_used_provider="provider1",
+        )
+        mock_session = mocker.Mock()
+        mock_session.query.return_value.filter_by.return_value.first.return_value = (
+            existing_conv
+        )
+        mock_session.__enter__ = mocker.Mock(return_value=mock_session)
+        mock_session.__exit__ = mocker.Mock(return_value=None)
+        mocker.patch("utils.query.get_session", return_value=mock_session)
+        mock_config = mocker.Mock(spec=AppConfig)
+        mock_config.conversation_cache = mocker.Mock()
+        mock_config.conversation_cache_configuration = mocker.Mock()
+        mock_config.conversation_cache_configuration.type = "postgres"
+        mocker.patch("utils.query.configuration", mock_config)
+
+        update_conversation_topic_summary(
+            "conv1",
+            "Topic <shell_history>export TOKEN=s3cret</shell_history>",
+            user_id="user1",
+        )
+
+        redacted = "Topic <shell_history>[REDACTED]</shell_history>"
+        assert existing_conv.topic_summary == redacted
+        mock_session.commit.assert_called_once()
+        mock_config.conversation_cache.set_topic_summary.assert_called_once_with(
+            "user1", "conv1", redacted, False
+        )
+
+    def test_missing_conversation_without_user_id(self, mocker: MockerFixture) -> None:
+        """Test no commit or cache write happens for an unknown conversation."""
+        mock_session = mocker.Mock()
+        mock_session.query.return_value.filter_by.return_value.first.return_value = None
+        mock_session.__enter__ = mocker.Mock(return_value=mock_session)
+        mock_session.__exit__ = mocker.Mock(return_value=None)
+        mocker.patch("utils.query.get_session", return_value=mock_session)
+        mock_config = mocker.Mock(spec=AppConfig)
+        mock_config.conversation_cache = mocker.Mock()
+        mocker.patch("utils.query.configuration", mock_config)
+
+        update_conversation_topic_summary("missing", "Topic")
+
+        mock_session.commit.assert_not_called()
+        mock_config.conversation_cache.set_topic_summary.assert_not_called()

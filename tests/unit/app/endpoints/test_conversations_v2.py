@@ -1016,6 +1016,34 @@ class TestUpdateConversationEndpoint:
             "mock_user_id", VALID_CONVERSATION_ID, "New topic summary", True
         )
 
+    @pytest.mark.asyncio
+    async def test_update_redacts_shell_history(
+        self, mocker: MockerFixture, mock_configuration: MockType
+    ) -> None:
+        """Test <shell_history> blocks are redacted before the summary is cached."""
+        mock_authorization_resolvers(mocker)
+        mocker.patch("app.endpoints.conversations_v2.configuration", mock_configuration)
+        mocker.patch("app.endpoints.conversations_v2.check_suid", return_value=True)
+        mock_configuration.conversation_cache.list.return_value = [
+            mocker.Mock(conversation_id=VALID_CONVERSATION_ID)
+        ]
+        update_request = ConversationUpdateRequest(
+            topic_summary="Topic <shell_history>export TOKEN=s3cret</shell_history>"
+        )
+
+        await update_conversation_endpoint_handler(
+            conversation_id=VALID_CONVERSATION_ID,
+            update_request=update_request,
+            auth=MOCK_AUTH,
+        )
+
+        mock_configuration.conversation_cache.set_topic_summary.assert_called_once_with(
+            "mock_user_id",
+            VALID_CONVERSATION_ID,
+            "Topic <shell_history>[REDACTED]</shell_history>",
+            False,
+        )
+
 
 class TestConversationsV2Otel:
     """OTEL instrumentation tests for conversations v2 endpoints."""

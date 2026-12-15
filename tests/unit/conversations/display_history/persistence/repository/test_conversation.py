@@ -145,3 +145,22 @@ def test_delete_conversation_removes_turns_and_agentic_rows(
     assert get_conversation_by_id(conversation_id) is None
     assert list_turns_for_conversation(conversation_id) == []
     assert list_agentic_turns_for_conversation(conversation_id) == []
+
+
+@pytest.mark.usefixtures("patch_display_history_session")
+def test_topic_summary_writes_redact_shell_history(memory_engine: Engine) -> None:
+    """Inserted and updated topic summaries have <shell_history> blocks redacted."""
+    with Session(memory_engine) as session:
+        seed_sample_conversation_and_turn(session)
+    secret = "<shell_history>export TOKEN=s3cret</shell_history>"
+    redacted = "<shell_history>[REDACTED]</shell_history>"
+
+    inserted = insert_conversation(
+        "conv-2", TEST_OTHER_USER_ID, "gpt-4", "openai", f"New {secret}", 0, None
+    )
+    assert inserted.topic_summary == f"New {redacted}"
+
+    assert update_conversation_topic_summary(TEST_CONVERSATION_ID, f"Topic {secret}")
+    reloaded = get_conversation_by_id(TEST_CONVERSATION_ID)
+    assert reloaded is not None
+    assert reloaded.topic_summary == f"Topic {redacted}"
