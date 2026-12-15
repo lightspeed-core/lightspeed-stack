@@ -62,6 +62,7 @@ dependencies = [
     "PyYAML>=6.0.0",
     # Used for rag faiss support
     "einops>=0.8.1",
+    "faiss-cpu>=1.11.0",
     # Used for Azure Entra ID token management
     "azure-core>=1.38.0",
     "azure-identity>=1.21.0",
