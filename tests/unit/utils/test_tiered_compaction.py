@@ -268,6 +268,38 @@ class TestCompactionStartedEvent:
                     kinds.append(event.kind)
         assert "lcore_compaction.compaction_started" not in kinds
 
+    async def test_no_event_when_the_tiers_keep_the_history_whole(self) -> None:
+        """Over the threshold, but nothing to compact: no start event (LCORE-4605).
+
+        Long instructions push the estimate over the target on the first
+        request of a conversation, where there is no earlier turn any tier
+        could fold, so the tiers return the history unchanged. The old
+        endpoint path announced compaction in that case and summarized
+        nothing; the capability must not.
+        """
+        summarized = asyncio.Event()
+
+        def summarize(_: list[ModelMessage], __: AgentInfo) -> ModelResponse:
+            """Record that the summarizer ran."""
+            summarized.set()
+            return ModelResponse(parts=[TextPart(content="SUMMARY")])
+
+        compaction = _signalling(FunctionModel(summarize))
+        agent = Agent(
+            TestModel(custom_output_text="answer"),
+            instructions="be brief " + "x " * 1_200,
+            capabilities=[compaction],
+        )
+        deps = AgentRunDeps()
+        kinds: list[str] = []
+        async with agent.run_stream_events("current question", deps=deps) as stream:
+            async for event in stream:
+                if isinstance(event, CapabilityEvent):
+                    kinds.append(event.kind)
+        assert "lcore_compaction.compaction_started" not in kinds
+        assert not summarized.is_set()
+        assert deps.context_status == "full"
+
     async def test_history_is_still_compacted(self) -> None:
         """Signalling does not change what the chat model receives."""
         sent: list[list[ModelMessage]] = []
