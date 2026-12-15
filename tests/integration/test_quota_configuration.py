@@ -129,7 +129,7 @@ E2E_EXHAUSTION_LIMITERS = [
     ("cluster_limiter", 1_000_000, 0, "1 day"),
 ]
 E2E_RENEWAL_LIMITERS = [
-    ("user_limiter", 0, 1_000_000, "2 seconds"),
+    ("user_limiter", 0, 1_000_000, "3 seconds"),
     ("cluster_limiter", 1_000_000, 0, "1 day"),
 ]
 
