@@ -79,7 +79,7 @@ def require_context_window_for_active_model(context: Context) -> None:
     under ``inference.context_windows`` for every provider/model pair the e2e
     workflows run against, so the third query crosses the threshold. Without
     an entry the model gets its listed or the 128K default window and the
-    scenario could never reach ``summarized``; that is a configuration problem
+    scenario could never reach ``compacted``; that is a configuration problem
     worth reporting, not a reason to pass quietly.
 
     The one environment where no entry can exist is the vLLM matrix, whose

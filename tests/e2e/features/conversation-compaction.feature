@@ -49,7 +49,7 @@ Feature: Conversation compaction
      {"query": "Some background on my environment first, no need to comment on it. The cluster runs on bare metal in two racks with three control plane nodes and nine worker nodes, all on the same subnet behind a pair of hardware load balancers. Storage is provided by an external Ceph cluster exposed through the CSI driver, with three storage classes for block, file and object access. Ingress is handled by the default router with two replicas pinned to the infra nodes, and TLS certificates are issued by an internal certificate authority and rotated every ninety days. Monitoring uses the built-in Prometheus stack with a remote write to a central Thanos instance, and alerts are routed to an on-call rotation through a webhook receiver. The image registry is the internal one, backed by an object storage bucket, and images are mirrored from an upstream registry once a day by a scheduled job. Upgrades follow the stable channel, one minor version at a time, and are rehearsed on a staging cluster of the same shape a week before production. Backups of etcd are taken hourly and copied off-site nightly. Now the question: what is the name of my cluster and what is the name of my application namespace? Reply with the two names only, separated by a comma.", "model": "{MODEL}", "provider": "{PROVIDER}"}
      """
      Then The status code of the response is 200
-      And The response context_status is "summarized"
+      And The response context_status is "compacted"
       And The response contains following fragments
           | Fragments in LLM response |
           | aurora-prod-7             |
@@ -59,13 +59,13 @@ Feature: Conversation compaction
      {"query": "My database is called green-harbor. Remember that name too and reply with OK only.", "model": "{MODEL}", "provider": "{PROVIDER}"}
      """
      Then The status code of the response is 200
-      And The response context_status is "summarized"
+      And The response context_status is "compacted"
      When I use "query" to ask question with same conversation_id
      """
      {"query": "What is the name of my datacenter, what is the name of the team that owns my namespace, and what is the name of my database? Reply with the three names only, separated by commas.", "model": "{MODEL}", "provider": "{PROVIDER}"}
      """
      Then The status code of the response is 200
-      And The response context_status is "summarized"
+      And The response context_status is "compacted"
       And The response contains following fragments
           | Fragments in LLM response |
       | north-quarry              |
@@ -107,7 +107,7 @@ Feature: Conversation compaction
      Then The status code of the response is 200
       And I wait for the response to be completed
       And The streamed response contains a compaction event before the first token
-      And The streamed response end event has context_status "summarized"
+      And The streamed response end event has context_status "compacted"
 
 
   Scenario: compaction stays off when disabled, even past the threshold
