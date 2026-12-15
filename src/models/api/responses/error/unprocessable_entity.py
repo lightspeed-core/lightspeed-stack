@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from fastapi import status
+from typing_extensions import Self  # noqa: UP035
 
 from models.api.responses.constants import UNPROCESSABLE_CONTENT_DESCRIPTION
 from models.api.responses.error.bases import AbstractErrorResponse
@@ -54,6 +55,17 @@ class UnprocessableEntityResponse(AbstractErrorResponse):
                         ),
                     },
                 },
+                {
+                    "label": "server mode unavailable",
+                    "detail": {
+                        "response": "Server mode is not available",
+                        "cause": (
+                            "This instance has agent step persistence disabled, "
+                            "so it cannot keep chat history. Use mode 'client' "
+                            "and send the full message history with each request."
+                        ),
+                    },
+                },
             ]
         }
     }
@@ -70,4 +82,21 @@ class UnprocessableEntityResponse(AbstractErrorResponse):
             response=response,
             cause=cause,
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
+    @classmethod
+    def server_mode_unavailable(cls) -> Self:
+        """Create a response for AG-UI server mode without agent step persistence.
+
+        Returns:
+            A response telling the client to use client mode instead.
+
+        """
+        return cls(
+            response="Server mode is not available",
+            cause=(
+                "This instance has agent step persistence disabled, so it cannot "
+                "keep chat history. Use mode 'client' and send the full message "
+                "history with each request."
+            ),
         )

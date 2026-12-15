@@ -7,9 +7,11 @@ from fastapi.responses import JSONResponse
 
 from agent.types.errors.mcp import MCPAuthError, MCPError
 from agent.types.errors.output import AgentOutputError, InvalidTextFormatError
+from agui.errors import AGUIError, RunIdConflictError
 from app.exceptions.handlers import register_application_exception_handlers
 from app.exceptions.mappings import (
     agent_output_exception_handler,
+    agui_exception_handler,
     conversation_exception_handler,
     inference_exception_handler,
     knowledge_exception_handler,
@@ -22,6 +24,7 @@ from conversations.display_history.errors import (
 )
 from knowledge.errors import KnowledgeError, KnowledgeSourceNotFoundError
 from models.api.responses.error import (
+    ConflictResponse,
     InternalServerErrorResponse,
     NotFoundResponse,
     UnauthorizedResponse,
@@ -33,7 +36,9 @@ from providers.inference.errors import InferenceError, ProviderNotFoundError
 from tests.unit.app.exceptions.helpers import (
     CONVERSATION_ID,
     PROMPT_ID,
+    RESPONSE_ID,
     UnmappedAgentOutputError,
+    UnmappedAGUIError,
     UnmappedConversationHistoryError,
     UnmappedInferenceError,
     UnmappedKnowledgeError,
@@ -65,6 +70,7 @@ def test_register_application_exception_handlers() -> None:
     assert app.exception_handlers[KnowledgeError] is knowledge_exception_handler
     assert app.exception_handlers[MCPError] is mcp_exception_handler
     assert app.exception_handlers[AgentOutputError] is agent_output_exception_handler
+    assert app.exception_handlers[AGUIError] is agui_exception_handler
 
 
 def test_handler_serializes_mapped_error_like_http_exception() -> None:
@@ -203,6 +209,28 @@ def test_unmapped_prompt_error_is_sanitized() -> None:
     response = prompt_exception_handler(
         http_request(),
         UnmappedPromptError(),
+    )
+    assert b"secret-internal-detail" not in response.body
+    _assert_matches_http_exception(response, InternalServerErrorResponse.generic())
+
+
+def test_agui_handler_serializes_mapped_error_like_http_exception() -> None:
+    """Mapped agui errors become JSON with the same detail envelope as HTTPException."""
+    response = agui_exception_handler(
+        http_request(),
+        RunIdConflictError(RESPONSE_ID),
+    )
+    _assert_matches_http_exception(
+        response,
+        ConflictResponse.run_id(RESPONSE_ID),
+    )
+
+
+def test_unmapped_agui_error_is_sanitized() -> None:
+    """Unmapped agui errors return a generic 500 without internal details."""
+    response = conversation_exception_handler(
+        http_request(),
+        UnmappedAGUIError(),
     )
     assert b"secret-internal-detail" not in response.body
     _assert_matches_http_exception(response, InternalServerErrorResponse.generic())
