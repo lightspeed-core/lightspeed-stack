@@ -39,9 +39,9 @@ from utils.query import (
     validate_model_provider_override,
 )
 from utils.quota_utils import check_tokens_available
-from utils.shields import validate_shield_ids_override
+from utils.shields import get_shields_for_request, validate_shield_ids_override
 from utils.stream_interrupts import register_stream
-from utils.suid import get_suid, normalize_conversation_id
+from utils.suid import get_suid
 
 
 def _prompt(query_request: QueryRequest) -> QueryPrompt:
@@ -146,6 +146,7 @@ async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional
         request.state.authorized_actions,
     )
     validate_shield_ids_override(query_request, configuration)
+    get_shields_for_request(configuration.shields, query_request.shield_ids)
     if query_request.attachments:
         validate_attachments_metadata(query_request.attachments)
 
@@ -170,7 +171,7 @@ async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional
             request_id,
             user_id,
             cancellation_token,
-            normalize_conversation_id(resolved.conversation_id or ""),
+            resolved.conversation_id or "",
         )
 
     return PreparedQueryRun(

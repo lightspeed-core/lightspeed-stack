@@ -126,6 +126,7 @@ async def test_prepare_run_assembles_state(mocker: MockerFixture) -> None:
     mocker.patch("query.handler.prepare.check_tokens_available")
     mocker.patch("query.handler.prepare.validate_model_provider_override")
     mocker.patch("query.handler.prepare.validate_shield_ids_override")
+    mocker.patch("query.handler.prepare.get_shields_for_request", return_value=[])
     validate_attachments = mocker.patch(
         "query.handler.prepare.validate_attachments_metadata"
     )

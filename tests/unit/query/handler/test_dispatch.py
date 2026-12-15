@@ -14,19 +14,31 @@ from utils.mcp.mcp_headers import McpHeaders
 
 
 @pytest.mark.asyncio
-async def test_handle_query_routes_buffered_runs(mocker: MockerFixture) -> None:
-    """Prepared runs go to non_streaming_response when stream is false."""
+@pytest.mark.parametrize(
+    ("stream", "execute_patch", "unused_patch"),
+    [
+        (False, "non_streaming_response", "stream_response"),
+        (True, "stream_response", "non_streaming_response"),
+    ],
+)
+async def test_handle_query_routes_by_stream_flag(
+    mocker: MockerFixture,
+    stream: bool,
+    execute_patch: str,
+    unused_patch: str,
+) -> None:
+    """Prepared runs go to stream_response or non_streaming_response by stream flag."""
     prepared = make_prepared()
     prepare = mocker.patch(
         "query.handler.dispatch.prepare_run",
         new=mocker.AsyncMock(return_value=prepared),
     )
     execute = mocker.patch(
-        "query.handler.dispatch.non_streaming_response",
+        f"query.handler.dispatch.{execute_patch}",
         new=mocker.AsyncMock(return_value="result"),
     )
     unused = mocker.patch(
-        "query.handler.streaming.stream_response", new=mocker.AsyncMock()
+        f"query.handler.dispatch.{unused_patch}", new=mocker.AsyncMock()
     )
 
     request = http_request()
@@ -40,7 +52,7 @@ async def test_handle_query_routes_buffered_runs(mocker: MockerFixture) -> None:
         MOCK_AUTH,
         mcp_headers,
         root_span,
-        stream=False,
+        stream=stream,
     )
 
     assert result == "result"

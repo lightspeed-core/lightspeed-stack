@@ -9,7 +9,6 @@ from pydantic_ai.messages import UserContent
 from agent.execution.prepared import AgentRun, PreparedRun
 from models.api.requests import QueryRequest
 from query.projector import QueryEventStream
-from utils.suid import normalize_conversation_id
 
 type QueryPrompt = str | list[UserContent]
 type QueryAgentRun = AgentRun[QueryEventStream]
@@ -36,7 +35,7 @@ class PreparedQueryRun(PreparedRun):  # pylint: disable=too-many-instance-attrib
 
     @property
     def client_conversation_id(self) -> str:
-        """Conversation id without a ``conv_`` prefix, or empty when unset."""
+        """Conversation id returned to the client, or empty when unset."""
         if self.resolved.conversation_id is None:
             return ""
-        return normalize_conversation_id(self.resolved.conversation_id)
+        return self.resolved.conversation_id

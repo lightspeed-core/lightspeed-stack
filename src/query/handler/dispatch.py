@@ -12,6 +12,7 @@ from models.api.requests import QueryRequest
 from models.api.responses.successful import QueryResponse
 from query.handler.prepare import prepare_run
 from query.handler.query import non_streaming_response
+from query.handler.streaming import stream_response
 from utils.mcp.mcp_headers import McpHeaders
 
 
@@ -76,7 +77,5 @@ async def handle_query(  # pylint: disable=too-many-arguments,too-many-positiona
         ),
     )
     if stream:
-        raise NotImplementedError(
-            "Streaming is provided by query.handler.streaming in the stacked PR."
-        )
+        return await stream_response(prepared)
     return await non_streaming_response(prepared)
