@@ -397,12 +397,13 @@ class TestUnprocessableEntityResponse:
 
         # Verify example count matches schema examples count
         assert len(examples) == expected_count
-        assert expected_count == 6
+        assert expected_count == 7
 
         # Verify all labeled examples are present
         assert "invalid format" in examples
         assert "missing attributes" in examples
         assert "invalid value" in examples
+        assert "unknown tool call" in examples
         assert "saved prompt invalid" in examples
         assert "saved prompt limit" in examples
 

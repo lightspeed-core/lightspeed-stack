@@ -3,12 +3,12 @@
 from pathlib import Path
 
 import pytest
-from pydantic_ai_harness.step_persistence import (
-    SqliteStepStore,
-    StepPersistence,
-)
+from pydantic_ai_harness.step_persistence import SqliteStepStore
 
 from conversations.agent_history.service import AgentHistoryService
+from conversations.agent_history.step_persistence import (
+    DeferredAwareStepPersistence,
+)
 from models.config import (
     AgentStepPersistenceNoopConfiguration,
     AgentStepPersistenceSqliteConfiguration,
@@ -43,5 +43,5 @@ def test_initialize_sqlite_uses_configured_path(tmp_path: Path) -> None:
     assert isinstance(store, SqliteStepStore)
     assert store._database == db_path.resolve()
     assert service.step_persistence is not None
-    assert isinstance(service.step_persistence, StepPersistence)
+    assert isinstance(service.step_persistence, DeferredAwareStepPersistence)
     assert service.step_persistence.store is store

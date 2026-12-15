@@ -10,6 +10,7 @@ from agui.errors import (
     RunIdConflictError,
     RunThreadMismatchError,
     ServerModeUnavailableError,
+    UnknownToolCallError,
 )
 from app.exceptions.base import module_exception_handler
 from models.api.responses.error import ConflictResponse, UnprocessableEntityResponse
@@ -35,12 +36,20 @@ def _run_thread_mismatch(
     return ConflictResponse.run_thread(str(exc))
 
 
+def _unknown_tool_call(
+    _request: Request, exc: UnknownToolCallError
+) -> UnprocessableEntityResponse:
+    """Build HTTP 422 when a tool result answers no known tool call."""
+    return UnprocessableEntityResponse.unknown_tool_call(exc.tool_call_ids)
+
+
 AGUI_HTTP_MAPPINGS: Final[
     dict[type[AGUIError], Callable[..., AbstractErrorResponse]]
 ] = {
     ServerModeUnavailableError: _server_mode_unavailable,
     RunIdConflictError: _run_id_conflict,
     RunThreadMismatchError: _run_thread_mismatch,
+    UnknownToolCallError: _unknown_tool_call,
 }
 
 agui_exception_handler = module_exception_handler(AGUI_HTTP_MAPPINGS)

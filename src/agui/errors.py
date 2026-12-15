@@ -26,6 +26,21 @@ class RunIdConflictError(AGUIError):
         super().__init__(f"Run {run_id} already exists")
 
 
+class UnknownToolCallError(AGUIError):
+    """A tool result in the run input answers no known, unanswered tool call.
+
+    A tool result must answer a tool call sent earlier in the same request
+    or, in server mode, a stored tool call that has no result yet.
+    """
+
+    def __init__(self, tool_call_ids: list[str]) -> None:
+        """Store the tool call ids that could not be matched."""
+        self.tool_call_ids = tool_call_ids
+        super().__init__(
+            "Tool results reference unknown tool calls: " + ", ".join(tool_call_ids)
+        )
+
+
 class RunThreadMismatchError(AGUIError):
     """The requested thread cannot continue from the requested parent run."""
 

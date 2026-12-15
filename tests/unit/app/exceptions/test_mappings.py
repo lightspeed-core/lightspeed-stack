@@ -15,6 +15,7 @@ from agui.errors import (
     RunIdConflictError,
     RunThreadMismatchError,
     ServerModeUnavailableError,
+    UnknownToolCallError,
 )
 from app.exceptions.mappings.agent_output import AGENT_OUTPUT_HTTP_MAPPINGS
 from app.exceptions.mappings.agui import AGUI_HTTP_MAPPINGS
@@ -425,8 +426,18 @@ AGUI_RUN_THREAD_MISMATCH = RunThreadMismatchError(
             ConflictResponse.run_thread(str(AGUI_RUN_THREAD_MISMATCH)),
             409,
         ),
+        (
+            UnknownToolCallError(["call_1", "call_2"]),
+            UnprocessableEntityResponse.unknown_tool_call(["call_1", "call_2"]),
+            422,
+        ),
     ],
-    ids=["server_mode_unavailable", "run_id_conflict", "run_thread_mismatch"],
+    ids=[
+        "server_mode_unavailable",
+        "run_id_conflict",
+        "run_thread_mismatch",
+        "unknown_tool_call",
+    ],
 )
 def test_agui_mapping_matches_api_contract(
     exc: AGUIError, expected: AbstractErrorResponse, status_code: int

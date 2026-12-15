@@ -66,6 +66,17 @@ class UnprocessableEntityResponse(AbstractErrorResponse):
                         ),
                     },
                 },
+                {
+                    "label": "unknown tool call",
+                    "detail": {
+                        "response": "Unknown tool call",
+                        "cause": (
+                            "Tool results reference unknown tool calls: call_123. "
+                            "A tool result must answer a tool call that has no "
+                            "result yet."
+                        ),
+                    },
+                },
             ]
         }
     }
@@ -98,5 +109,25 @@ class UnprocessableEntityResponse(AbstractErrorResponse):
                 "This instance has agent step persistence disabled, so it cannot "
                 "keep chat history. Use mode 'client' and send the full message "
                 "history with each request."
+            ),
+        )
+
+    @classmethod
+    def unknown_tool_call(cls, tool_call_ids: list[str]) -> Self:
+        """Create a response for AG-UI tool results with no matching tool call.
+
+        Parameters:
+            tool_call_ids: Ids of the tool results that matched no tool call.
+
+        Returns:
+            A response naming the unmatched tool call ids.
+
+        """
+        return cls(
+            response="Unknown tool call",
+            cause=(
+                "Tool results reference unknown tool calls: "
+                f"{', '.join(tool_call_ids)}. A tool result must answer a tool "
+                "call that has no result yet."
             ),
         )
