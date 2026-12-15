@@ -10,7 +10,14 @@ from agent.types.errors.mcp import (
     MCPHealthError,
 )
 from agent.types.errors.output import AgentOutputError, InvalidTextFormatError
+from agui.errors import (
+    AGUIError,
+    RunIdConflictError,
+    RunThreadMismatchError,
+    ServerModeUnavailableError,
+)
 from app.exceptions.mappings.agent_output import AGENT_OUTPUT_HTTP_MAPPINGS
+from app.exceptions.mappings.agui import AGUI_HTTP_MAPPINGS
 from app.exceptions.mappings.conversations import CONVERSATION_HTTP_MAPPINGS
 from app.exceptions.mappings.inference import INFERENCE_HTTP_MAPPINGS
 from app.exceptions.mappings.knowledge import KNOWLEDGE_HTTP_MAPPINGS
@@ -57,6 +64,7 @@ from tests.unit.app.exceptions.helpers import (
     RESPONSE_ID,
     USER_ID,
     UnmappedAgentOutputError,
+    UnmappedAGUIError,
     UnmappedConversationHistoryError,
     UnmappedInferenceError,
     UnmappedKnowledgeError,
@@ -395,3 +403,47 @@ def test_agent_output_exact_type_lookup_skips_unmapped_types(
 ) -> None:
     """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
     assert exc_type not in AGENT_OUTPUT_HTTP_MAPPINGS
+
+
+AGUI_THREAD_ID = "123e4567-e89b-12d3-a456-426614174000"
+AGUI_RUN_THREAD_MISMATCH = RunThreadMismatchError(
+    AGUI_THREAD_ID, RESPONSE_ID, "parent is not the tip"
+)
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected", "status_code"),
+    [
+        (
+            ServerModeUnavailableError(),
+            UnprocessableEntityResponse.server_mode_unavailable(),
+            422,
+        ),
+        (RunIdConflictError(RESPONSE_ID), ConflictResponse.run_id(RESPONSE_ID), 409),
+        (
+            AGUI_RUN_THREAD_MISMATCH,
+            ConflictResponse.run_thread(str(AGUI_RUN_THREAD_MISMATCH)),
+            409,
+        ),
+    ],
+    ids=["server_mode_unavailable", "run_id_conflict", "run_thread_mismatch"],
+)
+def test_agui_mapping_matches_api_contract(
+    exc: AGUIError, expected: AbstractErrorResponse, status_code: int
+) -> None:
+    """Each mapped AG-UI exception rebuilds the matching OpenAPI error model."""
+    actual = AGUI_HTTP_MAPPINGS[type(exc)](http_request("POST"), exc)
+    assert actual.model_dump() == expected.model_dump()
+    assert actual.status_code == status_code
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [AGUIError, UnmappedAGUIError],
+    ids=["base", "unmapped_subclass"],
+)
+def test_agui_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[AGUIError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in AGUI_HTTP_MAPPINGS

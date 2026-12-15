@@ -397,7 +397,7 @@ class TestUnprocessableEntityResponse:
 
         # Verify example count matches schema examples count
         assert len(examples) == expected_count
-        assert expected_count == 5
+        assert expected_count == 6
 
         # Verify all labeled examples are present
         assert "invalid format" in examples
