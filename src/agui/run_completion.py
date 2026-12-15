@@ -1,11 +1,13 @@
 """Work done after an AG-UI agent run completes (token accounting)."""
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 import psycopg2
 from pydantic_ai import AgentRunResult
+from pydantic_ai.messages import ModelMessage
 from sqlalchemy.exc import SQLAlchemyError
 
 from configuration import configuration
@@ -58,6 +60,7 @@ def _record_agentic_turn(
     conversation_id: str,
     turn_number: int,
     deps: AgentRunDeps,
+    input_messages: Sequence[ModelMessage],
 ) -> None:
     """Save the agentic display turn for a persisted server-mode run.
 
@@ -72,15 +75,23 @@ def _record_agentic_turn(
         conversation_id: Conversation that owns the turn (prefix optional).
         turn_number: Turn number returned when the ``UserTurn`` was saved.
         deps: Per-run collector the agent's capabilities filled during the run.
+        input_messages: Client messages sent with the run, shown as the
+            turn's input.
 
     """
     try:
-        store_agentic_turn(conversation_id, turn_number, run_result, deps)
+        store_agentic_turn(
+            conversation_id,
+            turn_number,
+            run_result,
+            deps,
+            input_messages=input_messages,
+        )
     except ConversationHistoryDatabaseError:
         logger.exception("Error persisting agentic turn; skipping agentic history")
 
 
-def record_run_persistence(
+def record_run_persistence(  # pylint: disable=too-many-arguments
     run_result: AgentRunResult[Any],
     *,
     user_id: str,
@@ -89,6 +100,7 @@ def record_run_persistence(
     deps: AgentRunDeps,
     provider_id: str,
     model_id: str,
+    input_messages: Sequence[ModelMessage],
 ) -> None:
     """Save the display-history conversation and turns for a server-mode run.
 
@@ -112,6 +124,10 @@ def record_run_persistence(
             conversation and turn rows.
         model_id: Resolved model id the run used, stored on the
             conversation and turn rows.
+        input_messages: Client messages sent with the run. The AG-UI adapter
+            passes them to the agent as message history rather than as a
+            prompt, so ``run_result.new_messages()`` leaves them out; they
+            are stored as the turn's input.
 
     """
     if resolved_run.conversation_id is None:
@@ -138,4 +154,5 @@ def record_run_persistence(
         conversation_id=resolved_run.conversation_id,
         turn_number=turn_number,
         deps=deps,
+        input_messages=input_messages,
     )

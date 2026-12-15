@@ -66,6 +66,7 @@ def run_agui_stream(
                 deps=run_deps,
                 provider_id=provider_id,
                 model_id=model_id,
+                input_messages=adapter.messages,
             )
 
     if resolved_run is None:

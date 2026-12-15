@@ -115,9 +115,14 @@ def test_client_mode_completion_records_usage_only(mocker: MockerFixture) -> Non
 def test_server_mode_completion_records_usage_and_persists(
     mocker: MockerFixture,
 ) -> None:
-    """On completion in server mode, usage is recorded and the run persisted."""
+    """On completion in server mode, usage is recorded and the run persisted.
+
+    The client's messages are passed as the turn's input, because the adapter
+    sends them to the agent as history and ``new_messages()`` leaves them out.
+    """
     record_usage, record_persistence = _patch(mocker)
     adapter = mocker.Mock()
+    adapter.messages = [ModelRequest(parts=[UserPromptPart(content="new question")])]
     run_result = mocker.Mock()
     resolved_run = _resolved_run(f"conv_{CONVERSATION_UUID}")
 
@@ -134,4 +139,5 @@ def test_server_mode_completion_records_usage_and_persists(
         deps=kwargs["deps"],
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
+        input_messages=adapter.messages,
     )
