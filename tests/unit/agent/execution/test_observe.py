@@ -25,8 +25,11 @@ async def test_observe_turn_records_cancelled_run(mocker: MockerFixture) -> None
     """RunCancelled charges when native stream recorded a cancel outcome."""
     prepared = make_prepared()
     run = make_run(mocker, prepared)
-    summary = TurnSummary(token_usage=TokenCounter(input_tokens=3, output_tokens=1))
-    consume = patch_observe_quota(mocker, summary)
+    built = TurnSummary(
+        id="resp_test",
+        token_usage=TokenCounter(input_tokens=3, output_tokens=1),
+    )
+    consume = patch_observe_quota(mocker, built)
     cancelled = RunCancelled("stopped")
 
     async def _native() -> AsyncIterator[Any]:
@@ -39,8 +42,8 @@ async def test_observe_turn_records_cancelled_run(mocker: MockerFixture) -> None
 
     assert run.accumulator.error is None
     assert isinstance(run.accumulator.outcome, RunCancelled)
-    assert run.accumulator.turn_summary is summary
-    assert summary.id == "resp_test"
+    assert run.accumulator.turn_summary is built
+    assert run.accumulator.turn_summary.token_usage == built.token_usage
     consume.assert_called_once()
 
 

@@ -139,6 +139,15 @@ class TestGetAgentFinishReason:
 
         assert get_agent_finish_reason(response) == AgentFinishReason.SUCCESS
 
+    def test_returns_success_for_tool_call(self) -> None:
+        """Test tool_call finish reason maps to SUCCESS on a completed run."""
+        response = ModelResponse(
+            parts=[TextPart(content="")],
+            finish_reason="tool_call",
+        )
+
+        assert get_agent_finish_reason(response) == AgentFinishReason.SUCCESS
+
     def test_returns_length_finish_reason(self) -> None:
         """Test length finish reason is preserved."""
         response = ModelResponse(
