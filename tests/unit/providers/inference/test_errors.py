@@ -4,6 +4,8 @@ import pytest
 
 from models.config import InferenceProviderEntryBase
 from providers.inference.errors import (
+    DefaultModelNotAvailableError,
+    InferenceError,
     ModelDiscoveryError,
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
@@ -12,6 +14,19 @@ from providers.inference.errors import (
 )
 from providers.inference.types import ModelType
 from tests.unit.providers.inference._helpers import FakeInferenceProvider
+
+
+def test_request_time_errors_inherit_inference_error() -> None:
+    """Mapped request-time errors share InferenceError; startup errors do not."""
+    for error_type in (
+        ModelNotAvailableError,
+        ModelTypeNotSupportedError,
+        ProviderNotFoundError,
+        NoModelConfiguredError,
+    ):
+        assert issubclass(error_type, InferenceError)
+    assert not issubclass(DefaultModelNotAvailableError, InferenceError)
+    assert not issubclass(ModelDiscoveryError, InferenceError)
 
 
 def test_model_not_available_error_message_and_attributes() -> None:

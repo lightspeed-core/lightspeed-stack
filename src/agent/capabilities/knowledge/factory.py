@@ -13,11 +13,7 @@ from knowledge.registry import KnowledgeSourceRegistry
 from knowledge.sources.base import KnowledgeSource
 from knowledge.sources.okp import OkpKnowledgeSource
 from log import get_logger
-from providers.inference.errors import (
-    ModelNotAvailableError,
-    ModelTypeNotSupportedError,
-    ProviderNotFoundError,
-)
+from providers.inference.errors import InferenceError
 from providers.inference.registry import ProviderRegistry
 
 logger = get_logger(__name__)
@@ -122,11 +118,7 @@ def _get_reranker() -> Optional[CrossEncoder]:
             reranker.provider,
             reranker.model,
         )
-    except (
-        ProviderNotFoundError,
-        ModelNotAvailableError,
-        ModelTypeNotSupportedError,
-    ) as exc:
+    except InferenceError as exc:
         logger.warning(
             "Could not resolve cross-encoder for reranking "
             "(provider=%s model=%s): %s",

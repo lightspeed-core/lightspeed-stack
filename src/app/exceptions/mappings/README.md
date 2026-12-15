@@ -12,3 +12,7 @@ Map conversation history domain errors to OpenAPI HTTP error bodies.
 
 Map prompt domain errors to OpenAPI HTTP error bodies.
 
+## [inference.py](inference.py)
+
+Map inference provider domain errors to OpenAPI HTTP error bodies.
+
