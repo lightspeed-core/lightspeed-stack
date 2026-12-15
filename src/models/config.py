@@ -949,9 +949,9 @@ class VllmOAuthConfiguration(ConfigurationBase):
 
         """
         if value not in constants.SUPPORTED_OAUTH_GRANT_TYPES:
+            supported = ", ".join(constants.SUPPORTED_OAUTH_GRANT_TYPES)
             raise ValueError(
-                f"Unsupported grant_type '{value}'. "
-                f"Supported: {constants.SUPPORTED_OAUTH_GRANT_TYPES}"
+                f"Unsupported grant_type '{value}'. Supported: {supported}"
             )
         return value
 
@@ -981,9 +981,9 @@ class VllmOAuthConfiguration(ConfigurationBase):
 
         """
         if value not in constants.SUPPORTED_OAUTH_CLIENT_AUTH_METHODS:
+            supported = ", ".join(constants.SUPPORTED_OAUTH_CLIENT_AUTH_METHODS)
             raise ValueError(
-                f"Unsupported client_auth_method '{value}'. Supported: "
-                f"{constants.SUPPORTED_OAUTH_CLIENT_AUTH_METHODS}"
+                f"Unsupported client_auth_method '{value}'. Supported: {supported}"
             )
         return value
 

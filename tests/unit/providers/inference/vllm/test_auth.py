@@ -211,13 +211,14 @@ def test_parse_expires_in(value: Any, expected: Optional[int]) -> None:
     ("ttl", "expected"),
     [
         (3600, 2700),
-        (120, 60),
-        (60, 0),
-        (30, 0),
+        (200, 140),
+        (100, 50),
+        (60, 30),
+        (1, 0.5),
     ],
 )
 def test_compute_refresh_delay(ttl: int, expected: float) -> None:
-    """compute_refresh_delay applies the lifetime ratio and leeway seconds."""
+    """compute_refresh_delay applies the ratio, leeway, and floor rules."""
     assert compute_refresh_delay(ttl) == expected
 
 
@@ -292,6 +293,61 @@ async def test_refresh_at_or_after_triggers_fetch(
 
     assert len(token_endpoint.requests) == 2
     assert vllm_record[-1] == "Bearer token-2"
+
+
+@pytest.mark.asyncio
+async def test_valid_cached_token_does_not_wait_for_refresh(
+    tracked_clients: list[httpx2.AsyncClient],
+    clock: FakeClock,
+) -> None:
+    """A valid cached token is used while a refresh is in progress.
+
+    Request A starts a refresh whose token fetch blocks on the token
+    endpoint. Request B, inside the refresh window with the token still
+    valid, completes on the cached token without waiting and without a
+    new token request. When A's fetch completes, A sends the new token.
+    """
+    release = asyncio.Event()
+    entered = asyncio.Event()
+    token_calls: list[httpx2.Request] = []
+
+    async def blocking_token_handler(request: httpx2.Request) -> httpx2.Response:
+        token_calls.append(request)
+        if len(token_calls) == 1:
+            return token_json(access_token="token-1")
+        entered.set()
+        await release.wait()
+        return token_json(access_token="token-2")
+
+    auth = OAuthClientCredentialsAuth("vllm-test", oauth_config())
+    auth._client = httpx2.AsyncClient(
+        transport=httpx2.MockTransport(blocking_token_handler)
+    )
+    tracked_clients.append(auth._client)
+    vllm_record: list[str] = []
+    client = httpx2.AsyncClient(
+        auth=auth,
+        transport=make_vllm_transport(vllm_record, always_ok),
+    )
+    tracked_clients.append(client)
+    await client.get(VLLM_URL)
+
+    # Refresh window opens at 3700. The token is still valid until 4600.
+    clock.now = 3700.0
+    request_a = asyncio.create_task(client.get(VLLM_URL))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        assert auth._lock.locked()
+        response_b = await asyncio.wait_for(client.get(VLLM_URL), timeout=5)
+        assert response_b.status_code == 200
+        assert vllm_record[-1] == "Bearer token-1"
+        assert len(token_calls) == 2
+    finally:
+        release.set()
+        response_a = await asyncio.wait_for(request_a, timeout=5)
+    assert response_a.status_code == 200
+    assert vllm_record[-1] == "Bearer token-2"
+    assert len(token_calls) == 2
 
 
 @pytest.mark.asyncio

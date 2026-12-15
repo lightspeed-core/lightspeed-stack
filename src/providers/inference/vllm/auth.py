@@ -21,6 +21,8 @@ logger = get_logger(__name__)
 
 TOKEN_REQUEST_TIMEOUT: Final[httpx2.Timeout] = httpx2.Timeout(10.0)
 REFRESH_LIFETIME_RATIO: Final[float] = 0.75
+# Lower bound for the refresh delay, as a fraction of the token lifetime.
+REFRESH_MIN_LIFETIME_RATIO: Final[float] = 0.5
 REFRESH_LEEWAY_SECONDS: Final[int] = 60
 
 
@@ -53,8 +55,10 @@ def compute_refresh_delay(ttl: int) -> float:
 
     The delay is REFRESH_LIFETIME_RATIO of the lifetime, and the refresh
     happens at least REFRESH_LEEWAY_SECONDS before expiry when the
-    lifetime allows it. A lifetime at or below REFRESH_LEEWAY_SECONDS
-    gives a delay of zero, so every request fetches a new token.
+    lifetime allows it. The delay never drops below
+    REFRESH_MIN_LIFETIME_RATIO of the lifetime, so even short-lived
+    tokens keep a fresh window and requests do not each fetch a new
+    token.
 
     Parameters:
         ttl: Token lifetime in seconds.
@@ -63,9 +67,9 @@ def compute_refresh_delay(ttl: int) -> float:
         Seconds after a fetch at which the next fetch happens.
 
     """
-    return min(
-        REFRESH_LIFETIME_RATIO * ttl,
-        max(ttl - REFRESH_LEEWAY_SECONDS, 0),
+    return max(
+        min(REFRESH_LIFETIME_RATIO * ttl, ttl - REFRESH_LEEWAY_SECONDS),
+        REFRESH_MIN_LIFETIME_RATIO * ttl,
     )
 
 
@@ -195,10 +199,13 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
     async def _get_token(self) -> str:
         """Return a valid bearer token, fetching or refreshing as needed.
 
-        A failed fetch falls back to the cached token only while that
-        token is still valid. The clock is read again after the failed
-        fetch, because a fetch can take long enough for the token to
-        expire meanwhile.
+        A request that arrives while a fetch is in progress uses the
+        cached token without waiting, as long as that token has not
+        expired. Without a cached token, requests wait for the fetch in
+        progress and share its result. A failed fetch falls back to the
+        cached token only while that token is still valid. The clock is
+        read again after the failed fetch, because a fetch can take long
+        enough for the token to expire meanwhile.
 
         Returns:
             A bearer token to send to the vLLM endpoint.
@@ -209,6 +216,12 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
 
         """
         if self._token is not None and time.monotonic() < self._refresh_at:
+            return self._token.get_secret_value()
+        if (
+            self._lock.locked()
+            and self._token is not None
+            and time.monotonic() < self._expires_at
+        ):
             return self._token.get_secret_value()
         async with self._lock:
             now = time.monotonic()

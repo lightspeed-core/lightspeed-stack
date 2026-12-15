@@ -162,8 +162,8 @@ LCORE fetches a token lazily, on the first outbound vLLM request:
 
 When the token endpoint returns `expires_in`, LCORE refreshes the token on
 the first request after 75 percent of the lifetime has elapsed, or 60
-seconds before expiry, whichever comes first. A lifetime of 60 seconds or
-less means every request fetches a new token.
+seconds before expiry, whichever comes first. The refresh never happens
+before half the lifetime has elapsed.
 
 `expires_in` may be an integer or a numeric string. When it is missing or
 invalid, LCORE disables proactive refresh, and a 401 from vLLM is then the
@@ -173,11 +173,11 @@ A 401 from vLLM triggers one refresh and one retry with the new token.
 The request fails after a second 401.
 
 Concurrent requests share one token fetch: a request that needs a token
-waits for a fetch already in progress and then reuses the result while
-the new token is still fresh. A token with an `expires_in` of 60 seconds
-or less has no fresh window, so each request after that fetches a new
-token. The token request timeout is 10 seconds per phase (connect, read,
-write, pool), so a request can wait longer than 10 seconds in total.
+waits for a fetch already in progress and reuses the result. While the
+cached token is still valid, requests don't wait for a refresh in
+progress; they use the cached token. The token request timeout is 10
+seconds per phase (connect, read, write, pool), so a request can wait
+longer than 10 seconds in total.
 
 # Failure behavior
 
@@ -187,7 +187,7 @@ write, pool), so a request can wait longer than 10 seconds in total.
 | Token endpoint fails, `skip_model_discovery: true` | LCORE starts. The first inference request fails. The next request tries again. |
 | Refresh fails while the cached token is still valid | LCORE logs a warning and uses the cached token. The next request tries to refresh again. |
 | Refresh fails after the token expired | The request fails and LCORE returns a 503. |
-| Token endpoint hangs | Each request in the refresh window waits for the token request, up to the timeout for each phase, and requests queue behind each other. |
+| Token endpoint hangs | Only the request doing the refresh waits for the token request, up to the timeout for each phase. Other requests keep using the cached token while it is valid. After the token expires, requests wait for the token request and fail if it fails. |
 | vLLM returns 401 with a valid-looking token | One forced refresh and one retry. |
 | Gateway recovers | The next request's refresh succeeds. No restart needed. |
 
