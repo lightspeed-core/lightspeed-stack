@@ -29,7 +29,7 @@ from tests.integration._quota_helpers import (
     spend,
 )
 
-CONFIGURATION_DIR = Path(__file__).parent.parent / "configuration"
+CONFIGURATION_DIR = Path(__file__).parent / "configuration"
 QUOTA_CONFIG = CONFIGURATION_DIR / "lightspeed-stack-quota-sqlite.yaml"
 E2E_CONFIGURATION_DIR = Path(__file__).parent.parent / "e2e" / "configuration"
 

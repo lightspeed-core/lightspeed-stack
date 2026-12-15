@@ -12,7 +12,9 @@ class TestGlobalExceptionMiddlewareIntegration:  # pylint: disable=too-few-publi
 
     def test_middleware_catches_unexpected_exception_in_endpoint(self) -> None:
         """Test that middleware catches unexpected exceptions from endpoints."""
-        configuration_filename = "tests/configuration/lightspeed-stack-proper-name.yaml"
+        configuration_filename = (
+            "tests/integration/configuration/lightspeed-stack-proper-name.yaml"
+        )
         cfg = configuration
         cfg.load_configuration(configuration_filename)
         from app.main import app  # pylint: disable=C0415

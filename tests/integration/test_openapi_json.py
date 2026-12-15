@@ -56,7 +56,9 @@ def _load_openapi_spec_from_url() -> dict[str, Any]:
         dict[str, Any]: The parsed OpenAPI specification as a dictionary.
 
     """
-    configuration_filename = "tests/configuration/lightspeed-stack-proper-name.yaml"
+    configuration_filename = (
+        "tests/integration/configuration/lightspeed-stack-proper-name.yaml"
+    )
     cfg = configuration
     cfg.load_configuration(configuration_filename)
     import app.main as app_main  # pylint: disable=C0415
