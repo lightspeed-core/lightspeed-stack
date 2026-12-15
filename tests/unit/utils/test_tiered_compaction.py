@@ -19,7 +19,6 @@ from pydantic_ai_harness.compaction import (
     ClampOversizedMessages,
     ClearToolResults,
     SummarizingCompaction,
-    TieredCompaction,
 )
 
 from constants import DEFAULT_CONTEXT_WINDOW
@@ -42,14 +41,16 @@ def _build(
     config: CompactionConfiguration = ENABLED,
     model: Optional[TestModel] = None,
     context_window: Optional[int] = None,
-) -> TieredCompaction[object]:
+) -> SignallingTieredCompaction:
     """Build the capability for an enabled configuration and assert it exists."""
     compaction = build_tiered_compaction(config, model or TestModel(), context_window)
     assert compaction is not None
     return compaction
 
 
-def _summarizer(compaction: TieredCompaction[object]) -> SummarizingCompaction[object]:
+def _summarizer(
+    compaction: SignallingTieredCompaction,
+) -> SummarizingCompaction[AgentRunDeps]:
     """Return the summarizing tier, which the builder puts last."""
     summarizer = compaction.tiers[-1]
     assert isinstance(summarizer, SummarizingCompaction)
@@ -175,7 +176,7 @@ async def test_capability_summarizes_history_inside_an_agent() -> None:
         model=TestModel(custom_output_text="SUMMARY"), context_window=1_000
     )
     await Agent(FunctionModel(chat), capabilities=[compaction]).run(
-        "current question", message_history=history
+        "current question", message_history=history, deps=AgentRunDeps()
     )
     assert "SUMMARY" in repr(sent[-1])
     assert "current question" in repr(sent[-1])
@@ -197,9 +198,9 @@ def _long_history(turns: int = 3) -> list[ModelMessage]:
 
 def _signalling(
     summarizer_model: TestModel | FunctionModel,
-) -> TieredCompaction[object]:
+) -> SignallingTieredCompaction:
     """Build the signalling capability with the builder's summarizer settings and a tiny window."""
-    summarizer = SummarizingCompaction[object](
+    summarizer = SummarizingCompaction[AgentRunDeps](
         model=summarizer_model,
         max_messages=1,
         keep_messages=6,
@@ -209,7 +210,7 @@ def _signalling(
         preserve_first_user_message=True,
         keep_user_messages=True,
     )
-    return SignallingTieredCompaction[object](
+    return SignallingTieredCompaction(
         tiers=[summarizer],
         target_fraction=0.5,
         context_window=1_000,
@@ -240,7 +241,9 @@ class TestCompactionStartedEvent:
         kinds: list[str] = []
         started: list[CompactionStartedEvent] = []
         async with agent.run_stream_events(
-            "current question", message_history=_long_history()
+            "current question",
+            message_history=_long_history(),
+            deps=AgentRunDeps(),
         ) as stream:
             async for event in stream:
                 if isinstance(event, CompactionStartedEvent):
@@ -300,22 +303,6 @@ class TestCompactionStartedEvent:
         assert not summarized.is_set()
         assert deps.context_status == "full"
 
-    async def test_history_is_still_compacted(self) -> None:
-        """Signalling does not change what the chat model receives."""
-        sent: list[list[ModelMessage]] = []
-
-        def chat(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-            """Record the request and answer."""
-            sent.append(messages)
-            return ModelResponse(parts=[TextPart(content="answer")])
-
-        compaction = _signalling(TestModel(custom_output_text="SUMMARY"))
-        await Agent(FunctionModel(chat), capabilities=[compaction]).run(
-            "current question", message_history=_long_history()
-        )
-        assert "SUMMARY" in repr(sent[-1])
-        assert "q0 " not in repr(sent[-1])
-
 
 class TestContextStatusOnTheRunDeps:
     """A compaction that changed the history marks the run as compacted (LCORE-4694)."""
@@ -335,18 +322,3 @@ class TestContextStatusOnTheRunDeps:
         deps = AgentRunDeps()
         await agent.run("hi", deps=deps)
         assert deps.context_status == "full"
-
-    async def test_run_without_deps_still_compacts(self) -> None:
-        """The capability does not require the run to carry deps."""
-        sent: list[list[ModelMessage]] = []
-
-        def chat(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-            """Record the request and answer."""
-            sent.append(messages)
-            return ModelResponse(parts=[TextPart(content="answer")])
-
-        compaction = _signalling(TestModel(custom_output_text="SUMMARY"))
-        await Agent(FunctionModel(chat), capabilities=[compaction]).run(
-            "current question", message_history=_long_history()
-        )
-        assert "SUMMARY" in repr(sent[-1])

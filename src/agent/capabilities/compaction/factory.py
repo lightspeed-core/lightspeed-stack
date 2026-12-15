@@ -6,6 +6,7 @@ from pydantic_ai_harness.compaction import TieredCompaction
 
 from agent.types.settings import CompactionSettings
 from configuration import configuration
+from models.common.agents import AgentRunDeps
 from providers.inference.errors import (
     ModelNotAvailableError,
     ModelTypeNotSupportedError,
@@ -20,7 +21,9 @@ class CompactionFactory:  # pylint: disable=too-few-public-methods
     """Factory for building compaction capabilities."""
 
     @staticmethod
-    def build_capability(settings: CompactionSettings) -> Optional[TieredCompaction]:
+    def build_capability(
+        settings: CompactionSettings,
+    ) -> Optional[TieredCompaction[AgentRunDeps]]:
         """Build a tiered compaction capability from compaction settings.
 
         Disabled settings and models that cannot be resolved produce no
