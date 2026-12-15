@@ -11773,6 +11773,13 @@
                 "title": "AgentProvider",
                 "description": "Represents the service provider of an agent."
             },
+            "AgentRunContextStatus": {
+                "type": "string",
+                "enum": [
+                    "full",
+                    "compacted"
+                ]
+            },
             "AgentSkill": {
                 "properties": {
                     "description": {
@@ -13895,13 +13902,6 @@
                         },
                         "label": "saved prompt"
                     }
-                ]
-            },
-            "ContextStatus": {
-                "type": "string",
-                "enum": [
-                    "full",
-                    "summarized"
                 ]
             },
             "ConversationDeleteResponse": {
@@ -19807,12 +19807,12 @@
                         ]
                     },
                     "context_status": {
-                        "$ref": "#/components/schemas/ContextStatus",
-                        "description": "Context status: \"full\" (no compaction) or \"summarized\" (older turns replaced by a summary)",
+                        "$ref": "#/components/schemas/AgentRunContextStatus",
+                        "description": "Whether agent history for this run was sent in full or compacted into a summary of older turns.",
                         "default": "full",
                         "examples": [
                             "full",
-                            "summarized"
+                            "compacted"
                         ]
                     },
                     "input_tokens": {
@@ -19873,7 +19873,7 @@
                     "response"
                 ],
                 "title": "QueryResponse",
-                "description": "Model representing LLM response to a query.\n\nAttributes:\n    conversation_id: The optional conversation ID (UUID).\n    response: The response.\n    rag_chunks: Deprecated. List of RAG chunks used to generate the response.\n        This information is now available in tool_results under file_search_call type.\n    referenced_documents: The URLs and titles for the documents used to generate the response.\n    tool_calls: List of tool calls made during response generation.\n    tool_results: List of tool results.\n    truncated: Whether conversation history was truncated.\n    context_status: Whether the conversation context was sent in full\n        (\"full\") or older turns were replaced by a summary (\"summarized\").\n    input_tokens: Number of tokens sent to LLM.\n    output_tokens: Number of tokens received from LLM.\n    available_quotas: Quota available as measured by all configured quota limiters.",
+                "description": "Model representing LLM response to a query.\n\nAttributes:\n    conversation_id: The optional conversation ID (UUID).\n    response: The response.\n    rag_chunks: Deprecated. List of RAG chunks used to generate the response.\n        This information is now available in tool_results under file_search_call type.\n    referenced_documents: The URLs and titles for the documents used to generate the response.\n    tool_calls: List of tool calls made during response generation.\n    tool_results: List of tool results.\n    truncated: Whether conversation history was truncated.\n    context_status: Whether agent message history for this run was full or\n        compacted before inference.\n    input_tokens: Number of tokens sent to LLM.\n    output_tokens: Number of tokens received from LLM.\n    available_quotas: Quota available as measured by all configured quota limiters.",
                 "examples": [
                     {
                         "available_quotas": {

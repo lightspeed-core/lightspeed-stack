@@ -26,13 +26,13 @@ def test_run_deps_mutates_in_place() -> None:
     ("pre_agent", "run", "expected"),
     [
         ("full", "full", "full"),
-        ("summarized", "full", "summarized"),
-        ("full", "compacted", "summarized"),
-        ("summarized", "compacted", "summarized"),
+        ("summarized", "full", "compacted"),
+        ("full", "compacted", "compacted"),
+        ("summarized", "compacted", "compacted"),
     ],
 )
 def test_public_context_status_combines_both_paths(
     pre_agent: str, run: str, expected: str
 ) -> None:
-    """Either compaction path having acted makes the public field summarized."""
+    """Either compaction path having acted makes the public field compacted."""
     assert public_context_status(pre_agent, run) == expected  # type: ignore[arg-type]
