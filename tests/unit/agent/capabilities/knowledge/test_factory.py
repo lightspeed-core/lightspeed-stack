@@ -11,6 +11,7 @@ from agent.types.settings import KnowledgeSourceSettings
 from agent.types.settings.knowledge import KnowledgeSettings, OKPKnowledgeSourceSettings
 from constants import OKP_RAG_ID
 from knowledge.capability import Knowledge
+from knowledge.errors import KnowledgeSourceNotFoundError
 from knowledge.sources.okp import OkpKnowledgeSource, OkpProductFilter
 from models.config import RerankerConfiguration
 from providers.inference.errors import (
@@ -70,24 +71,19 @@ def test_no_enabled_sources_build_nothing(mocker: MockerFixture) -> None:
         is None
     )
 
-    registry.find_source.assert_not_called()
+    registry.get_source.assert_not_called()
     providers.resolve_model_instance.assert_not_called()
 
 
-def test_unknown_sources_are_skipped(
-    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
-) -> None:
-    """An id that is not registered is logged and skipped."""
+def test_unknown_source_raises(mocker: MockerFixture) -> None:
+    """An enabled id that is not registered fails capability construction."""
     registry, _providers = _install(mocker, reranker=None)
-    registry.find_source.return_value = None
+    registry.get_source.side_effect = KnowledgeSourceNotFoundError("missing")
 
-    with caplog.at_level(logging.WARNING):
-        capability = KnowledgeFactory.build_capabilities(
+    with pytest.raises(KnowledgeSourceNotFoundError, match="missing"):
+        KnowledgeFactory.build_capabilities(
             _settings(KnowledgeSourceSettings(id="missing"))
         )
-
-    assert capability is None
-    assert "Knowledge source 'missing' is not registered" in caplog.text
 
 
 def test_enabled_sources_keep_settings_order(mocker: MockerFixture) -> None:
@@ -100,13 +96,12 @@ def test_enabled_sources_keep_settings_order(mocker: MockerFixture) -> None:
         inline_chunks=3,
         tool_chunks=9,
     )
-    registry.find_source.side_effect = {"beta": beta, "alpha": alpha}.get
+    registry.get_source.side_effect = {"beta": beta, "alpha": alpha}.__getitem__
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(
             KnowledgeSourceSettings(id="beta"),
             KnowledgeSourceSettings(id="alpha", enabled=False),
-            KnowledgeSourceSettings(id="missing"),
             KnowledgeSourceSettings(id="alpha"),
         )
     )
@@ -116,9 +111,8 @@ def test_enabled_sources_keep_settings_order(mocker: MockerFixture) -> None:
     assert capability.reranker is None
     assert capability.auto_max_matches == 3
     assert capability.tool_max_matches == 9
-    assert [call.args[0] for call in registry.find_source.call_args_list] == [
+    assert [call.args[0] for call in registry.get_source.call_args_list] == [
         "beta",
-        "missing",
         "alpha",
     ]
     providers.resolve_model_instance.assert_not_called()
@@ -132,7 +126,7 @@ def test_omitted_tool_max_matches_uses_the_configured_limit(
     registry, _providers = _install(
         mocker, reranker=None, inline_chunks=3, tool_chunks=9
     )
-    registry.find_source.return_value = source
+    registry.get_source.return_value = source
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(KnowledgeSourceSettings(id="alpha"))
@@ -151,7 +145,7 @@ def test_tool_max_matches_overrides_the_configured_limit(
     registry, _providers = _install(
         mocker, reranker=None, inline_chunks=3, tool_chunks=9
     )
-    registry.find_source.return_value = source
+    registry.get_source.return_value = source
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(KnowledgeSourceSettings(id="alpha"), tool_max_matches=2)
@@ -168,7 +162,7 @@ def test_disabled_reranker_is_not_loaded(mocker: MockerFixture) -> None:
     _registry, providers = _install(
         mocker, reranker=RerankerConfiguration(enabled=False)
     )
-    _registry.find_source.return_value = source
+    _registry.get_source.return_value = source
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(KnowledgeSourceSettings(id="alpha"))
@@ -185,7 +179,7 @@ def test_missing_reranker_configuration_skips_the_model(
     """No reranker configuration leaves the capability without a cross-encoder."""
     source = mocker.Mock()
     _registry, providers = _install(mocker, reranker=None)
-    _registry.find_source.return_value = source
+    _registry.get_source.return_value = source
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(KnowledgeSourceSettings(id="alpha"))
@@ -208,7 +202,7 @@ def test_enabled_reranker_is_attached(mocker: MockerFixture) -> None:
             model="cross-encoder/test",
         ),
     )
-    _registry.find_source.return_value = source
+    _registry.get_source.return_value = source
     providers.resolve_model_instance.return_value = model
 
     capability = KnowledgeFactory.build_capabilities(
@@ -247,7 +241,7 @@ def test_unresolved_reranker_leaves_sources_in_place(
             model="cross-encoder/test",
         ),
     )
-    _registry.find_source.return_value = source
+    _registry.get_source.return_value = source
     providers.resolve_model_instance.side_effect = error
 
     with caplog.at_level(logging.WARNING):
@@ -267,7 +261,7 @@ def test_okp_product_filters_replace_the_registered_source(
     """Request product filters are copied onto a new OKP source."""
     registered = OkpKnowledgeSource(name=OKP_RAG_ID, base_url="https://okp.example")
     registry, _providers = _install(mocker, reranker=None)
-    registry.find_source.return_value = registered
+    registry.get_source.return_value = registered
     products = [
         OkpProductFilter("openshift_container_platform", ("4.19", "4.20")),
         OkpProductFilter("rhel"),
@@ -291,7 +285,7 @@ def test_okp_source_is_reused_when_the_request_sets_no_products(
     """An OKP request with no product filters keeps the registered source."""
     registered = OkpKnowledgeSource(name=OKP_RAG_ID, base_url="https://okp.example")
     registry, _providers = _install(mocker, reranker=None)
-    registry.find_source.return_value = registered
+    registry.get_source.return_value = registered
 
     capability = KnowledgeFactory.build_capabilities(
         _settings(OKPKnowledgeSourceSettings(id=OKP_RAG_ID))
@@ -307,7 +301,7 @@ def test_product_filters_on_a_non_okp_source_are_ignored(
     """Product filters are not applied when the registered source is not OKP."""
     source = mocker.Mock()
     registry, _providers = _install(mocker, reranker=None)
-    registry.find_source.return_value = source
+    registry.get_source.return_value = source
 
     with caplog.at_level(logging.WARNING):
         capability = KnowledgeFactory.build_capabilities(

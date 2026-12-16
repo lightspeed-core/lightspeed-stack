@@ -2,7 +2,10 @@
 
 from fastapi import Request
 
+from agent.types.errors.mcp import MCPError
+from agent.types.errors.output import AgentOutputError
 from conversations.display_history.errors import ConversationHistoryError
+from knowledge.errors import KnowledgeError
 from prompts.exceptions import PromptError
 from providers.inference.errors import InferenceError
 
@@ -22,6 +25,30 @@ class UnmappedConversationHistoryError(ConversationHistoryError):
 
 class UnmappedInferenceError(InferenceError):
     """Test-only inference domain error with no HTTP mapping."""
+
+    def __init__(self, message: str = "secret-internal-detail") -> None:
+        """Initialize with a message used to verify sanitization in handler tests."""
+        super().__init__(message)
+
+
+class UnmappedKnowledgeError(KnowledgeError):
+    """Test-only knowledge domain error with no HTTP mapping."""
+
+    def __init__(self, message: str = "secret-internal-detail") -> None:
+        """Initialize with a message used to verify sanitization in handler tests."""
+        super().__init__(message)
+
+
+class UnmappedMCPError(MCPError):
+    """Test-only MCP domain error with no HTTP mapping."""
+
+    def __init__(self) -> None:
+        """Initialize a minimal MCP error with no dedicated HTTP mapping."""
+        super().__init__(None, None, "secret-internal-detail")
+
+
+class UnmappedAgentOutputError(AgentOutputError):
+    """Test-only agent output domain error with no HTTP mapping."""
 
     def __init__(self, message: str = "secret-internal-detail") -> None:
         """Initialize with a message used to verify sanitization in handler tests."""

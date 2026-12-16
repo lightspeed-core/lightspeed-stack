@@ -1,9 +1,8 @@
 """Unit tests for output settings built from a Responses request (LCORE-4717)."""
 
-from typing import Any, Optional, cast
+from typing import Any, Optional
 
 import pytest
-from fastapi import HTTPException
 from pydantic import TypeAdapter
 from pydantic_ai import (
     Agent,
@@ -15,9 +14,13 @@ from pydantic_ai import (
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.profiles import ModelProfile
 
+from agent.types.errors.output import InvalidTextFormatError
 from agent.types.settings import AgentSettings
 from agent.types.settings.output import OutputSettings
+from app.exceptions.mappings.agent_output import AGENT_OUTPUT_HTTP_MAPPINGS
 from models.api.requests.responses import ResponsesRequest
+from models.api.responses.error import UnprocessableEntityResponse
+from tests.unit.app.exceptions.helpers import http_request
 
 NATIVE = ModelProfile(supports_json_schema_output=True, supports_tools=True)
 TOOL_ONLY = ModelProfile(supports_json_schema_output=False, supports_tools=True)
@@ -153,12 +156,21 @@ class TestOutputModeFollowsTheProfile:
 def test_incomplete_or_invalid_schema_fails_before_the_run(
     fmt: dict[str, Any], cause: str
 ) -> None:
-    """An invalid or incomplete json_schema is a 422, raised when the settings are built."""
-    with pytest.raises(HTTPException) as exc_info:
+    """An invalid or incomplete json_schema fails when the settings are built."""
+    with pytest.raises(InvalidTextFormatError) as exc_info:
         OutputSettings.from_responses_request(_params({"format": fmt}))
-    assert exc_info.value.status_code == 422
-    detail = cast(dict[str, str], exc_info.value.detail)
-    assert cause in detail["cause"]
+    assert cause in exc_info.value.cause
+    response = AGENT_OUTPUT_HTTP_MAPPINGS[InvalidTextFormatError](
+        http_request(),
+        exc_info.value,
+    )
+    assert (
+        response.model_dump()
+        == UnprocessableEntityResponse(
+            response="Invalid text.format",
+            cause=exc_info.value.cause,
+        ).model_dump()
+    )
 
 
 class TestDeferredToolRequests:
@@ -202,7 +214,6 @@ def test_agent_settings_default_to_plain_text() -> None:
 
 
 def test_hand_built_json_schema_settings_without_a_schema_are_rejected() -> None:
-    """Settings assembled by hand get the same 422 the request path gives."""
-    with pytest.raises(HTTPException) as exc_info:
+    """Settings assembled by hand get the same rejection the request path gives."""
+    with pytest.raises(InvalidTextFormatError):
         OutputSettings(format_type="json_schema", name="p").output_type_for(NATIVE)
-    assert exc_info.value.status_code == 422
