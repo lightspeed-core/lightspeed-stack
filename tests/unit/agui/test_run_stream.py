@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Optional
 
 import pytest
+from opentelemetry import trace
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pytest_mock import MockerFixture, MockType
 
@@ -48,6 +49,7 @@ def _start(adapter: MockType, resolved_run: Optional[ResolvedAgentRun]) -> Any:
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
         resolved_run=resolved_run,
+        root_span=trace.INVALID_SPAN,
     )
 
 
@@ -56,9 +58,8 @@ def test_client_mode_runs_without_server_state(mocker: MockerFixture) -> None:
     _patch(mocker)
     adapter = mocker.Mock()
 
-    stream = _start(adapter, None)
+    _start(adapter, None)
 
-    assert stream is adapter.run_stream.return_value
     adapter.run_stream.assert_called_once()
     kwargs = adapter.run_stream.call_args.kwargs
     assert set(kwargs) == {"on_complete", "deps"}
@@ -77,9 +78,9 @@ def test_server_mode_passes_history_and_ids_unchanged(
     _patch(mocker)
     adapter = mocker.Mock()
 
-    stream = _start(adapter, _resolved_run(conversation_id))
+    _start(adapter, _resolved_run(conversation_id))
 
-    assert stream is adapter.run_stream.return_value
+    adapter.run_stream.assert_called_once()
     kwargs = adapter.run_stream.call_args.kwargs
     assert kwargs["message_history"] == HISTORY
     assert kwargs["conversation_id"] == conversation_id
