@@ -53,9 +53,7 @@ Feature: OKP RAG retrieval tests
       And Each referenced_document source is "okp"
       And Each referenced_document has a non-empty document_id
 
-  # ── Inline RAG — Query with okp_products (LCORE-5474) ──
-  # Enable when inline OKP retrieval applies request okp_products via MCP (not solr.filters).
-  @skip
+  # ── Inline RAG — Query with okp_products ──
   @flaky
   Scenario: Query with inline RAG and okp_products returns rag_chunks and referenced_documents
     Given The service uses the lightspeed-stack-okp-offline.yaml configuration
@@ -98,7 +96,7 @@ Feature: OKP RAG retrieval tests
       "query": "Troubleshooting guide",
       "model": "{MODEL}",
       "provider": "{PROVIDER}",
-      "system_prompt": "You MUST use the file_search tool to answer."
+      "system_prompt": "You MUST use the search_knowledge tool to answer."
     }
     """
     Then The status code of the response is 200
