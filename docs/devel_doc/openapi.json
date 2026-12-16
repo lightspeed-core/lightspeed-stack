@@ -11222,7 +11222,7 @@
                     "agui"
                 ],
                 "summary": "AG-UI Streaming Query Endpoint Handler",
-                "description": "Handle AG-UI streaming query requests.",
+                "description": "Handle AG-UI streaming query requests.\n\nStarts the ``agui.handle_request`` root span. If a check fails before\nstreaming starts, the span ends here; otherwise the returned stream owns\nit and ends it when the run finishes.",
                 "operationId": "agui_endpoint_handler_v1_agui_post",
                 "requestBody": {
                     "content": {

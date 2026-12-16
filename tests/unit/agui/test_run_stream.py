@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Optional
 
 import pytest
+from opentelemetry import trace
 from pydantic_ai import RunUsage
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
@@ -53,6 +54,7 @@ def _start(adapter: MockType, resolved_run: Optional[ResolvedAgentRun]) -> Any:
         provider_id=PROVIDER_ID,
         model_id=MODEL_ID,
         resolved_run=resolved_run,
+        root_span=trace.INVALID_SPAN,
     )
 
 
