@@ -60,8 +60,9 @@ dependencies = [
     "urllib3>=2.6.3",
     # Used for agent card configuration
     "PyYAML>=6.0.0",
-    # Used for rag faiss support
+    # Used for rag faiss support (BYOK knowledge.sources.faiss imports at app startup)
     "einops>=0.8.1",
+    "faiss-cpu>=1.11.0",
     # Used for Azure Entra ID token management
     "azure-core>=1.38.0",
     "azure-identity>=1.21.0",
@@ -194,7 +195,7 @@ ogxlibdev = [
     "emoji>=2.1.0",
     "nltk>=3.8.1",
     # API vector_io: inline::faiss, inline::sqlite-vec, remote::pgvector
-    "faiss-cpu>=1.11.0",
+    # faiss-cpu is a core dependency (see [project] dependencies)
     "chardet>=5.2.0",
     "psycopg2-binary>=2.9.10",
     "pgvector>=0.3.6",
