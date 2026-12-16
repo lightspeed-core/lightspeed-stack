@@ -52,7 +52,8 @@ async def create_agent_run(
     """Create the agent, inference span, and in-flight run handle.
 
     Raises:
-        HTTPException: When agent construction fails validation.
+        Exception: Domain errors from inference, knowledge, MCP, or output settings
+            when agent construction cannot complete; translated at the HTTP boundary.
 
     """
     agent = await AgentFactory.create_agent(prepared.settings)

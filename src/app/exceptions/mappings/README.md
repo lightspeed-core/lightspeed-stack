@@ -16,3 +16,15 @@ Map prompt domain errors to OpenAPI HTTP error bodies.
 
 Map inference provider domain errors to OpenAPI HTTP error bodies.
 
+## [knowledge.py](knowledge.py)
+
+Map knowledge domain errors to OpenAPI HTTP error bodies.
+
+## [mcp.py](mcp.py)
+
+Map MCP probe domain errors to OpenAPI HTTP error bodies.
+
+## [agent_output.py](agent_output.py)
+
+Map agent output contract domain errors to OpenAPI HTTP error bodies.
+

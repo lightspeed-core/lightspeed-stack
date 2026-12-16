@@ -1,6 +1,10 @@
 """Exceptions raised by the knowledge source registry."""
 
 
+class KnowledgeError(Exception):
+    """Base class for knowledge errors translated at the HTTP boundary."""
+
+
 class DuplicateKnowledgeSourceError(Exception):
     """Raised when a knowledge source name is already registered."""
 
@@ -15,7 +19,7 @@ class DuplicateKnowledgeSourceError(Exception):
         self.name = name
 
 
-class KnowledgeSourceNotFoundError(Exception):
+class KnowledgeSourceNotFoundError(KnowledgeError):
     """Raised when no knowledge source is registered for the requested name."""
 
     def __init__(self, name: str) -> None:

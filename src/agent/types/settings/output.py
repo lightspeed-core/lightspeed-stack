@@ -21,9 +21,8 @@ of the output type.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final, Literal, Optional
+from typing import Any, Final, Literal, NoReturn, Optional
 
-from fastapi import HTTPException
 from pydantic_ai import (
     DeferredToolRequests,
     NativeOutput,
@@ -34,9 +33,9 @@ from pydantic_ai import (
 from pydantic_ai.output import OutputSpec
 from pydantic_ai.profiles import ModelProfile
 
+from agent.types.errors.output import InvalidTextFormatError
 from log import get_logger
 from models.api.requests.responses import ResponsesRequest
-from models.api.responses.error import UnprocessableEntityResponse
 
 logger = get_logger(__name__)
 
@@ -52,12 +51,9 @@ JSON_OBJECT_SCHEMA: Final[dict[str, Any]] = {
 """The free-form object contract of ``json_object``."""
 
 
-def _reject(cause: str) -> HTTPException:
-    """Build the 422 for a ``text.format`` the run cannot start with."""
-    error_response = UnprocessableEntityResponse(
-        response="Invalid text.format", cause=cause
-    )
-    return HTTPException(**error_response.model_dump())
+def _reject(cause: str) -> NoReturn:
+    """Reject a ``text.format`` the run cannot start with."""
+    raise InvalidTextFormatError(cause)
 
 
 @dataclass
@@ -90,9 +86,9 @@ class OutputSettings:
             The output contract; plain text when no format is given.
 
         Raises:
-            HTTPException: 422 for a ``json_schema`` format without a schema or
-                a name, or whose schema does not describe an object. The
-                format type itself is validated by the request model.
+            InvalidTextFormatError: For a ``json_schema`` format without a schema
+                or a name, or whose schema does not describe an object. The format
+                type itself is validated by the request model.
 
         """
         fmt = (request.text.format if request.text is not None else None) or {}
