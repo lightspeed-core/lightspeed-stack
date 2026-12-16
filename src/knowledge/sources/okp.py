@@ -106,8 +106,9 @@ class OkpKnowledgeSource(KnowledgeSource):
         Args:
             rag: RAG configuration. OKP is built only when ``"okp"`` is listed
                 in inline or tool retrieval sources. ``okp.max_chunks`` becomes
-                ``rows``, ``okp.offline`` selects the citation path, and
-                ``okp.rhokp_url`` is the MCP endpoint.
+                ``rows``, ``okp.offline`` selects the citation path,
+                ``okp.products`` restricts the search, and ``okp.rhokp_url``
+                is the MCP endpoint.
 
         Returns:
             The OKP source, or None when OKP is not a retrieval source.
@@ -125,6 +126,10 @@ class OkpKnowledgeSource(KnowledgeSource):
             name=OKP_RAG_ID,
             base_url=url,
             rows=rag.okp.max_chunks,
+            products=tuple(
+                OkpProductFilter(item.product, tuple(item.versions))
+                for item in rag.okp.products
+            ),
             offline=rag.okp.offline,
             mode=mode,
         )
