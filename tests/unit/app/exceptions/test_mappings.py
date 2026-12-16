@@ -3,6 +3,7 @@
 import pytest
 
 from app.exceptions.mappings.conversations import CONVERSATION_HTTP_MAPPINGS
+from app.exceptions.mappings.inference import INFERENCE_HTTP_MAPPINGS
 from app.exceptions.mappings.prompts import PROMPT_HTTP_MAPPINGS
 from conversations.display_history.errors import (
     ConversationAccessDeniedError,
@@ -28,12 +29,20 @@ from prompts.exceptions import (
     PromptValidationError,
     PromptVersionNotFoundError,
 )
+from providers.inference.errors import (
+    InferenceError,
+    ModelNotAvailableError,
+    ModelTypeNotSupportedError,
+    NoModelConfiguredError,
+    ProviderNotFoundError,
+)
 from tests.unit.app.exceptions.helpers import (
     CONVERSATION_ID,
     PROMPT_ID,
     RESPONSE_ID,
     USER_ID,
     UnmappedConversationHistoryError,
+    UnmappedInferenceError,
     UnmappedPromptError,
     http_request,
 )
@@ -189,3 +198,57 @@ def test_prompt_exact_type_lookup_skips_unmapped_types(
 ) -> None:
     """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
     assert exc_type not in PROMPT_HTTP_MAPPINGS
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            ProviderNotFoundError("openai"),
+            NotFoundResponse(resource="provider", resource_id="openai"),
+        ),
+        (
+            ModelNotAvailableError("granite", "llm", "watsonx"),
+            NotFoundResponse(resource="model", resource_id="granite"),
+        ),
+        (
+            NoModelConfiguredError("llm"),
+            NotFoundResponse(resource="model", resource_id=None),
+        ),
+        (
+            ModelTypeNotSupportedError("rerank", "openai"),
+            UnprocessableEntityResponse(
+                response="Model type not supported",
+                cause="Model type 'rerank' is not supported by provider 'openai'",
+            ),
+        ),
+    ],
+    ids=[
+        "provider_not_found",
+        "model_not_available",
+        "no_model_configured",
+        "model_type_not_supported",
+    ],
+)
+def test_inference_mapping_matches_api_contract(
+    exc: InferenceError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped inference exception rebuilds the matching OpenAPI error model."""
+    actual = INFERENCE_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [
+        InferenceError,
+        UnmappedInferenceError,
+    ],
+    ids=["base", "unmapped_subclass"],
+)
+def test_inference_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[InferenceError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in INFERENCE_HTTP_MAPPINGS
