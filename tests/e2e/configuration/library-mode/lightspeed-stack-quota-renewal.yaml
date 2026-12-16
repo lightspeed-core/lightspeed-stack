@@ -4,8 +4,9 @@
 # keeps a large initial balance (same as lightspeed-stack-quota.yaml): the
 # first 429 fails on the user limiter before the cluster is checked, so no
 # cluster row exists until a later request would init it at zero and 429 again.
-# Only the user limiter uses a short period; cluster uses a day so it does not
-# renew during the scenario. Only quota_increase on the user limiter (LCORE-4606).
+# User limiter period 3s; e2e waits 4s (period + scheduler tick) for one increase.
+# Cluster uses a day so it does not renew during the scenario. Only quota_increase
+# on the user limiter (LCORE-4606).
 name: Lightspeed Core Service (LCS)
 service:
   host: 0.0.0.0
@@ -51,7 +52,7 @@ quota_handlers:
       type: user_limiter
       initial_quota: 0
       quota_increase: 1000000
-      period: "2 seconds"
+      period: "3 seconds"
     - name: cluster quota
       type: cluster_limiter
       initial_quota: 1000000
