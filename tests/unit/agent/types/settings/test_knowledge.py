@@ -25,6 +25,7 @@ from responses.models import (
     InputTool,
     InputToolFileSearch,
     InputToolMCP,
+    ToolChoiceAllowedTools,
     ToolChoiceMode,
 )
 
@@ -73,7 +74,7 @@ def _query(
 def _responses(
     tools: Sequence[InputTool] | None = None,
     *,
-    tool_choice: ToolChoiceMode | None = None,
+    tool_choice: ToolChoiceMode | ToolChoiceAllowedTools | None = None,
     okp_products: list[OkpProductFilter] | None = None,
 ) -> ResponsesRequest:
     """Build a Responses request. Omitted tools stay omitted."""
@@ -249,6 +250,39 @@ def test_tool_choice_none_does_not_change_source_selection(
 
     settings = KnowledgeSettings.from_responses_request(
         _responses(tool_choice=ToolChoiceMode.NONE)
+    )
+
+    assert [source.enabled for source in settings.sources] == [True, True, True]
+
+
+def test_allowed_tools_without_file_search_disable_every_source(
+    mocker: MockerFixture,
+) -> None:
+    """An omitted tools list plus an MCP-only allowlist disables knowledge."""
+    _install(mocker, _rag())
+
+    settings = KnowledgeSettings.from_responses_request(
+        _responses(
+            tool_choice=ToolChoiceAllowedTools(mode="auto", tools=[{"type": "mcp"}])
+        )
+    )
+
+    assert [source.enabled for source in settings.sources] == [False, False, False]
+
+
+def test_allowed_tools_with_file_search_leave_every_source_enabled(
+    mocker: MockerFixture,
+) -> None:
+    """An omitted tools list plus a file-search allowlist keeps knowledge on."""
+    _install(mocker, _rag())
+
+    settings = KnowledgeSettings.from_responses_request(
+        _responses(
+            tool_choice=ToolChoiceAllowedTools(
+                mode="auto",
+                tools=[{"type": "mcp"}, {"type": "file_search"}],
+            )
+        )
     )
 
     assert [source.enabled for source in settings.sources] == [True, True, True]

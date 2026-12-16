@@ -297,9 +297,9 @@ def test_from_responses_request_maps_auto_allowed_tools() -> None:
     assert settings.tool_choice == ToolOrOutput(function_tools=["lookup"])
 
 
-def test_from_responses_request_maps_allowed_tools_without_names_to_the_mode() -> None:
-    """An allowed-tools choice with no names becomes its mode."""
-    settings = AgentModelSettings.from_responses_request(
+def test_from_responses_request_omits_allowed_tools_without_names() -> None:
+    """An allowed-tools choice with no resolvable names omits tool choice."""
+    auto_settings = AgentModelSettings.from_responses_request(
         ResponsesRequest(
             input="hello",
             tool_choice=ToolChoiceAllowedTools(
@@ -308,8 +308,18 @@ def test_from_responses_request_maps_allowed_tools_without_names_to_the_mode() -
             ),
         )
     )
+    required_settings = AgentModelSettings.from_responses_request(
+        ResponsesRequest(
+            input="hello",
+            tool_choice=ToolChoiceAllowedTools(
+                mode="required",
+                tools=[{"non-existing": "tool"}],
+            ),
+        )
+    )
 
-    assert settings.tool_choice == "auto"
+    assert auto_settings.tool_choice is None
+    assert required_settings.tool_choice is None
 
 
 def test_forcing_tool_choice_keeps_other_settings_on_later_requests() -> None:
