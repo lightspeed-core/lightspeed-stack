@@ -97,7 +97,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     registry = ProviderRegistry()
     await registry.initialize(configuration.inference)
 
-    await KnowledgeSourceRegistry().initialize(configuration.rag)
+    knowledge_registry = KnowledgeSourceRegistry()
+    await knowledge_registry.initialize(configuration.rag)
 
     ogx_config = configuration.configuration.ogx
     await AsyncOgxClientHolder().load(ogx_config)

@@ -112,6 +112,35 @@ def _patch_lifespan_foreign_dependencies(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.asyncio
+async def test_lifespan_initializes_knowledge_source_registry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+) -> None:
+    """Successful startup initializes the knowledge source registry from RAG config."""
+    monkeypatch.setenv(
+        "LIGHTSPEED_STACK_CONFIG_PATH",
+        str(
+            _write_config(
+                tmp_path,
+                inference={
+                    "providers": [
+                        _openai_provider_entry(skip_model_discovery=True),
+                    ]
+                },
+            )
+        ),
+    )
+    _patch_lifespan_foreign_dependencies(mocker)
+    mock_knowledge_registry = mocker.patch("app.main.KnowledgeSourceRegistry")
+    mock_instance = mock_knowledge_registry.return_value
+    mock_instance.initialize = mocker.AsyncMock()
+
+    async with lifespan(FastAPI()):
+        mock_instance.initialize.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_lifespan_initializes_inference_registry(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
