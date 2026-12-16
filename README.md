@@ -1532,7 +1532,17 @@ This compiles Python dependencies from `pyproject.toml` using a fork of `uv` tha
 - `.konflux/requirements.hashes.wheel.txt` – Red Hat registry packages with hashes
 - `.konflux/requirements-build.txt` – Build-time dependencies for source packages
 
-The script also updates the Tekton pipeline configurations (`.tekton/lightspeed-stack-*.yaml`) with the list of pre-built wheel packages.
+The script also updates the Tekton pipeline configurations (`.tekton/lightspeed-stack-*.yaml`) with the list of pre-built wheel packages. It only rewrites the pip `packages` list, so the generic prefetch entry for the spaCy model is left in place.
+
+### Prefetching the spaCy model
+
+PII redaction needs Explosion's `en_core_web_lg` wheel. A hermetic build cannot run `python -m spacy download`, so the wheel is prefetched as a generic artifact, the same way rag-content prefetches its embedding weights:
+
+- `.konflux/artifacts.lock.yaml` pins the download URL and sha256
+- `.konflux/pii-redaction-model/checksums.txt` is checked again while the image builds
+- `.tekton/lightspeed-stack-*.yaml` includes that lockfile in `prefetch-input`
+
+`deploy/lightspeed-stack/Containerfile` copies the prefetched wheel from `/cachi2/output/deps/generic/` when the build is hermetic. Otherwise it downloads the same URL with `curl`. Both paths install `en_core_web_lg` 3.8.0, which matches spaCy 3.8. Bump the lockfile, the checksum file, and `PII_REDACTION_MODEL_URL` / `PII_REDACTION_MODEL_WHEEL` in the Containerfile together.
 
 ### Updating RPM Dependencies
 
