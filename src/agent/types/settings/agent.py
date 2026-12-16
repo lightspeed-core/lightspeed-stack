@@ -110,12 +110,13 @@ class AgentSettings:  # pylint: disable=too-many-instance-attributes
         model settings. Shields and knowledge sources include every
         configured entry. Omitted shield ids leave those shields enabled; a
         provided list disables the rest. Omitted tools leave every knowledge
-        source enabled; file search tools select source ids.         Client MCP
-        tools become MCP settings. Client function tools become deferred
-        tools the model can call and the client runs. Omitted tools add no
-        MCP servers or client function tools.
+        source enabled unless ``tool_choice`` is an allowed-tools filter
+        without file search; file search tools select source ids.
+        Client MCP tools become MCP settings. Client function tools become
+        deferred tools the model can call and the client runs. Omitted
+        tools add no MCP servers or client function tools.
         ``X-LCS-Merge-Server-Tools: true`` also enables every configured
-        server. ``tool_choice`` does not change MCP or knowledge selection.
+        server. ``tool_choice`` does not change MCP selection.
         Skills come from configuration. Compaction resolves the same
         summarizer model as inference; its enabled flag comes from
         configuration. Step

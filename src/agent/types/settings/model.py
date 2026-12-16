@@ -200,7 +200,9 @@ class AgentModelSettings:  # pylint: disable=too-many-instance-attributes
         return limits
 
 
-def _tool_choice_from_request(tool_choice: ResponseToolChoice | None) -> ToolChoice:
+def _tool_choice_from_request(
+    tool_choice: ResponseToolChoice | None,
+) -> ToolChoice | None:
     """Map a Responses tool choice onto Pydantic AI's tool choice.
 
     Modes become ``auto``, ``required``, or ``none``. A function tool and a
@@ -208,15 +210,18 @@ def _tool_choice_from_request(tool_choice: ResponseToolChoice | None) -> ToolCho
     tool. An MCP server without a tool name becomes ``required``, because the
     server's tool names are not known yet. An allowed-tools choice with mode
     ``auto`` keeps those tools available alongside a final answer. Mode
-    ``required`` limits the model to those tools. Forcing values are applied
-    on the first model request only.
+    ``required`` limits the model to those tools. An allowed-tools choice
+    that names no function, file-search, or named MCP tools omits tool
+    choice so the model can answer without a forced call. Forcing values
+    are applied on the first model request only.
 
     Parameters:
         tool_choice: Tool choice from the Responses request, or ``None`` when
             the field was omitted.
 
     Returns:
-        The Pydantic AI tool choice, or ``None`` when the request omitted it.
+        The Pydantic AI tool choice, or ``None`` when the request omitted it
+        or an allowed-tools filter named no callable tools.
 
     """
     if tool_choice is None or isinstance(tool_choice, ToolChoiceMode):
@@ -249,7 +254,9 @@ def _mode_tool_choice(mode: ToolChoiceMode | None) -> ToolChoiceScalar | None:
     return "auto"
 
 
-def _allowed_tools_choice(tool_choice: ToolChoiceAllowedTools) -> ToolChoice:
+def _allowed_tools_choice(
+    tool_choice: ToolChoiceAllowedTools,
+) -> ToolChoice | None:
     """Map an allowed-tools choice onto named tools.
 
     Parameters:
@@ -259,12 +266,13 @@ def _allowed_tools_choice(tool_choice: ToolChoiceAllowedTools) -> ToolChoice:
         The named tools when the choice lists any. Mode ``auto`` also allows
         a final answer, so it can be set on every request. Mode ``required``
         does not, so that value is applied on the first model request only.
-        A choice with no tool names becomes the mode scalar.
+        A choice with no resolvable tool names omits tool choice, matching
+        the Responses API when no tools remain after filtering.
 
     """
     names = _allowed_tool_names(tool_choice.tools)
     if not names:
-        return "required" if tool_choice.mode == "required" else "auto"
+        return None
     if tool_choice.mode == "required":
         return names
     return ToolOrOutput(function_tools=names)
