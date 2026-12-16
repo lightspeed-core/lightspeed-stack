@@ -25,6 +25,13 @@ user_data_collection:
   feedback_storage: "/tmp/data/feedback"
   transcripts_enabled: true
   transcripts_storage: "/tmp/data/transcripts"
+
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "noop"
 inference:

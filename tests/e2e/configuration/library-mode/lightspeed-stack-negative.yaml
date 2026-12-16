@@ -25,6 +25,12 @@ user_data_collection:
 
 # NO conversation_cache — cache-disabled + empty MCP list scenarios
 
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "noop-with-token"
 inference:

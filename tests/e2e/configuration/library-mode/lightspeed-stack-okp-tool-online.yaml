@@ -23,6 +23,13 @@ conversation_cache:
   type: "sqlite"
   sqlite:
     db_path: "/tmp/data/conversation-cache.db"
+
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "noop"
 inference:
