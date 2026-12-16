@@ -6,10 +6,12 @@ from datetime import UTC, datetime
 from typing import Any, Optional
 
 from ag_ui.core import BaseEvent
+from opentelemetry import trace
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 
 from agui.run_completion import record_run_persistence, record_run_token_usage
+from agui.run_tracing import AGUIRunSpans
 from agui.utils import aclose_if_supported
 from conversations.agent_history.models import ResolvedAgentRun
 from conversations.display_history.agentic.projection import AgentRunOutcome
@@ -71,13 +73,14 @@ async def _record_external_cancellation(
         await aclose_if_supported(stream)
 
 
-def run_agui_stream(
+def run_agui_stream(  # pylint: disable=too-many-arguments
     adapter: AGUIAdapter[AgentRunDeps, Any],
     *,
     user_id: str,
     provider_id: str,
     model_id: str,
     resolved_run: Optional[ResolvedAgentRun],
+    root_span: trace.Span,
 ) -> AsyncIterator[BaseEvent]:
     """Start the agent run and record its results when it ends.
 
@@ -107,6 +110,10 @@ def run_agui_stream(
         model_id: Resolved model id, used for token accounting and stored on
             the persisted turn.
         resolved_run: Resolved server-mode run, or None in client mode.
+        root_span: The request's ``agui.handle_request`` span. The returned
+            stream owns it from here on: ``agui.execute`` and
+            ``llm.inference`` are opened beneath it when the stream starts,
+            and all three spans end when the stream finishes.
 
     Returns:
         The AG-UI event stream for the run.
@@ -116,6 +123,7 @@ def run_agui_stream(
     # Filled in by the agent's capabilities during the run; read afterwards
     # to build the agentic display turn.
     run_deps = AgentRunDeps()
+    spans = AGUIRunSpans(root_span, provider_id=provider_id, model_id=model_id)
 
     def record_run(run: AgentRunOutcome) -> None:
         """Record token usage and, in server mode, persist the run.
@@ -144,6 +152,8 @@ def run_agui_stream(
                 ),
             )
 
+        spans.record_run_result(run)
+
     if resolved_run is None:
         stream = adapter.run_stream(
             on_complete=record_run, on_cancel=record_run, deps=run_deps
@@ -157,4 +167,4 @@ def run_agui_stream(
             conversation_id=resolved_run.conversation_id,
             run_id=resolved_run.run_id,
         )
-    return _record_external_cancellation(stream, record_run)
+    return spans.trace_stream(_record_external_cancellation(stream, record_run))
