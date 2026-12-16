@@ -135,7 +135,7 @@ from utils.query import (
     normalize_vertex_ai_model_id,
     prepare_input,
 )
-from utils.suid import is_moderation_id, to_ogx_conversation_id
+from utils.suid import is_moderation_id
 from utils.token_counter import TokenCounter
 
 logger = get_logger(__name__)
@@ -415,9 +415,8 @@ async def prepare_responses_params(  # pylint: disable=too-many-arguments,too-ma
     # Handle conversation ID for Responses API
     conversation_id = query_request.conversation_id
     if conversation_id:
-        # Conversation ID was provided - convert to OGX format
         logger.debug("Using existing conversation ID: %s", conversation_id)
-        ogx_conv_id = to_ogx_conversation_id(conversation_id)
+        ogx_conv_id = conversation_id
     else:
         # No conversation_id provided - create a new conversation first
         logger.debug("No conversation_id provided, creating new conversation")

@@ -93,7 +93,7 @@ from utils.streaming_sse import (
     stream_http_error_event,
     stream_start_event,
 )
-from utils.suid import get_suid, normalize_conversation_id
+from utils.suid import get_suid
 from utils.token_counter import TokenCounter
 from utils.types import Responses
 
@@ -247,9 +247,8 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
         logger.debug(
             "Conversation ID specified in query: %s", query_request.conversation_id
         )
-        normalized_conv_id = normalize_conversation_id(query_request.conversation_id)
         user_conversation = validate_and_retrieve_conversation(
-            normalized_conv_id=normalized_conv_id,
+            normalized_conv_id=query_request.conversation_id,
             user_id=user_id,
             others_allowed=Action.READ_OTHERS_CONVERSATIONS
             in request.state.authorized_actions,
@@ -292,7 +291,7 @@ async def _handle_streaming_query_with_tracing(  # pylint: disable=too-many-loca
 
     request_id = get_suid()
     cancellation_token = CancellationToken()
-    conversation_id = normalize_conversation_id(responses_params.conversation)
+    conversation_id = responses_params.conversation
     register_stream(request_id, user_id, cancellation_token, conversation_id)
 
     # Create context with index identification mapping for RAG source resolution

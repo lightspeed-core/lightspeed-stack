@@ -167,9 +167,6 @@ class TestQueryEndpointHandler:
             side_effect=mock_retrieve_agent_response,
         )
 
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
-        )
         mocker.patch("app.endpoints.query.store_query_results")
         mocker.patch("app.endpoints.query.consume_query_tokens")
         mocker.patch("app.endpoints.query.get_available_quotas", return_value={})
@@ -182,7 +179,7 @@ class TestQueryEndpointHandler:
         )
 
         assert isinstance(response, QueryResponse)
-        assert response.conversation_id == "123"
+        assert response.conversation_id == "conv_123"
         assert response.response == "Kubernetes is a container orchestration platform"
         assert response.context_status == "full"
 
@@ -266,9 +263,6 @@ class TestQueryEndpointHandler:
             new=mocker.AsyncMock(return_value=(mock_turn_summary, artifacts)),
         )
 
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
-        )
         mocker.patch("app.endpoints.query.store_query_results")
         mocker.patch("app.endpoints.query.consume_query_tokens")
         mocker.patch("app.endpoints.query.get_available_quotas", return_value={})
@@ -399,9 +393,6 @@ class TestQueryEndpointHandler:
         mocker.patch("app.endpoints.query.check_configuration_loaded")
         mocker.patch("app.endpoints.query.check_tokens_available")
         mocker.patch("app.endpoints.query.validate_model_provider_override")
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
-        )
         mock_validate_conv = mocker.patch(
             "app.endpoints.query.validate_and_retrieve_conversation",
             return_value=mocker.Mock(spec=UserConversation),
@@ -518,9 +509,6 @@ class TestQueryEndpointHandler:
             "app.endpoints.query.retrieve_agent_response",
             side_effect=mock_retrieve_agent_response,
         )
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
-        )
         mocker.patch("app.endpoints.query.store_query_results")
         mocker.patch("app.endpoints.query.consume_query_tokens")
         mocker.patch("app.endpoints.query.get_available_quotas", return_value={})
@@ -583,9 +571,6 @@ class TestQueryEndpointHandler:
         mock_maybe_get_topic_summary = mocker.patch(
             "app.endpoints.query.maybe_get_topic_summary",
             new=mocker.AsyncMock(return_value="Topic: Kubernetes"),
-        )
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
         )
         mocker.patch("app.endpoints.query.store_query_results")
         mocker.patch("app.endpoints.query.consume_query_tokens")
@@ -671,9 +656,6 @@ class TestQueryEndpointHandler:
         mocker.patch(
             "app.endpoints.query.retrieve_agent_response",
             side_effect=mock_retrieve_agent_response,
-        )
-        mocker.patch(
-            "app.endpoints.query.normalize_conversation_id", return_value="123"
         )
         mocker.patch("app.endpoints.query.store_query_results")
         mocker.patch("app.endpoints.query.consume_query_tokens")

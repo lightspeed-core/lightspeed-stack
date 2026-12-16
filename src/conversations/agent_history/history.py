@@ -11,7 +11,6 @@ from pydantic_ai_harness.step_persistence import (
     continue_run,
 )
 
-from conversations.agent_history.ids import strip_conversation_prefix
 from log import get_logger
 
 logger = get_logger(__name__)
@@ -29,14 +28,13 @@ async def _latest_continuable_snapshot_for_conversation(
 
     Args:
         store: Agent step store.
-        conversation_id: Conversation to look up (prefix is stripped).
+        conversation_id: Conversation to look up.
 
     Returns:
         The newest continuable snapshot, or None when none exists.
 
     """
-    normalized = strip_conversation_prefix(conversation_id)
-    runs = await store.list_runs(conversation_id=normalized)
+    runs = await store.list_runs(conversation_id=conversation_id)
     for run in reversed(runs):
         snapshot = await store.latest_snapshot(
             run_id=run.run_id,

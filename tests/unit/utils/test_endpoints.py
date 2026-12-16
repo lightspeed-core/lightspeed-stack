@@ -303,14 +303,6 @@ class TestResolveResponseContext:
         mock_conv = mocker.Mock(spec=UserConversation)
         mock_conv.id = "conv-normalized-123"
         mocker.patch(
-            "utils.endpoints.normalize_conversation_id",
-            return_value="conv-normalized-123",
-        )
-        mocker.patch(
-            "utils.endpoints.to_ogx_conversation_id",
-            return_value="conv_conv-normalized-123",
-        )
-        mocker.patch(
             "utils.endpoints.validate_and_retrieve_conversation",
             return_value=mock_conv,
         )
@@ -324,7 +316,7 @@ class TestResolveResponseContext:
         )
 
         assert isinstance(result, ResponsesConversationContext)
-        assert result.conversation == "conv_conv-normalized-123"
+        assert result.conversation == "conv-normalized-123"
         assert result.user_conversation is mock_conv
         assert result.generate_topic_summary is False
 
@@ -381,10 +373,6 @@ class TestResolveResponseContext:
             "utils.endpoints.validate_and_retrieve_conversation",
             return_value=mock_conv,
         )
-        mocker.patch(
-            "utils.endpoints.to_ogx_conversation_id",
-            return_value="conv_conv-existing",
-        )
         mock_create = mocker.patch(
             "utils.endpoints.create_new_conversation",
             new=mocker.AsyncMock(),
@@ -398,7 +386,7 @@ class TestResolveResponseContext:
             generate_topic_summary=None,
         )
 
-        assert result.conversation == "conv_conv-existing"
+        assert result.conversation == "conv-existing"
         assert result.user_conversation is mock_conv
         assert result.generate_topic_summary is False
         mock_create.assert_not_called()

@@ -36,8 +36,9 @@ def check_suid(suid: str) -> bool:
     -----
         Validation accepts:
         1. Standard UUID format (e.g., '550e8400-e29b-41d4-a716-446655440000')
-        2. 48-character hex string (OGX format)
-        3. 'conv_' prefix + 48-character hex string (53 chars total)
+        2. 'conv_' prefix + standard UUID
+        3. 48-character hex string (OGX format)
+        4. 'conv_' prefix + 48-character hex string (53 chars total)
 
     """
     if not isinstance(suid, str):
@@ -54,60 +55,12 @@ def check_suid(suid: str) -> bool:
         except ValueError:
             return False
 
-    # Check for standard UUID format
+    # Check for standard UUID format (with or without conv_ prefix)
     try:
-        uuid.UUID(suid)
+        uuid.UUID(hex_part)
         return True
     except (ValueError, TypeError):
         return False
-
-
-def normalize_conversation_id(conversation_id: str) -> str:
-    """
-    Normalize a conversation ID for database storage.
-
-    Strips the 'conv_' prefix if present to store just the UUID part.
-    This keeps IDs shorter and database-agnostic.
-
-    Args:
-        conversation_id: The conversation ID, possibly with 'conv_' prefix.
-
-    Returns:
-        str: The normalized ID without 'conv_' prefix.
-
-    Examples:
-        >>> normalize_conversation_id('conv_abc123')
-        'abc123'
-        >>> normalize_conversation_id('550e8400-e29b-41d4-a716-446655440000')
-        '550e8400-e29b-41d4-a716-446655440000'
-
-    """
-    if conversation_id.startswith("conv_"):
-        return conversation_id[5:]  # Remove 'conv_' prefix
-    return conversation_id
-
-
-def to_ogx_conversation_id(conversation_id: str) -> str:
-    """Convert a database conversation ID to OGX format.
-
-    Adds the ``conv_`` prefix if not already present.
-
-    Parameters:
-        conversation_id: The conversation ID from database.
-
-    Returns:
-        The conversation ID in OGX format (``conv_xxx``).
-
-    Examples:
-        >>> to_ogx_conversation_id('abc123')
-        'conv_abc123'
-        >>> to_ogx_conversation_id('conv_abc123')
-        'conv_abc123'
-
-    """
-    if not conversation_id.startswith("conv_"):
-        return f"conv_{conversation_id}"
-    return conversation_id
 
 
 def is_moderation_id(suid: str) -> bool:

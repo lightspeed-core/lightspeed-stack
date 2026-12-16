@@ -33,7 +33,6 @@ from utils.otel_tracing import (
 from utils.query import validate_model_provider_override
 from utils.quota_utils import check_tokens_available
 from utils.rh_identity import get_rh_identity_context
-from utils.suid import normalize_conversation_id
 
 _USER_AGENT_MAX_LENGTH = 128
 
@@ -192,9 +191,7 @@ async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional
 
     settings_request = responses_request.model_copy(deep=True)
     if resolved.conversation_id is not None:
-        settings_request.conversation = normalize_conversation_id(
-            resolved.conversation_id
-        )
+        settings_request.conversation = resolved.conversation_id
 
     settings = AgentSettings.from_responses_request(request, settings_request, token)
 

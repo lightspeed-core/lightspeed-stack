@@ -7,7 +7,7 @@ from typing import Optional
 
 from pydantic_ai.messages import ModelMessage
 
-from conversations.agent_history.ids import new_id, with_conversation_prefix
+from conversations.agent_history.ids import new_id
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,6 @@ class ResolvedAgentRun:
         """Keep the same conversation and start a new response."""
         return cls(
             run_id=new_id("run"),
-            conversation_id=with_conversation_prefix(conversation_id),
+            conversation_id=conversation_id,
             message_history=message_history,
         )

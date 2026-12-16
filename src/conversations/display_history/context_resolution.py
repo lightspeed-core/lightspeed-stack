@@ -11,7 +11,6 @@ from conversations.display_history.persistence.models import UserTurn
 from conversations.display_history.persistence.repository.turn import (
     get_turn_by_response_id,
 )
-from utils.suid import normalize_conversation_id
 
 
 @dataclass(frozen=True)
@@ -82,8 +81,7 @@ def plan_conversation_continuation(
         Normalized conversation id to continue.
 
     """
-    normalized = normalize_conversation_id(conversation_id)
-    conversation = get_user_conversation(normalized, user_id, others_allowed)
+    conversation = get_user_conversation(conversation_id, user_id, others_allowed)
     return ConversationContinuation(conversation_id=conversation.id)
 
 

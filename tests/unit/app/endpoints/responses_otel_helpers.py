@@ -177,10 +177,6 @@ def patch_handler_success_mocks(mocker: MockerFixture) -> None:
         return_value=TurnSummary(referenced_documents=[]),
     )
     mocker.patch(f"{MODULE}.store_query_results")
-    mocker.patch(
-        f"{MODULE}.normalize_conversation_id",
-        return_value=OTEL_SESSION_ID,
-    )
 
 
 def configure_non_streaming_client(
@@ -267,7 +263,7 @@ def assert_root_setup_attributes(
     assert (
         root.attributes[SpanAttributes.REQUEST_ATTACHMENTS_COUNT] == attachments_count
     )
-    assert root.attributes[SpanAttributes.SESSION_ID] == OTEL_SESSION_ID
+    assert root.attributes[SpanAttributes.SESSION_ID] == OTEL_CONV_ID
     event_names = [event.name for event in root.events]
     assert SpanEvents.VALIDATION_COMPLETED in event_names
 

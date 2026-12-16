@@ -62,7 +62,6 @@ from utils.rag.vector_search import build_rag_context
 from utils.referenced_documents import deduplicate_referenced_documents
 from utils.responses import maybe_get_topic_summary, prepare_responses_params
 from utils.shields import request_redactor, validate_shield_ids_override
-from utils.suid import normalize_conversation_id
 from utils.types import Responses
 
 logger = get_logger(__name__)
@@ -197,9 +196,8 @@ async def _handle_query_with_tracing(
         logger.debug(
             "Conversation ID specified in query: %s", query_request.conversation_id
         )
-        normalized_conv_id = normalize_conversation_id(query_request.conversation_id)
         user_conversation = validate_and_retrieve_conversation(
-            normalized_conv_id=normalized_conv_id,
+            normalized_conv_id=query_request.conversation_id,
             user_id=user_id,
             others_allowed=Action.READ_OTHERS_CONVERSATIONS
             in request.state.authorized_actions,
@@ -319,7 +317,7 @@ async def _handle_query_with_tracing(
     )
 
     completed_at = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    conversation_id = normalize_conversation_id(responses_params.conversation)
+    conversation_id = responses_params.conversation
 
     logger.info("Storing query results")
     store_query_results(

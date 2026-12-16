@@ -103,7 +103,6 @@ def _patch_query_success(mocker: MockerFixture) -> None:
         new=mocker.AsyncMock(return_value=(turn_summary, AgentTurnArtifacts())),
     )
 
-    mocker.patch(f"{MODULE}.normalize_conversation_id", return_value="123")
     mocker.patch(f"{MODULE}.store_query_results")
     mocker.patch(f"{MODULE}.consume_query_tokens")
     mocker.patch(f"{MODULE}.get_available_quotas", return_value={})

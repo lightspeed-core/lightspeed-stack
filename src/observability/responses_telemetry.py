@@ -15,7 +15,6 @@ from models.common.responses.responses_api_params import ResponsesApiParams
 from models.common.turn_summary import TurnSummary
 from observability import ResponsesEventData, build_responses_event
 from observability.splunk import dispatch_splunk_event
-from utils.suid import normalize_conversation_id
 
 logger = get_logger(__name__)
 
@@ -96,7 +95,7 @@ def queue_responses_error_event(
         background_tasks=context.background_tasks,
         input_text=context.input_text,
         response_text=type(error).__name__,
-        conversation_id=normalize_conversation_id(api_params.conversation),
+        conversation_id=api_params.conversation,
         model=api_params.model,
         rh_identity_context=context.rh_identity_context,
         inference_time=(datetime.now(UTC) - context.started_at).total_seconds(),
@@ -123,7 +122,7 @@ def queue_blocked_response_event(
         background_tasks=context.background_tasks,
         input_text=context.input_text,
         response_text=response_text,
-        conversation_id=normalize_conversation_id(api_params.conversation),
+        conversation_id=api_params.conversation,
         model=api_params.model,
         rh_identity_context=context.rh_identity_context,
         inference_time=(datetime.now(UTC) - context.started_at).total_seconds(),
@@ -155,7 +154,7 @@ def queue_completed_response_event(
         background_tasks=context.background_tasks,
         input_text=context.input_text,
         response_text=response_text,
-        conversation_id=normalize_conversation_id(api_params.conversation),
+        conversation_id=api_params.conversation,
         model=api_params.model,
         rh_identity_context=context.rh_identity_context,
         inference_time=(completed_at - context.started_at).total_seconds(),
