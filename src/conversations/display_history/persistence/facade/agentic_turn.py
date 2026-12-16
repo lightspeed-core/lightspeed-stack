@@ -14,7 +14,6 @@ from conversations.display_history.persistence.repository.agentic_turn import (
 )
 from log import get_logger
 from models.common.agents import AgentRunDeps
-from utils.suid import normalize_conversation_id
 
 logger = get_logger(__name__)
 
@@ -31,7 +30,7 @@ def store_agentic_turn(
     agentic turn row is written (status, items, token usage).
 
     Args:
-        conversation_id: Conversation that owns the turn (prefix optional).
+        conversation_id: Conversation that owns the turn.
         turn_number: Turn index to attach agentic data to.
         run: Completed or cancelled agent run.
         deps: Per-run collector updated by capabilities.
@@ -44,11 +43,10 @@ def store_agentic_turn(
     if summary is None:
         logger.debug("Skipping agentic persist: run was cancelled before it started")
         return None
-    normalized = normalize_conversation_id(conversation_id)
     logger.debug(
         "Storing agentic turn conversation_id=%s turn_number=%s status=%s",
-        normalized,
+        conversation_id,
         turn_number,
         summary.status,
     )
-    return insert_agentic_turn(normalized, turn_number, summary)
+    return insert_agentic_turn(conversation_id, turn_number, summary)

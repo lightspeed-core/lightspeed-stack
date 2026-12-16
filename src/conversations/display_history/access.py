@@ -43,7 +43,7 @@ def get_user_conversation(
     """Load a conversation when the user is allowed to read it.
 
     Args:
-        conversation_id: Conversation to load.
+        conversation_id: Conversation id as stored and sent on the API.
         user_id: User requesting access.
         others_allowed: Whether other users conversations are readable.
 

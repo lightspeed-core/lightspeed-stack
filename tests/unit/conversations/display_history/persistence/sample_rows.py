@@ -9,7 +9,8 @@ from conversations.display_history.persistence.models import UserConversation, U
 
 TEST_INSTANT: Final[datetime] = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
-TEST_CONVERSATION_ID: Final[str] = "conv-1"
+TEST_CONVERSATION_UUID: Final[str] = "123e4567-e89b-12d3-a456-426614174000"
+TEST_CONVERSATION_ID: Final[str] = f"conv_{TEST_CONVERSATION_UUID}"
 TEST_USER_ID: Final[str] = "user-1"
 TEST_OTHER_USER_ID: Final[str] = "user-2"
 TEST_TURN_NUMBER: Final[int] = 1

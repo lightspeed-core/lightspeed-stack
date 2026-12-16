@@ -26,7 +26,7 @@ from models.api.responses.error.bases import AbstractErrorResponse
 def _conversation_action_from_method(request: Request) -> str:
     """Return the conversation action implied by the HTTP method."""
     match request.method:
-        case "GET":
+        case "GET" | "POST":
             return "read"
         case "DELETE":
             return "delete"

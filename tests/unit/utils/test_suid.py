@@ -21,10 +21,12 @@ class TestSUID:
         valid_suid = "123e4567-e89b-12d3-a456-426614174000"
         assert suid.check_suid(valid_suid), "check_suid should return True for UUID"
 
-    def test_check_suid_invalid_uuid_with_conv_prefix(self) -> None:
-        """Test that check_suid returns True for a valid UUID."""
+    def test_check_suid_valid_uuid_with_conv_prefix(self) -> None:
+        """Test that check_suid returns True for conv_ + standard UUID."""
         valid_suid = "conv_123e4567-e89b-12d3-a456-426614174000"
-        assert not suid.check_suid(valid_suid), "check_suid should return True for UUID"
+        assert suid.check_suid(
+            valid_suid
+        ), "check_suid should return True for conv_ UUID"
 
     def test_check_suid_valid_48char_hex(self) -> None:
         """Test that check_suid returns True for a 48-char hex string."""

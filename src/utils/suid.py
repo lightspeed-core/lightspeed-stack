@@ -36,8 +36,9 @@ def check_suid(suid: str) -> bool:
     -----
         Validation accepts:
         1. Standard UUID format (e.g., '550e8400-e29b-41d4-a716-446655440000')
-        2. 48-character hex string (OGX format)
-        3. 'conv_' prefix + 48-character hex string (53 chars total)
+        2. 'conv_' prefix + standard UUID
+        3. 48-character hex string (OGX format)
+        4. 'conv_' prefix + 48-character hex string (53 chars total)
 
     """
     if not isinstance(suid, str):
@@ -54,9 +55,9 @@ def check_suid(suid: str) -> bool:
         except ValueError:
             return False
 
-    # Check for standard UUID format
+    # Check for standard UUID format (with or without conv_ prefix)
     try:
-        uuid.UUID(suid)
+        uuid.UUID(hex_part)
         return True
     except (ValueError, TypeError):
         return False

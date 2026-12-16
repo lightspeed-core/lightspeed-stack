@@ -93,7 +93,7 @@ def test_mapping_matches_api_contract(
         ("DELETE", "delete"),
         ("PUT", "update"),
         ("PATCH", "update"),
-        ("POST", "access"),
+        ("POST", "read"),
     ],
 )
 def test_access_denied_uses_http_method_as_action(method: str, action: str) -> None:
