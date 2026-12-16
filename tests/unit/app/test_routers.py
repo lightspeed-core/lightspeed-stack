@@ -24,7 +24,7 @@ from app.endpoints import (
     models_registry,
     prompts,
     query,
-    rags,
+    rags_v1,
     responses,
     rlsapi_v1,
     root,
@@ -138,7 +138,7 @@ def test_include_routers() -> None:
     assert shields.router in app.get_routers()
     assert skills.router in app.get_routers()
     assert prompts.router in app.get_routers()
-    assert rags.router in app.get_routers()
+    assert rags_v1.router in app.get_routers()
     assert saved_prompts.router in app.get_routers()
     assert query.router in app.get_routers()
     assert streaming_query.router in app.get_routers()
@@ -182,7 +182,7 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(skills.router) == "/v1"
     assert app.get_router_prefix(prompts.router) == "/v1"
     assert app.get_router_prefix(saved_prompts.router) == "/v1"
-    assert app.get_router_prefix(rags.router) == "/v1"
+    assert app.get_router_prefix(rags_v1.router) == "/v1"
     assert app.get_router_prefix(query.router) == "/v1"
     assert app.get_router_prefix(streaming_query.router) == "/v1"
     assert app.get_router_prefix(config.router) == "/v1"
