@@ -29,6 +29,13 @@ conversation_cache:
     db_path: "/tmp/data/conversation-cache.db"
 
 # JWK token authentication with role extraction
+
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "jwk-token"
   jwk_config:
