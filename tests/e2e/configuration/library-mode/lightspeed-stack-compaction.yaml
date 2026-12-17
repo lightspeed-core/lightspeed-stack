@@ -44,16 +44,16 @@ inference:
   # Compaction e2e (LCORE-1673): a deliberately small window for every
   # model the e2e workflows run against, so the third query of the
   # compaction scenarios crosses the trigger threshold. The real windows
-  # are far larger; this only drives the local estimate, never the provider.
-  # The vLLM-backed runs (rhaiis, rhelai) take the model id from an env
-  # var, and context_windows keys are not env-substituted, so they are
-  # not listed and get the 128K default window.
+  # are far larger; this only drives the tiered-compaction estimate, never
+  # the provider. The vLLM-backed runs (rhaiis, rhelai) take the model id
+  # from an env var, and context_windows keys are not env-substituted, so
+  # they are not listed and get the 128K default window.
   context_windows:
-    openai/gpt-5.6-luna: 2000
-    azure/gpt-6-luna: 2000
-    google-vertex/publishers/google/models/gemini-3.5-flash-lite: 2000
-    watsonx/openai/gpt-oss-120b: 2000
-    aws-bedrock/google.gemma-4-31b: 2000
+    openai/gpt-5.6-luna: 1024
+    azure/gpt-6-luna: 1024
+    google-vertex/publishers/google/models/gemini-3.5-flash-lite: 1024
+    watsonx/openai/gpt-oss-120b: 1024
+    aws-bedrock/google.gemma-4-31b: 1024
 rag:
   byok:
     stores:
@@ -69,10 +69,13 @@ rag:
       sources:
         - e2e-test-docs
 
-# Compaction on with a low threshold: 10% of the 2000-token window,
-# above a 100-token floor, keeping one recent turn verbatim.
+# Tiered compaction: trigger at 10% of the configured context window and
+# cap the verbatim tail at the same fraction (buffer_max_ratio). The default
+# buffer_max_ratio (0.3) kept 600 tokens on a 2000 window, so tiers could
+# leave history whole while over threshold (LCORE-4605).
 compaction:
   enabled: true
   threshold_ratio: 0.1
   token_floor: 100
   buffer_turns: 1
+  buffer_max_ratio: 0.1
