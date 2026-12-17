@@ -795,16 +795,63 @@ class TestOkpKnowledgeSourceSearch:
         ]
 
     @pytest.mark.asyncio
-    async def test_propagates_connection_errors(
+    @pytest.mark.parametrize(
+        ("error", "detail"),
+        [
+            (httpx.ConnectError("connection refused"), "connection refused"),
+            (
+                McpError(ErrorData(code=-32000, message="session expired")),
+                "session expired",
+            ),
+            (
+                ExceptionGroup(
+                    "outer",
+                    [
+                        ExceptionGroup(
+                            "inner",
+                            [
+                                httpx.ConnectError("down"),
+                                httpx.ConnectError("ignored"),
+                            ],
+                        )
+                    ],
+                ),
+                "down",
+            ),
+        ],
+        ids=["http-error", "mcp-error", "grouped-error"],
+    )
+    async def test_returns_no_matches_when_the_server_is_unreachable(
+        self,
+        mcp_transport: _McpTransport,
+        caplog: pytest.LogCaptureFixture,
+        error: BaseException,
+        detail: str,
+    ) -> None:
+        """An unreachable MCP server is ignored so the query can still succeed."""
+        mcp_transport.session.call_tool.side_effect = error
+        base_url = "https://okp.example"
+
+        with caplog.at_level(logging.WARNING, logger=_LOGGER_NAME):
+            matches = await _source(base_url=base_url).search("upgrade")
+
+        assert matches == []
+        assert (
+            f"OKP MCP server at {base_url}/mcp is unreachable; ignoring source: {detail}"
+            in caplog.text
+        )
+        _assert_closed(mcp_transport)
+
+    @pytest.mark.asyncio
+    async def test_propagates_unexpected_search_errors(
         self, mcp_transport: _McpTransport
     ) -> None:
-        """Transport failures from a tool call are not turned into match results."""
-        mcp_transport.session.call_tool.side_effect = httpx.ConnectError("reset")
+        """Errors that are not connection failures still propagate."""
+        mcp_transport.session.call_tool.side_effect = ValueError("boom")
 
-        with pytest.raises(httpx.ConnectError) as exc_info:
+        with pytest.raises(ValueError, match="boom"):
             await _source().search("upgrade")
 
-        assert str(exc_info.value) == "reset"
         _assert_closed(mcp_transport)
 
 
