@@ -215,11 +215,11 @@ Run that file only with the mock config, not with the real-model override.
 
 ## Running OKP RAG tests locally
 
-`okp_rag.feature` is tagged `@konflux-only` and `@cfg_okp`. **Konflux** (`E2E_KONFLUX_E2E=1`) deploys OKP Solr as a pod, runs Lightspeed in **library mode**, and loads `tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml` when those fixtures are present. **`make test-e2e` on a laptop skips the feature** unless you comment `@konflux-only` for a one-off local run. Do **not** set `E2E_KONFLUX_E2E=1` on a laptop (that hook expects Kubernetes and `e2e-ops`).
+`okp_rag.feature` is tagged `@konflux-only` and `@cfg_okp`. **Konflux** (`E2E_KONFLUX_E2E=1`) deploys the in-cluster OKP service (RHOKP pod), runs Lightspeed in **library mode**, and loads `tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml` when those fixtures are present. **`make test-e2e` on a laptop skips the feature** unless you comment `@konflux-only` for a one-off local run. Do **not** set `E2E_KONFLUX_E2E=1` on a laptop (that hook expects Kubernetes and `e2e-ops`).
 
 OKP Behave fixtures live under `tests/e2e/configuration/library-mode/lightspeed-stack-okp-*.yaml` (embedded OGX, `E2E_DEPLOYMENT_MODE=library`). Konflux loads the same files in CI (LCORE-5676).
 
-**Offline `referenced_document.doc_url`:** When `okp.offline` is `true`, URLs are `rhokp_url` + Solr `source_path`. Local runs with `RH_SERVER_OKP=http://localhost:8081/solr` show `localhost:8081`. Konflux sets `RH_SERVER_OKP` on the LCS pod to the in-cluster OKP Service (`okp-solr-service-svc:8080`); offline citations use that host (not reachable from a browser on your laptop). The suite step `Each referenced_document offline doc_url uses the OKP base host` accepts the host for the environment.
+**Offline `referenced_document.doc_url`:** When `okp.offline` is `true`, URLs join `rhokp_url` with the document `source_path`. `RH_SERVER_OKP` is that base URL; do not append `/solr` or `/mcp` (Lightspeed adds `/mcp` for search). Local runs with `RH_SERVER_OKP=http://localhost:8081` show `localhost:8081`. Konflux sets `RH_SERVER_OKP` on the LCS pod to the in-cluster OKP Service (`okp-service-svc:8080`); offline citations use that host (not reachable from a browser on your laptop). The suite step `Each referenced_document offline doc_url uses the OKP base host` accepts the host for the environment.
 
 Needs `registry.redhat.io` login, `OPENAI_API_KEY`, `uv sync --locked --group ogxlibdev`, and `git submodule update --init providers`.
 
@@ -232,12 +232,16 @@ docker login registry.redhat.io
 docker run --rm -d -p 8081:8080 registry.redhat.io/offline-knowledge-portal/rhokp-rhel9:latest
 ```
 
-Wait until Solr answers (not only the portal page):
+Wait until MCP `initialize` succeeds (this is the path Lightspeed uses):
 
 ```bash
-curl -sS -m 15 -o /dev/null -w "%{http_code}\n" \
-  'http://localhost:8081/solr/portal-rag/select?q=*:*&rows=0'
+curl -sS -X POST http://localhost:8081/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"lcs","version":"0.0.0"}}}'
 ```
+
+A successful body includes `protocolVersion`.
 
 ### Synthesis profile (`run.yaml`)
 
@@ -253,14 +257,14 @@ One process on port **8080**; OGX run config is synthesized at startup (no separ
 
 For **EnMaaS**, patch the library-mode OKP YAML with the provider block from the [OKP guide](../user_doc/okp_guide.md#enmaas-openai-compatible-remote-llm) (`ENMAAS_KEY`, `config.base_url`, `extra.base_url`, model id) before starting the stack.
 
-The **providers** submodule loads `solr_vector_io`; you still need OKP Docker on `RH_SERVER_OKP` (see curl above). Export `PYTHONPATH`, `EXTERNAL_PROVIDERS_DIR`, and `RH_SERVER_OKP` in the same shell before `make run-ogx`.
+OKP search uses `{RH_SERVER_OKP}/mcp` (see the initialize curl above). Export `PYTHONPATH`, `EXTERNAL_PROVIDERS_DIR`, and `RH_SERVER_OKP` in the same shell before `make run-ogx`. `RH_SERVER_OKP` is the OKP base URL; do not append `/solr` or `/mcp`.
 
 ```bash
 git submodule update --init providers
 cp tests/e2e/configs/run-ci.yaml tests/e2e/configuration/library-mode/run.yaml
 export PYTHONPATH="$(pwd)/providers${PYTHONPATH:+:$PYTHONPATH}"
 export EXTERNAL_PROVIDERS_DIR="$(pwd)/providers/resources/external_providers"
-export RH_SERVER_OKP=http://localhost:8081/solr
+export RH_SERVER_OKP=http://localhost:8081
 export OPENAI_API_KEY=<your-key>
 export E2E_DEPLOYMENT_MODE=library
 
@@ -296,7 +300,7 @@ Use the matching `lightspeed-stack-okp-*.yaml` for other scenarios (`-online`, t
 | `RUNNING_PROW`                  | —           | Set in Prow/OpenShift; enables Prow config paths and pod/container ops.                                                                   |
 | `E2E_GUARDIAN_HOSTNAME`         | `mock-guardian` | Hostname of the Granite Guardian OpenAI-compatible endpoint used in shield YAML. CI and local Docker Compose use the `mock-guardian` service. |
 | `E2E_KONFLUX_E2E`               | —           | `1` in Konflux only. Unskips `@konflux-only` and deploys OKP as a pod.                                                                     |
-| `RH_SERVER_OKP`                 | —           | OKP/Solr URL (local default `http://localhost:8081/solr`).                                                                                |
+| `RH_SERVER_OKP`                 | —           | OKP base URL. Lightspeed appends `/mcp`. Local default `http://localhost:8081`. Konflux: `http://okp-service-svc:8080`.                     |
 | `OPENAI_API_KEY`                | —           | **Required.** Used by the app and OGX for LLM calls (e.g. OpenAI). The E2E tests and the stack will not run correctly without it. |
 
 
@@ -337,7 +341,7 @@ All tag behaviour is implemented in **`features/environment.py`**: the hooks (`b
 | `@vllm-matrix`                  | RHEL AI / RHOAI Konflux allowlist (`E2E_BEHAVE_TAG_EXPR`). OpenAI Konflux ignores this tag and runs `--tags=-skip`.                                    |
 | `@skip-on-vllm`                 | Runtime skip when `E2E_DEFAULT_PROVIDER_OVERRIDE=vllm`. Compatibility, not the RHEL budget filter.                                                      |
 | `@konflux-only`                 | Skipped unless `E2E_KONFLUX_E2E=1`. Used by `okp_rag.feature`.                                                                           |
-| `@cfg_okp`                      | OKP Solr RAG. Konflux deploys OKP in `before_feature`. Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally).            |
+| `@cfg_okp`                      | OKP RAG via in-cluster RHOKP. Konflux deploys OKP in `before_feature`. Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally). |
 | `@local`                        | Skipped unless running in "local" mode (context flag).                                                                                                  |
 | `@InvalidFeedbackStorageConfig` | Before scenario: switch to invalid-feedback-storage config and restart container. After: restore feature config and restart.                            |
 | `@NoCacheConfig`                | Before scenario: switch to no-cache config and restart. After: restore and restart.                                                                     |
@@ -422,7 +426,7 @@ Features run in **`tests/e2e/test_list.txt`** order (same list as [e2e_scenarios
 | `mcp_servers_api_auth.feature` | MCP server API auth |
 | `mcp_servers_api_no_config.feature` | MCP API when unset in config |
 | `byok_pdf.feature` | BYOK PDF ingestion |
-| `okp_rag.feature` | OKP Solr RAG (`@konflux-only` in CI) |
+| `okp_rag.feature` | OKP RAG via in-cluster RHOKP (`@konflux-only` in CI) |
 
 
 If you add a new feature file, add it to **`tests/e2e/test_list.txt`** so it is included when you run the full E2E suite (e.g. `make test-e2e`). The order in that file is the run order.

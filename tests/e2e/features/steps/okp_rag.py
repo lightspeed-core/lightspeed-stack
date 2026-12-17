@@ -13,7 +13,7 @@ from tests.e2e.utils.utils import is_konflux_environment
 # Offline OKP citations join source_path with rhokp_url. Local runs use the YAML
 # default (localhost:8081); Konflux library mode sets RH_SERVER_OKP on the LCS pod.
 _LOCAL_OFFLINE_DOC_URL_MARKERS: tuple[str, ...] = ("localhost:8081",)
-_KONFLUX_OFFLINE_DOC_URL_MARKERS: tuple[str, ...] = ("okp-solr-service-svc",)
+_KONFLUX_OFFLINE_DOC_URL_MARKERS: tuple[str, ...] = ("okp-service-svc",)
 
 # ── Response Body Extraction ──
 
@@ -303,12 +303,12 @@ def okp_service_is_unavailable(context: Context) -> None:
     if not is_konflux_environment():
         raise RuntimeError(
             "OKP disruption is only supported in Konflux "
-            "(pod disruption via e2e-ops disrupt-okp-solr)."
+            "(pod disruption via e2e-ops disrupt-okp)."
         )
 
-    from tests.e2e.utils.prow_utils import disrupt_okp_solr_pod
+    from tests.e2e.utils.prow_utils import disrupt_in_cluster_okp_pod
 
-    was_running = disrupt_okp_solr_pod()
+    was_running = disrupt_in_cluster_okp_pod()
     if was_running:
         context.okp_was_running = True
         print("✓ OKP service pod disrupted in Konflux environment")

@@ -22,7 +22,8 @@ _POD_NAME_MAP = {
     "lightspeed-stack": "lightspeed-stack-service",
     "ogx": "lightspeed-stack-service",
     "llama-stack": "lightspeed-stack-service",
-    "okp-solr": "okp-solr-service",
+    "okp": "okp-service",
+    "okp-solr": "okp-service",
 }
 _LEGACY_SERVICE_ALIASES = frozenset({"ogx", "llama-stack", "llama-stack-service"})
 
@@ -333,7 +334,7 @@ def update_config_configmap(
 
 
 def assert_okp_mcp_reachable_from_lcs() -> None:
-    """Fail unless the LCS pod can reach the in-cluster OKP MCP endpoint.
+    """Fail unless the LCS pod can reach in-cluster OKP at ``/mcp``.
 
     Raises:
         subprocess.CalledProcessError: If the in-cluster check fails.
@@ -349,24 +350,24 @@ def assert_okp_mcp_reachable_from_lcs() -> None:
         )
 
 
-def ensure_okp_solr_ready() -> None:
-    """Deploy OKP Solr on Konflux if it is not already Ready.
+def ensure_in_cluster_okp_ready() -> None:
+    """Deploy the in-cluster OKP service on Konflux if it is not already Ready.
 
     Idempotent. First image pull can take ~10-15 minutes (7GB).
     Setup output is emitted on both successful deployment and failure.
 
     Raises:
-        subprocess.CalledProcessError: If deploy-okp-solr fails.
+        subprocess.CalledProcessError: If deploy-okp fails.
         subprocess.TimeoutExpired: If the operation times out.
 
     """
     try:
-        result = run_e2e_ops("deploy-okp-solr", timeout=1080)
+        result = run_e2e_ops("deploy-okp", timeout=1080)
         print(result.stdout, end="", file=sys.__stdout__, flush=True)
         if result.returncode != 0:
             print(result.stderr, end="")
             raise subprocess.CalledProcessError(
-                result.returncode, "deploy-okp-solr", result.stderr
+                result.returncode, "deploy-okp", result.stderr
             )
     except subprocess.TimeoutExpired as exc:
         print(exc.stdout or "", end="", file=sys.__stdout__, flush=True)
@@ -374,17 +375,17 @@ def ensure_okp_solr_ready() -> None:
         raise
 
 
-def disrupt_okp_solr_pod() -> bool:
-    """Disrupt OKP Solr in the Konflux test namespace.
+def disrupt_in_cluster_okp_pod() -> bool:
+    """Disrupt the in-cluster OKP pod in the Konflux test namespace.
 
     Returns:
         True if the pod was running and has been disrupted, False otherwise.
 
     """
     try:
-        result = run_e2e_ops("disrupt-okp-solr", timeout=60)
+        result = run_e2e_ops("disrupt-okp", timeout=60)
         print(result.stdout, end="")
-        print(f"disrupt-okp-solr exit code: {result.returncode}")
+        print(f"disrupt-okp exit code: {result.returncode}")
 
         if result.returncode == 0:
             return True
@@ -396,23 +397,23 @@ def disrupt_okp_solr_pod() -> bool:
     except subprocess.TimeoutExpired as exc:
         print(exc.stdout or "", end="")
         print(exc.stderr or "", end="")
-        print("Warning: Timeout while disrupting OKP Solr connection")
+        print("Warning: Timeout while disrupting in-cluster OKP connectivity")
         return False
 
 
-def restore_okp_solr_pod() -> None:
-    """Restore the OKP Solr pod in the Konflux test namespace.
+def restore_in_cluster_okp_pod() -> None:
+    """Restore the in-cluster OKP pod in the Konflux test namespace.
 
     Raises:
         subprocess.CalledProcessError: If oc/e2e-ops restore fails.
         subprocess.TimeoutExpired: If the operation times out.
 
     """
-    result = run_e2e_ops("restore-okp-solr", timeout=240)
+    result = run_e2e_ops("restore-okp", timeout=240)
     print(result.stdout, end="")
     if result.returncode != 0:
         print(result.stderr, end="")
         raise subprocess.CalledProcessError(
-            result.returncode, "restore-okp-solr", result.stderr
+            result.returncode, "restore-okp", result.stderr
         )
-    print("✓ OKP Solr pod restored successfully")
+    print("✓ In-cluster OKP pod restored successfully")

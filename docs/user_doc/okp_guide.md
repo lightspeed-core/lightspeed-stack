@@ -231,7 +231,7 @@ base URL **and** the host for **offline** citations.
 | Deployment | Typical `RH_SERVER_OKP` | MCP endpoint | Offline `doc_url` host |
 |------------|-------------------------|--------------|-------------------------|
 | Local container OKP | `http://localhost:8081` | `http://localhost:8081/mcp` | `localhost:8081` |
-| In-cluster OKP | `http://okp-solr-service-svc:8080` | `http://okp-solr-service-svc:8080/mcp` | `okp-solr-service-svc` |
+| In-cluster OKP | `http://okp-service-svc:8080` | `http://okp-service-svc:8080/mcp` | `okp-service-svc` |
 
 Online mode (`offline: false`) returns public `online_source_url` values and
 does not use `rhokp_url` for the citation host. Offline URLs are for clients
