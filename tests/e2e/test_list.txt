@@ -36,3 +36,4 @@ features/mcp_servers_api_auth.feature
 features/mcp_servers_api_no_config.feature
 features/byok_pdf.feature
 features/okp_rag.feature
+features/agui.feature
