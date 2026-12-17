@@ -36,8 +36,8 @@ class KnowledgeFactory:  # pylint: disable=too-few-public-methods
         cross-encoder is loaded from the inference provider registry and
         attached to the capability. OKP product filters from the request are
         applied on a copy of the registered OKP source. Auto-mode matches and
-        search-tool matches are recorded as referenced documents on the run's
-        ``AgentRunDeps``.
+        search-tool matches are recorded as referenced documents and RAG
+        chunks on the run's ``AgentRunDeps``.
 
         Parameters:
             settings: Per-request knowledge source selection.
@@ -46,7 +46,8 @@ class KnowledgeFactory:  # pylint: disable=too-few-public-methods
             One knowledge capability covering every enabled, registered
             source, or ``None`` when no sources are built. Auto-mode and
             search-tool matches are written to
-            ``AgentRunDeps.referenced_documents``. The capability's reranker
+            ``AgentRunDeps.referenced_documents`` and
+            ``AgentRunDeps.rag_chunks``. The capability's reranker
             is ``None`` when reranking is disabled or the model cannot be
             resolved.
 

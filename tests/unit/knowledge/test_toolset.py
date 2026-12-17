@@ -15,7 +15,7 @@ from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
 from models.common.agents.run_deps import AgentRunDeps
-from models.common.turn_summary import ReferencedDocument
+from models.common.turn_summary import RAGChunk, ReferencedDocument
 
 
 def _match(
@@ -263,11 +263,19 @@ class TestKnowledgeToolset:
                     id="plain",
                     source="chunk-2",
                 ),
+                KnowledgeMatch(
+                    content="",
+                    score=0.05,
+                    id="empty",
+                    source="https://example.com/empty",
+                    metadata={"title": "Empty"},
+                ),
             ],
         )
         toolset = KnowledgeToolset([source])
         deps = AgentRunDeps(
-            referenced_documents=[ReferencedDocument(doc_title="Earlier")]
+            referenced_documents=[ReferencedDocument(doc_title="Earlier")],
+            rag_chunks=[RAGChunk(content="earlier chunk", source="docs", score=0.2)],
         )
         ctx = mocker.Mock()
         ctx.deps = deps
@@ -276,7 +284,7 @@ class TestKnowledgeToolset:
             ctx, "how do I restart?"
         )
 
-        assert [match.id for match in result] == ["doc-match", "plain"]
+        assert [match.id for match in result] == ["doc-match", "plain", "empty"]
         assert deps.referenced_documents == [
             ReferencedDocument(doc_title="Earlier"),
             ReferencedDocument(
@@ -284,5 +292,24 @@ class TestKnowledgeToolset:
                 doc_url=AnyUrl("https://example.com/doc"),
                 source="docs",
                 document_id="doc-1",
+            ),
+        ]
+        assert deps.rag_chunks == [
+            RAGChunk(content="earlier chunk", source="docs", score=0.2),
+            RAGChunk(
+                content="chunk",
+                source="docs",
+                score=0.9,
+                attributes={
+                    "title": "Doc",
+                    "document_id": "doc-1",
+                    "knowledge_source": "docs",
+                },
+            ),
+            RAGChunk(
+                content="plain",
+                source="docs",
+                score=0.1,
+                attributes={"knowledge_source": "docs"},
             ),
         ]

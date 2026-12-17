@@ -26,7 +26,7 @@ from pydantic_ai.toolsets import AgentToolset
 from sentence_transformers import CrossEncoder
 
 import constants
-from knowledge.citations import record_referenced_documents
+from knowledge.citations import record_rag_chunks, record_referenced_documents
 from knowledge.search import search_sources
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
@@ -68,7 +68,8 @@ class Knowledge(AbstractCapability[AgentRunDeps]):
     ) -> ModelRequestContext:
         """Search auto-mode sources, inject the ranked matches, and record them.
 
-        Injected matches are copied onto ``AgentRunDeps.referenced_documents``.
+        Injected matches are copied onto ``AgentRunDeps.referenced_documents``
+        and ``AgentRunDeps.rag_chunks``.
         """
 
         def to_message(matches: list[KnowledgeMatch]) -> Optional[UserContent]:
@@ -125,14 +126,15 @@ class Knowledge(AbstractCapability[AgentRunDeps]):
         ctx: RunContext[AgentRunDeps],
         matches: list[KnowledgeMatch],
     ) -> None:
-        """Copy citable auto-mode matches onto ``referenced_documents``.
+        """Copy auto-mode matches onto the run's citations and RAG chunks.
 
         Parameters:
-            ctx: Run context whose dependencies collect citations.
+            ctx: Run context whose dependencies collect citations and chunks.
             matches: Ranked matches injected into the model request.
 
         """
         record_referenced_documents(ctx.deps, matches)
+        record_rag_chunks(ctx.deps, matches)
 
     def get_toolset(self) -> AgentToolset[AgentRunDeps] | None:
         """Provide a `search_knowledge` tool spanning every `'tool'`-mode source."""

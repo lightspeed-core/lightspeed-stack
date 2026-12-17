@@ -25,7 +25,7 @@ from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
 from models.common.agents.run_deps import AgentRunDeps
-from models.common.turn_summary import ReferencedDocument
+from models.common.turn_summary import RAGChunk, ReferencedDocument
 
 
 @dataclass
@@ -469,6 +469,43 @@ class TestKnowledgeBeforeModelRequestAutoMode:
                 document_id="guide-1",
             ),
         ]
+        assert deps.rag_chunks == [
+            RAGChunk(
+                content="chunk",
+                source="docs",
+                score=0.9,
+                attributes={
+                    "title": "Doc",
+                    "knowledge_source": "docs",
+                    "document_id": "doc-1",
+                },
+            ),
+            RAGChunk(
+                content="guide",
+                source="alpha",
+                score=0.4,
+                attributes={
+                    "title": "Guide",
+                    "doc_id": "guide-1",
+                    "knowledge_source": "alpha",
+                },
+            ),
+            RAGChunk(
+                content="again",
+                source="docs",
+                score=0.3,
+                attributes={"title": "Doc", "knowledge_source": "docs"},
+            ),
+            RAGChunk(
+                content="no citation",
+                source="docs",
+                score=0.1,
+                attributes={
+                    "knowledge_source": "docs",
+                    "docs_url": "https://docs.example/ignored",
+                },
+            ),
+        ]
 
     @pytest.mark.asyncio
     async def test_keeps_citations_already_on_the_run(
@@ -489,7 +526,10 @@ class TestKnowledgeBeforeModelRequestAutoMode:
         ctx, deps = _run_context(
             mocker,
             AgentRunDeps(
-                referenced_documents=[ReferencedDocument(doc_title="Earlier")]
+                referenced_documents=[ReferencedDocument(doc_title="Earlier")],
+                rag_chunks=[
+                    RAGChunk(content="earlier chunk", source="docs", score=0.1)
+                ],
             ),
         )
 
@@ -498,6 +538,10 @@ class TestKnowledgeBeforeModelRequestAutoMode:
         assert [doc.doc_title for doc in deps.referenced_documents] == [
             "Earlier",
             "Next",
+        ]
+        assert [chunk.content for chunk in deps.rag_chunks] == [
+            "earlier chunk",
+            "chunk",
         ]
 
     @pytest.mark.asyncio
@@ -514,6 +558,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
 
         search_sources.assert_not_called()
         assert deps.referenced_documents == []
+        assert deps.rag_chunks == []
 
 
 class TestGetToolset:

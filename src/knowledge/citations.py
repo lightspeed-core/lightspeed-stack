@@ -1,4 +1,4 @@
-"""Citations recorded from knowledge matches onto an agent run."""
+"""Citations and RAG chunks recorded from knowledge matches onto an agent run."""
 
 from typing import Optional
 from urllib.parse import urlparse
@@ -7,7 +7,7 @@ from pydantic import AnyUrl, ValidationError
 
 from knowledge.types import KnowledgeMatch
 from models.common.agents.run_deps import AgentRunDeps
-from models.common.turn_summary import ReferencedDocument
+from models.common.turn_summary import RAGChunk, ReferencedDocument
 from utils.referenced_documents import deduplicate_referenced_documents
 
 
@@ -59,6 +59,38 @@ def record_referenced_documents(
     deps.referenced_documents = deduplicate_referenced_documents(
         [*deps.referenced_documents, *documents]
     )
+
+
+def record_rag_chunks(deps: AgentRunDeps, matches: list[KnowledgeMatch]) -> None:
+    """Append knowledge matches to the run's RAG chunks.
+
+    Matches without content are skipped. Chunks already on the run are kept.
+    The chunk source is ``metadata['knowledge_source']`` when that value is a
+    non-empty string. Match metadata is stored on the chunk attributes.
+
+    Parameters:
+        deps: Per-run collector updated by knowledge search.
+        matches: Ranked matches from auto-mode injection or the search tool.
+
+    """
+    chunks: list[RAGChunk] = []
+    for match in matches:
+        if not match.content:
+            continue
+        metadata = match.metadata
+        raw_source = metadata.get("knowledge_source")
+        chunks.append(
+            RAGChunk(
+                content=match.content,
+                source=(
+                    raw_source if isinstance(raw_source, str) and raw_source else None
+                ),
+                score=match.score,
+                attributes=dict(metadata) or None,
+            )
+        )
+
+    deps.rag_chunks = [*deps.rag_chunks, *chunks]
 
 
 def _citation_url(value: Optional[str]) -> Optional[AnyUrl]:
