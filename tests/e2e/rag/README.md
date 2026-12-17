@@ -24,6 +24,11 @@ Faiss BYOK store used by `faiss.feature` and `inline_rag.feature` (the
 `e2e-test-docs` source). Consumed via the `FAISS_VECTOR_STORE_ID` /
 `KV_RAG_PATH` environment variables.
 
+The store id in the committed `kv_store.db` is
+`vs_8c94967b-81cc-4028-a294-9cfac6fd9ae2`. Local Docker Compose defaults
+`FAISS_VECTOR_STORE_ID` to that value; CI uses the repo variable override.
+Regenerate this id in the README if you replace the fixture.
+
 ## `pdf_kv_store.db` (+ `sources/lightspeed-field-notes.pdf`)
 
 Faiss BYOK store used by `byok_pdf.feature` (the `pdf-field-notes` source).

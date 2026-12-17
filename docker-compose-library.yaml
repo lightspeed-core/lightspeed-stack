@@ -64,8 +64,8 @@ services:
       - AWS_BEARER_TOKEN_BEDROCK=${AWS_BEARER_TOKEN_BEDROCK:-}
       # Enable debug logging if needed
       - OGX_LOGGING=${OGX_LOGGING:-}
-      # FAISS test and inline RAG config
-      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-}
+      # FAISS test and inline RAG config (id baked into tests/e2e/rag/kv_store.db)
+      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-vs_8c94967b-81cc-4028-a294-9cfac6fd9ae2}
       - RAG_SEED_DIR=/opt/app-root/src/.llama/storage/.e2e-rag-seed
       - KV_RAG_PATH=/tmp/e2e-rag-work/kv_store.db
       - PDF_KV_RAG_PATH=/tmp/e2e-rag-work/pdf_kv_store.db
