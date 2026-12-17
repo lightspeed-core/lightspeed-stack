@@ -32,7 +32,6 @@ from conversations.display_history.persistence.repository.turn import (
     list_turns_for_conversation,
 )
 from log import get_logger
-from utils.suid import normalize_conversation_id
 
 logger = get_logger(__name__)
 
@@ -68,7 +67,7 @@ def get_conversation(
     """Load one conversation with chat history.
 
     Args:
-        conversation_id: Conversation id; client prefix is optional.
+        conversation_id: Conversation id.
         user_id: Authenticated user.
         others_allowed: When true, allow reading other users' conversations.
 
@@ -81,16 +80,15 @@ def get_conversation(
         DisplayHistoryDatabaseError: Database operation failed.
 
     """
-    normalized = normalize_conversation_id(conversation_id)
-    row = get_user_conversation(normalized, user_id, others_allowed)
+    row = get_user_conversation(conversation_id, user_id, others_allowed)
     conversation = map_conversation(
         row,
-        list_turns_for_conversation(normalized),
-        list_agentic_turns_for_conversation(normalized),
+        list_turns_for_conversation(conversation_id),
+        list_agentic_turns_for_conversation(conversation_id),
     )
     logger.info(
         "Loaded conversation %s for user %s with %s turns",
-        normalized,
+        conversation_id,
         user_id,
         len(conversation.chat_history),
     )
@@ -108,7 +106,7 @@ def delete_conversation(
     HTTP layer can match v2 delete semantics.
 
     Args:
-        conversation_id: Conversation id; client prefix is optional.
+        conversation_id: Conversation id.
         user_id: Authenticated user.
         others_allowed: When true, allow deleting other users' conversations.
 
@@ -120,13 +118,12 @@ def delete_conversation(
         DisplayHistoryDatabaseError: Database operation failed.
 
     """
-    normalized = normalize_conversation_id(conversation_id)
-    if not check_conversation_access(normalized, user_id, others_allowed):
-        raise ConversationAccessDeniedError(normalized, user_id)
-    deleted = delete_conversation_row(normalized)
+    if not check_conversation_access(conversation_id, user_id, others_allowed):
+        raise ConversationAccessDeniedError(conversation_id, user_id)
+    deleted = delete_conversation_row(conversation_id)
     logger.info(
         "Deleted conversation %s for user %s: %s",
-        normalized,
+        conversation_id,
         user_id,
         deleted,
     )
@@ -142,7 +139,7 @@ def update_conversation_topic(
     """Update the conversation topic summary.
 
     Args:
-        conversation_id: Conversation id; client prefix is optional.
+        conversation_id: Conversation id.
         user_id: Authenticated user.
         others_allowed: When true, allow updating other users' conversations.
         topic_summary: New topic summary text.
@@ -156,12 +153,11 @@ def update_conversation_topic(
         ConversationHistoryDatabaseError: Database operation failed.
 
     """
-    normalized = normalize_conversation_id(conversation_id)
-    get_user_conversation(normalized, user_id, others_allowed)
-    updated = update_conversation_topic_summary(normalized, topic_summary)
+    get_user_conversation(conversation_id, user_id, others_allowed)
+    updated = update_conversation_topic_summary(conversation_id, topic_summary)
     logger.info(
         "Updated topic summary for conversation %s for user %s: %s",
-        normalized,
+        conversation_id,
         user_id,
         updated,
     )

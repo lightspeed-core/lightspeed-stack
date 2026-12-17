@@ -14,7 +14,6 @@ from models.config import (
     OgxConfiguration,
     UnifiedOgxConfig,
 )
-from utils.checks import InvalidConfigurationError
 
 # A complete, valid lightspeed-stack.yaml used as the base for root-model
 # (Configuration) validation tests; individual tests override its ogx
@@ -37,7 +36,7 @@ def test_ogx_cfg_constructor(subtests: SubTests) -> None:
     with subtests.test(msg="Configuration for library mode"):
         ogx_cfg = OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             url=None,
             api_key=None,
             timeout=60,
@@ -50,7 +49,6 @@ def test_ogx_cfg_constructor(subtests: SubTests) -> None:
         ogx_cfg = OgxConfiguration(
             use_as_library_client=False,
             url=AnyHttpUrl("http://localhost"),
-            library_client_config_path=None,
             api_key=None,
             timeout=60,
         )
@@ -75,19 +73,17 @@ def test_ogx_cfg_constructor(subtests: SubTests) -> None:
         assert ogx_cfg.retry_delay == constants.DEFAULT_RETRY_DELAY
 
 
-def test_ogx_cfg_no_run_yaml() -> None:
+def test_ogx_cfg_rejects_the_two_file_setup() -> None:
+    """The removed legacy field fails with a pointer at --migrate-config (LCORE-3695).
+
+    The two-file setup, an external run.yaml named by
+    ``library_client_config_path``, was removed in 0.8. The error must name
+    the migration tool, not just report an unknown field.
     """
-    Verify that constructing a OgxConfiguration with a
-    non-existent or invalid library_client_config_path raises
-    InvalidConfigurationError.
-    """
-    with pytest.raises(
-        InvalidConfigurationError,
-        match="OGX configuration file 'not a file' is not a file",
-    ):
+    with pytest.raises(ValidationError, match="lightspeed-stack --migrate-config"):
         OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="not a file",
+            library_client_config_path="tests/configuration/run.yaml",  # type: ignore[call-arg]
         )  # pyright: ignore[reportCallIssue]
 
 
@@ -128,7 +124,6 @@ def test_ogx_library_mode_without_source_is_allowed_on_nested_model() -> None:
         use_as_library_client=True
     )  # pyright: ignore[reportCallIssue]
     assert cfg.use_as_library_client is True
-    assert cfg.library_client_config_path is None
     assert cfg.config is None
 
 
@@ -199,14 +194,13 @@ def test_ogx_cfg_wrong_retry_delay_value(subtests: SubTests) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_library_mode_with_unified_config_no_path_is_valid() -> None:
-    """Library mode driven by ogx.config needs no library_client_config_path."""
+def test_library_mode_with_unified_config_is_valid() -> None:
+    """Library mode driven by ogx.config needs no external run.yaml."""
     cfg = OgxConfiguration(
         use_as_library_client=True,
         config=UnifiedOgxConfig(),
     )  # pyright: ignore[reportCallIssue]
     assert cfg.config is not None
-    assert cfg.library_client_config_path is None
 
 
 def test_unified_config_rejects_unknown_fields() -> None:
@@ -222,7 +216,7 @@ def test_unified_config_accepts_byo_llm_baseline() -> None:
 
 
 def test_root_rejects_config_and_legacy_path_together() -> None:
-    """A ogx.config block and a legacy path in one file fail at load (R3)."""
+    """A ogx.config block and the removed legacy path in one file fail at load."""
     config_dict = _base_config_dict()
     config_dict["ogx"] = {
         "use_as_library_client": True,
@@ -234,7 +228,7 @@ def test_root_rejects_config_and_legacy_path_together() -> None:
 
 
 def test_root_rejects_inference_providers_and_legacy_path_together() -> None:
-    """Top-level inference.providers plus a legacy path fail at load (R3)."""
+    """Top-level inference.providers plus the removed legacy path fail at load."""
     config_dict = _base_config_dict()
     config_dict["ogx"] = {
         "use_as_library_client": True,
@@ -243,12 +237,12 @@ def test_root_rejects_inference_providers_and_legacy_path_together() -> None:
     config_dict["inference"] = {
         "providers": [{"type": "openai", "api_key_env": "OPENAI_API_KEY"}]
     }
-    with pytest.raises(ValidationError, match="mutually exclusive"):
+    with pytest.raises(ValidationError, match="--migrate-config"):
         Configuration(**config_dict)
 
 
 def test_root_rejects_vector_store_providers_and_legacy_path_together() -> None:
-    """Non-empty vector_store.providers plus a legacy path fail at load."""
+    """Non-empty vector_store.providers plus the removed legacy path fail at load."""
     config_dict = _base_config_dict()
     config_dict["ogx"] = {
         "use_as_library_client": True,
@@ -266,7 +260,7 @@ def test_root_rejects_vector_store_providers_and_legacy_path_together() -> None:
             }
         ],
     }
-    with pytest.raises(ValidationError, match="mutually exclusive"):
+    with pytest.raises(ValidationError, match="--migrate-config"):
         Configuration(**config_dict)
 
 
@@ -373,16 +367,6 @@ def _clear_synthesis_inputs(config_dict: dict[str, Any]) -> dict[str, Any]:
     return config_dict
 
 
-def _legacy_body(config_dict: dict[str, Any]) -> dict[str, Any]:
-    """Give the base config a legacy shape (external run.yaml path)."""
-    config_dict = _clear_synthesis_inputs(config_dict)
-    config_dict["ogx"] = {
-        "use_as_library_client": True,
-        "library_client_config_path": "tests/configuration/run.yaml",
-    }
-    return config_dict
-
-
 def _remote_body(config_dict: dict[str, Any]) -> dict[str, Any]:
     """Give the base config a remote shape (url only, no synthesis input)."""
     config_dict = _clear_synthesis_inputs(config_dict)
@@ -407,14 +391,6 @@ def test_root_accepts_config_format_version_unified_with_unified_body() -> None:
     assert cfg.config_format_version == "unified"
 
 
-def test_root_accepts_config_format_version_legacy_with_legacy_body() -> None:
-    """'legacy' agrees with a body driven by library_client_config_path."""
-    config_dict = _legacy_body(_base_config_dict())
-    config_dict["config_format_version"] = "legacy"
-    cfg = Configuration(**config_dict)
-    assert cfg.config_format_version == "legacy"
-
-
 def test_root_accepts_config_format_version_legacy_with_remote_body() -> None:
     """'legacy' agrees with a remote-only body (no synthesis input)."""
     config_dict = _remote_body(_base_config_dict())
@@ -427,14 +403,6 @@ def test_root_rejects_config_format_version_legacy_with_unified_body() -> None:
     """'legacy' with a unified-shaped body fails; error names the field."""
     config_dict = _unified_body(_base_config_dict())
     config_dict["config_format_version"] = "legacy"
-    with pytest.raises(ValidationError, match="config_format_version"):
-        Configuration(**config_dict)
-
-
-def test_root_rejects_config_format_version_unified_with_legacy_body() -> None:
-    """'unified' with a legacy-shaped body fails; error names the field."""
-    config_dict = _legacy_body(_base_config_dict())
-    config_dict["config_format_version"] = "unified"
     with pytest.raises(ValidationError, match="config_format_version"):
         Configuration(**config_dict)
 
@@ -502,17 +470,17 @@ def test_missing_run_source_error_precedes_marker_check() -> None:
         Configuration(**config_dict)
 
 
-def test_mutual_exclusion_error_precedes_marker_check() -> None:
-    """Ambiguous unified+legacy bodies fail on mutual exclusion, not the marker.
+def test_legacy_path_error_precedes_marker_check() -> None:
+    """A body that still names the legacy path fails on that, not the marker.
 
     A 'legacy' marker on such a body is also a mismatch (the body carries a
-    synthesis input), but the mutual-exclusion check runs first and its
-    --migrate-config guidance must win.
+    synthesis input), but the removed field is caught on the nested model
+    first and its --migrate-config guidance must win.
     """
     config_dict = _unified_body(_base_config_dict())
     config_dict["ogx"]["library_client_config_path"] = "tests/configuration/run.yaml"
     config_dict["config_format_version"] = "legacy"
-    with pytest.raises(ValidationError, match="mutually exclusive"):
+    with pytest.raises(ValidationError, match="--migrate-config"):
         Configuration(**config_dict)
 
 

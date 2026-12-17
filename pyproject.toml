@@ -41,7 +41,8 @@ dependencies = [
     "starlette>=0.47.1",
     # Used by JWK token auth handler
     "aiohttp>=3.13.3",
-    "authlib>=1.6.0",
+    # JWS JSON empty signatures CVE; requires authlib >= 1.9.1
+    "authlib>=1.9.1",
     # Used for A2A protocol support
     "a2a-sdk>=0.3.4,<0.4.0",
     # OpenAPI exporter
@@ -62,8 +63,9 @@ dependencies = [
     "urllib3>=2.6.3",
     # Used for agent card configuration
     "PyYAML>=6.0.0",
-    # Used for rag faiss support
+    # Used for rag faiss support (BYOK knowledge.sources.faiss imports at app startup)
     "einops>=0.8.1",
+    "faiss-cpu>=1.11.0",
     # Used for Azure Entra ID token management
     "azure-core>=1.38.0",
     "azure-identity>=1.21.0",
@@ -196,7 +198,7 @@ ogxlibdev = [
     "emoji>=2.1.0",
     "nltk>=3.8.1",
     # API vector_io: inline::faiss, inline::sqlite-vec, remote::pgvector
-    "faiss-cpu>=1.11.0",
+    # faiss-cpu is a core dependency (see [project] dependencies)
     "chardet>=5.2.0",
     "psycopg2-binary>=2.9.10",
     "pgvector>=0.3.6",
@@ -289,3 +291,7 @@ disable_error_code = "attr-defined"
 # constructors unannotated, so calling them trips disallow_untyped_calls. Allow
 # those specific untyped calls rather than annotating a third-party library.
 untyped_calls_exclude = ["presidio_analyzer", "presidio_anonymizer"]
+
+[tool.coverage.run]
+omit = ["*/test_*.py"]
+

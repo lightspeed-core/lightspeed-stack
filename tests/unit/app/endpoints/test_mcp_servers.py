@@ -66,7 +66,6 @@ def mock_configuration() -> Configuration:
             url=AnyHttpUrl("http://localhost:8321"),
             api_key=SecretStr("xyzzy"),
             use_as_library_client=False,
-            library_client_config_path=".",
             timeout=10,
         ),
         user_data_collection=UserDataCollection(

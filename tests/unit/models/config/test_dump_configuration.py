@@ -106,7 +106,7 @@ def test_dump_configuration_minimal_cfg(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -176,9 +176,12 @@ def test_dump_configuration_minimal_cfg(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -262,6 +265,7 @@ def test_dump_configuration_minimal_cfg(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -315,7 +319,7 @@ def test_dump_configuration_valid_values(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -409,9 +413,12 @@ def test_dump_configuration_valid_values(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -506,6 +513,7 @@ def test_dump_configuration_valid_values(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -549,7 +557,7 @@ def test_dump_configuration_with_one_mcp_server(tmp_path: Path) -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None
@@ -601,7 +609,7 @@ def test_dump_configuration_with_more_mcp_servers(tmp_path: Path) -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None
@@ -675,7 +683,7 @@ def test_dump_configuration_with_quota_limiters(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -789,9 +797,12 @@ def test_dump_configuration_with_quota_limiters(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -901,6 +912,7 @@ def test_dump_configuration_with_quota_limiters(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -951,7 +963,7 @@ def test_dump_configuration_with_quota_limiters_different_values(
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -1067,9 +1079,12 @@ def test_dump_configuration_with_quota_limiters_different_values(
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -1179,6 +1194,7 @@ def test_dump_configuration_with_quota_limiters_different_values(
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -1278,7 +1294,7 @@ def test_dump_configuration_byok(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -1382,9 +1398,12 @@ def test_dump_configuration_byok(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -1497,6 +1516,7 @@ def test_dump_configuration_byok(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -1545,7 +1565,7 @@ def test_dump_configuration_pg_namespace(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -1638,9 +1658,12 @@ def test_dump_configuration_pg_namespace(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -1735,6 +1758,7 @@ def test_dump_configuration_pg_namespace(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -1782,7 +1806,7 @@ def test_dump_configuration_with_one_skill(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -1857,7 +1881,7 @@ def test_dump_configuration_with_skills(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -1942,7 +1966,7 @@ def test_dump_configuration_max_retries_settings(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
             max_retries=42,
         ),
@@ -2037,9 +2061,12 @@ def test_dump_configuration_max_retries_settings(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": 42,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -2134,6 +2161,7 @@ def test_dump_configuration_max_retries_settings(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -2187,7 +2215,7 @@ def test_dump_configuration_retry_count_settings(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
             retry_delay=42,
         ),
@@ -2282,9 +2310,12 @@ def test_dump_configuration_retry_count_settings(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": 42,
             },
@@ -2379,6 +2410,7 @@ def test_dump_configuration_retry_count_settings(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {
@@ -2432,7 +2464,7 @@ def test_dump_configuration_specific_compaction_values(tmp_path: Path) -> None:
         ),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
             api_key=SecretStr("whatever"),
         ),
         user_data_collection=UserDataCollection(
@@ -2534,9 +2566,12 @@ def test_dump_configuration_specific_compaction_values(tmp_path: Path) -> None:
                 "url": None,
                 "use_as_library_client": True,
                 "api_key": "**********",
-                "library_client_config_path": "tests/configuration/run.yaml",
                 "timeout": 180,
-                "config": None,
+                "config": {
+                    "baseline": "default",
+                    "profile": None,
+                    "native_override": {},
+                },
                 "max_retries": constants.DEFAULT_MAX_RETRIES,
                 "retry_delay": constants.DEFAULT_RETRY_DELAY,
             },
@@ -2628,6 +2663,7 @@ def test_dump_configuration_specific_compaction_values(tmp_path: Path) -> None:
                     "offline": True,
                     "chunk_filter_query": None,
                     "search_mode": None,
+                    "products": [],
                     "max_chunks": 5,
                 },
                 "retrieval": {

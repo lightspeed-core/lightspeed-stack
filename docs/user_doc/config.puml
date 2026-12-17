@@ -268,7 +268,6 @@ class "OgxConfiguration" as src.models.config.OgxConfiguration {
   allow_degraded_mode : Optional[bool]
   api_key : Optional[SecretStr]
   config : Optional['UnifiedOgxConfig']
-  library_client_config_path : Optional[str]
   max_retries
   retry_delay
   timeout

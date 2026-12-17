@@ -170,7 +170,9 @@ class SQLiteDatabaseConfiguration(ConfigurationBase):
     db_path: str = Field(
         ...,
         title="DB path",
-        description="Path to file where SQLite database is stored",
+        description="Path to file where SQLite database is stored. The parent "
+        "directory is created when it does not exist; a path whose directory "
+        "cannot be created is reported at startup with the path in the error.",
     )
 
 
@@ -1185,17 +1187,6 @@ class OgxConfiguration(ConfigurationBase):
         "in library mode, not in server mode (default)",
     )
 
-    library_client_config_path: Optional[str] = Field(
-        None,
-        title="OGX configuration path (legacy, deprecated)",
-        description="Path to configuration file used when OGX is run "
-        "in library mode. DEPRECATED legacy two-file setup: logs a "
-        "startup warning since 0.6 and is removed in 0.8 "
-        "— use unified mode instead (the config block below, "
-        "and/or the root-level inference.providers section); "
-        "migrate with lightspeed-stack --migrate-config.",
-    )
-
     timeout: PositiveInt = Field(
         180,
         title="Request timeout",
@@ -1229,11 +1220,40 @@ class OgxConfiguration(ConfigurationBase):
         "file. Holds the baseline selector, an optional profile "
         "path, and a raw native_override escape hatch. Backend-agnostic "
         "high-level sections (e.g. inference.providers) live at the configuration "
-        "root, not here. Mutually exclusive with library_client_config_path; that "
-        "cross-field check lives on the root Configuration model. "
-        "When set in library mode, library_client_config_path is not "
-        "required.",
+        "root, not here.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_two_file_setup(cls, data: Any) -> Any:
+        """
+        Refuse the legacy two-file configuration with a pointer at the migration.
+
+        ``library_client_config_path`` named an external run.yaml next to
+        lightspeed-stack.yaml. That setup was deprecated in 0.6 and removed in
+        0.8 (Decision S2 of the unified configuration design); the field is
+        gone from this model. Without this check pydantic would only report
+        an unknown field, so the key is caught first and the error names the
+        migration tool that converts the two files into one.
+
+        Parameters:
+            data: The raw ``ogx`` section before field validation.
+
+        Returns:
+            The data unchanged when the key is absent.
+
+        Raises:
+            ValueError: If the section still sets ``library_client_config_path``.
+
+        """
+        if isinstance(data, dict) and "library_client_config_path" in data:
+            raise ValueError(
+                "ogx.library_client_config_path is no longer supported: the "
+                "two-file configuration (lightspeed-stack.yaml plus an external "
+                "run.yaml) was removed in 0.8. Convert the configuration with "
+                "`lightspeed-stack --migrate-config`."
+            )
+        return data
 
     @model_validator(mode="after")
     def check_ogx_model(self) -> Self:
@@ -1241,18 +1261,13 @@ class OgxConfiguration(ConfigurationBase):
         Validate the OGX configuration and enforce mode-specific requirements.
 
         If no URL is provided, requires explicit library-client mode selection.
-        When a legacy `library_client_config_path` is given (and no unified
-        `config` block), it must point to a regular, readable YAML file
-        (checked via checks.file_check). Also normalizes a None
-        `use_as_library_client` to False.
+        Also normalizes a None `use_as_library_client` to False.
 
         This validator does NOT require a run-configuration source in library
         mode: a config may instead be driven by the root-level
         `inference.providers` (which this nested model cannot see). The
-        requirement that library mode have *some* run source — and the mutual
-        exclusion between unified synthesis inputs and the legacy path — is
-        therefore enforced on the root Configuration model
-        (`check_unified_vs_legacy`).
+        requirement that library mode have *some* run source is therefore
+        enforced on the root Configuration model (`check_unified_inputs`).
 
         Returns:
             Self: The validated OgxConfiguration instance.
@@ -1277,19 +1292,6 @@ class OgxConfiguration(ConfigurationBase):
         # None -> False conversion
         if self.use_as_library_client is None:
             self.use_as_library_client = False
-
-        if self.use_as_library_client:
-            # In library mode OGX runs embedded. A legacy
-            # library_client_config_path (with no unified config block) must
-            # point to a regular readable YAML file. A unified config — driven
-            # by a config block here or by inference.providers at the root —
-            # needs no external file; whether *some* run source exists is
-            # checked on the root Configuration model.
-            if self.library_client_config_path is not None and self.config is None:
-                checks.file_check(
-                    Path(self.library_client_config_path),
-                    "OGX configuration file",
-                )
         return self
 
 
@@ -3023,6 +3025,31 @@ class QuotaHandlersConfiguration(ConfigurationBase):
     )
 
     @model_validator(mode="after")
+    def check_one_storage_backend(self) -> Self:
+        """
+        Ensure that at most one quota storage backend is configured.
+
+        The quota scheduler opens the PostgreSQL connection when both backends
+        are set but builds its renewal statements for SQLite, so a
+        configuration naming both would run SQLite SQL on PostgreSQL. It is
+        rejected here, as the cache configuration rejects it, instead of being
+        resolved by a precedence rule the two code paths would have to share.
+
+        Returns:
+            Self: The validated configuration instance.
+
+        Raises:
+            ValueError: If both `sqlite` and `postgres` are configured.
+
+        """
+        if self.sqlite is not None and self.postgres is not None:
+            raise ValueError(
+                "Quota handlers: both sqlite and postgres storage are configured; "
+                "configure exactly one storage backend"
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_limiter_periods(self) -> Self:
         """
         Ensure that the SQLite storage can use the period of every limiter.
@@ -3164,6 +3191,27 @@ class ByokConfiguration(ConfigurationBase):
         return self
 
 
+class OkpProductFilterConfiguration(ConfigurationBase):
+    """One product restriction applied to every OKP search.
+
+    The server matches ``product`` exactly and OR-combines ``versions``.
+    An empty ``versions`` list matches that product at any version.
+    Several filters on one source are OR-combined.
+    """
+
+    product: str = Field(
+        title="Product",
+        description="Product slug, for example 'openshift_container_platform'.",
+    )
+
+    versions: list[str] = Field(
+        default_factory=list,
+        title="Versions",
+        description="Versions to include, for example ['4.19', '4.20']. "
+        "An empty list matches every version of the product.",
+    )
+
+
 class OkpConfiguration(ConfigurationBase):
     """OKP (Offline Knowledge Portal) provider configuration.
 
@@ -3202,6 +3250,15 @@ class OkpConfiguration(ConfigurationBase):
         "'hybrid' combines vector + keyword search. "
         "'semantic' uses pure vector search. "
         "When unset, falls back to the global default ('hybrid').",
+    )
+
+    products: list[OkpProductFilterConfiguration] = Field(
+        default_factory=list,
+        title="OKP product filters",
+        description="Product restrictions applied to every OKP search. "
+        "Each entry names one product. Versions are OR-combined, and an empty "
+        "versions list matches every version of that product. Several entries "
+        "are OR-combined. When empty, OKP is not restricted by product.",
     )
 
     max_chunks: PositiveInt = Field(
@@ -4216,35 +4273,30 @@ class Configuration(ConfigurationBase):
         return self
 
     @model_validator(mode="after")
-    def check_unified_vs_legacy(self) -> Self:
-        """Reconcile unified synthesis inputs, legacy mode, and library-mode needs.
+    def check_unified_inputs(self) -> Self:
+        """Check the unified synthesis inputs against library mode and the format marker.
 
         Unified-mode *synthesis inputs* span the configuration root: a non-empty
         top-level ``inference.providers`` (Decision S5), a non-empty
-        ``vector_store.providers``, and/or an ``ogx.config`` block. The
-        legacy path is ``ogx.library_client_config_path`` pointing at an
-        external run.yaml. Both checks live here on the root model rather than
-        on ``OgxConfiguration`` (which cannot see root-level provider
-        lists):
+        ``vector_store.providers``, and/or an ``ogx.config`` block. The checks
+        live here on the root model rather than on ``OgxConfiguration`` (which
+        cannot see root-level provider lists):
 
-        - A synthesis input and the legacy path are mutually exclusive — a
-          single file must pick one shape.
-        - Library mode needs *some* run source — a synthesis input or the
-          legacy path. ``inference.providers`` or ``vector_store.providers``
-          alone is sufficient; no ``ogx.config`` block is required.
-        - An explicit ``config_format_version``, when set, must agree with
-          the detected shape (R11): ``unified`` requires a synthesis input,
-          ``legacy`` requires its absence (remote-only configs count as
-          legacy-compatible).
+        - Library mode needs at least one synthesis input: without one there
+          is nothing to synthesize a run configuration from. The legacy
+          two-file setup, an external run.yaml named by
+          ``ogx.library_client_config_path``, was removed in 0.8; the nested
+          model rejects that key with a pointer at ``--migrate-config``.
+        - An explicit ``config_format_version`` must agree with the detected
+          shape: ``unified`` when a synthesis input is present, ``legacy``
+          otherwise (a server-mode configuration that synthesizes nothing).
 
         Returns:
             Self: The validated configuration instance.
 
         Raises:
-            ValueError: If a synthesis input and the legacy
-                ``library_client_config_path`` are set together, if library
-                mode has no run source at all, or if ``config_format_version``
-                contradicts the detected shape.
+            ValueError: If library mode has no synthesis input, or if
+                ``config_format_version`` contradicts the detected shape.
 
         """
         # pylint: disable=no-member
@@ -4253,23 +4305,11 @@ class Configuration(ConfigurationBase):
             or bool(self.vector_store.providers)
             or self.ogx.config is not None
         )
-        legacy_input = self.ogx.library_client_config_path is not None
-        if synthesis_input and legacy_input:
-            raise ValueError(
-                "OGX configuration is ambiguous: unified synthesis "
-                "inputs (a non-empty inference.providers, a non-empty "
-                "vector_store.providers, or an ogx.config block) are "
-                "mutually exclusive with the legacy "
-                "ogx.library_client_config_path. Use one or the other. "
-                "To convert a legacy two-file setup to unified mode, run "
-                "`lightspeed-stack --migrate-config`."
-            )
-        if self.ogx.use_as_library_client and not synthesis_input and not legacy_input:
+        if self.ogx.use_as_library_client and not synthesis_input:
             raise ValueError(
                 "OGX library mode requires a run-configuration source: "
                 "set a non-empty inference.providers, a non-empty "
-                "vector_store.providers, an ogx.config block, or "
-                "library_client_config_path."
+                "vector_store.providers, or an ogx.config block."
             )
         if self.config_format_version is not None:
             detected = "unified" if synthesis_input else "legacy"

@@ -42,7 +42,7 @@ def test_trailing_user_is_prompt_and_not_in_history() -> None:
 def test_empty_prompt_when_last_item_is_not_user() -> None:
     """Non-user tail means resume with history and no new user prompt."""
     run_input = run_input_from_response_input([user("asked"), assistant("answered")])
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert run_input.deferred_tool_results is None
     assert user_texts_in_history(run_input) == ["asked"]
 
@@ -66,7 +66,7 @@ def test_pending_client_output_is_deferred_not_history() -> None:
             function_output("c1", "client result"),
         ]
     )
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert deferred_payload(run_input, "c1") == "client result"
     assert tool_returns(run_input) == []
 
@@ -101,7 +101,7 @@ def test_deferred_multimodal_client_output_is_structured() -> None:
             ),
         ]
     )
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     payload = deferred_payload(run_input, "c1")
     assert isinstance(payload, list)
     assert len(payload) == 2
@@ -119,7 +119,7 @@ def test_earlier_function_output_stays_in_history_after_later_call() -> None:
             function_output("c2", "second"),
         ]
     )
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert user_texts_in_history(run_input) == ["next"]
     assert deferred_payload(run_input, "c2") == "second"
     assert run_input.deferred_tool_results is not None
@@ -253,7 +253,7 @@ def test_parallel_pending_outputs_defer_without_history_returns() -> None:
             function_output("c2", "denied", status="failed"),
         ]
     )
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert deferred_payload(run_input, "c1") == "first"
     assert deferred_payload(run_input, "c2") == "denied"
     assert tool_returns(run_input) == []
@@ -316,7 +316,7 @@ def test_deferred_incomplete_without_body_uses_default_message() -> None:
             function_output("c1", "", status="incomplete"),
         ]
     )
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert deferred_payload(run_input, "c1") == "Tool call incomplete."
 
 
@@ -356,6 +356,6 @@ def test_in_loop_tools_stay_in_history_when_user_continues() -> None:
 def test_empty_input_yields_empty_run_arguments() -> None:
     """An empty item list has no prompt, history, or deferred results."""
     run_input = run_input_from_response_input([])
-    assert run_input.prompt == ""
+    assert run_input.prompt is None
     assert not run_input.message_history
     assert run_input.deferred_tool_results is None

@@ -35,6 +35,7 @@ from models.config import (
     ModelContextProtocolServer,
     OgxConfiguration,
     OkpConfiguration,
+    OkpProductFilterConfiguration,
     OpenAIInferenceProviderConfig,
     OpenAIInferenceProviderEntry,
     PgvectorVectorStoreProvider,
@@ -76,7 +77,6 @@ PII_TLS_PASS = "/etc/ssl/private/key_password.txt"
 PII_CORS_ORIGIN = "https://internal.corp.com"
 PII_LLAMA_URL = "https://llama.internal.corp.com:8321"
 PII_API_KEY = "sk-super-secret-api-key-12345"
-PII_LIB_CONFIG = "/opt/ogx/run.yaml"
 PII_K8S_API = "https://k8s.internal.corp.com:6443"
 PII_K8S_CERT = "/var/run/secrets/ca.crt"
 PII_JWK_URL = "https://auth.internal.corp.com/.well-known/jwks.json"
@@ -156,7 +156,6 @@ ALL_PII_VALUES = [
     PII_CORS_ORIGIN,
     PII_LLAMA_URL,
     PII_API_KEY,
-    PII_LIB_CONFIG,
     PII_K8S_API,
     PII_K8S_CERT,
     PII_JWK_URL,
@@ -342,7 +341,6 @@ def build_fully_populated_config() -> Configuration:
             url=PII_LLAMA_URL,
             api_key=SecretStr(PII_API_KEY),
             use_as_library_client=False,
-            library_client_config_path=PII_LIB_CONFIG,
             timeout=180,
             max_retries=5,
             retry_delay=2,
@@ -588,6 +586,16 @@ def build_fully_populated_config() -> Configuration:
                 offline=True,
                 chunk_filter_query=OKP_CHUNK_FILTER,
                 search_mode="hybrid",
+                products=[
+                    OkpProductFilterConfiguration.model_construct(
+                        product="openshift_container_platform",
+                        versions=["4.19", "4.20"],
+                    ),
+                    OkpProductFilterConfiguration.model_construct(
+                        product="rhel",
+                        versions=[],
+                    ),
+                ],
                 max_chunks=5,
             ),
             retrieval=RetrievalConfiguration.model_construct(
@@ -697,7 +705,6 @@ def build_minimal_config() -> Configuration:
             url=None,
             api_key=None,
             use_as_library_client=True,
-            library_client_config_path=None,
             timeout=180,
             max_retries=5,
             retry_delay=2,
@@ -759,6 +766,8 @@ def build_minimal_config() -> Configuration:
                 rhokp_url=None,
                 offline=True,
                 chunk_filter_query=None,
+                search_mode=None,
+                products=[],
                 max_chunks=5,
             ),
             retrieval=RetrievalConfiguration.model_construct(

@@ -16,7 +16,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags
-from pydantic_ai import AgentRunResultEvent
+from pydantic_ai import AgentRunResultEvent, CancellationToken, RunCancelled
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.messages import (
     FinishReason,
@@ -71,6 +71,7 @@ from utils.agents.streaming import (
 )
 from utils.otel_tracing import SpanAttributes, SpanEvents
 from utils.pending_turn import PendingTurn
+from utils.stream_interrupts import build_interrupted_response
 from utils.streaming_sse import stream_compaction_event
 from utils.tiered_compaction import CompactionStartedEvent
 from utils.token_counter import TokenCounter
@@ -162,6 +163,7 @@ def make_generator_context_fixture(
         context.inline_rag_context = RAGContext()
         context.vector_store_ids = []
         context.rag_id_mapping = {}
+        context.cancellation_token = CancellationToken()
         context.query_request = QueryRequest(
             query=query,
             media_type=media_type,
@@ -221,14 +223,9 @@ def patch_streaming_configuration_fixture(mocker: MockerFixture) -> None:
 
 @pytest.fixture(autouse=True, name="stream_interrupt_mocks")
 def stream_interrupt_mocks_fixture(mocker: MockerFixture) -> dict[str, Any]:
-    """Patch stream interrupt registry and deregister for wrapper tests."""
-    registry = mocker.Mock()
-    mocker.patch(
-        "utils.stream_interrupts.get_stream_interrupt_registry",
-        return_value=registry,
-    )
+    """Patch deregister_stream for wrapper tests."""
     deregister = mocker.patch("utils.agents.streaming.deregister_stream")
-    return {"registry": registry, "deregister": deregister}
+    return {"deregister": deregister}
 
 
 class TestSerializeEvent:
@@ -802,17 +799,15 @@ class TestGenerateAgentResponse:
         assert end_events[0]["data"]["context_status"] == "summarized"
 
     @pytest.mark.asyncio
-    async def test_cancelled_persists_interrupted_turn(
+    async def test_client_disconnect_is_not_an_interrupt(
         self,
         mocker: MockerFixture,
         make_generator_context: Callable[..., ResponseGeneratorContext],
         responses_params: ResponsesApiParams,
         stream_interrupt_mocks: dict[str, Any],
     ) -> None:
-        """Test CancelledError persists interrupted turn and emits interrupted event."""
+        """A cancelled request task is a client that went away: nothing is stored, the entry is removed (LCORE-4735)."""
         context = make_generator_context()
-        turn_summary = TurnSummary()
-        background_tasks: list[asyncio.Task[None]] = []
 
         async def inner() -> AsyncIterator[str]:
             yield serialize_event(
@@ -825,27 +820,22 @@ class TestGenerateAgentResponse:
             "utils.agents.streaming.persist_interrupted_turn",
             new=mocker.AsyncMock(),
         )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
-        )
 
-        result = [
-            event
-            async for event in generate_agent_response(
-                inner(),
-                context,
-                responses_params,
-                turn_summary,
-                AgentTurnArtifacts(),
-                background_tasks,
-                root_span=_dummy_root_span(),
-            )
-        ]
+        with pytest.raises(asyncio.CancelledError):
+            [
+                event
+                async for event in generate_agent_response(
+                    inner(),
+                    context,
+                    responses_params,
+                    TurnSummary(),
+                    AgentTurnArtifacts(),
+                    [],
+                    root_span=_dummy_root_span(),
+                )
+            ]
 
-        assert _sse_event_types(result) == ["start", "token", "token", "interrupted"]
-        persist_mock.assert_awaited_once()
-        assert turn_summary.llm_response == INTERRUPTED_INDICATOR
+        persist_mock.assert_not_awaited()
         stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
 
     @pytest.mark.asyncio
@@ -874,10 +864,6 @@ class TestGenerateAgentResponse:
             "utils.agents.error_handler.map_agent_inference_error",
             return_value=mock_error,
         )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
-        )
 
         result = [
             event
@@ -895,49 +881,6 @@ class TestGenerateAgentResponse:
 
         assert _sse_event_types(result) == ["token", "error"]
         stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
-
-    @pytest.mark.asyncio
-    async def test_interrupt_guard_skips_duplicate_persist(
-        self,
-        mocker: MockerFixture,
-        make_generator_context: Callable[..., ResponseGeneratorContext],
-        responses_params: ResponsesApiParams,
-    ) -> None:
-        """Test persist guard prevents double persistence when already handled."""
-        context = make_generator_context()
-        turn_summary = TurnSummary()
-
-        async def inner() -> AsyncIterator[str]:
-            yield serialize_event(
-                TokenStreamPayload.create(chunk_id=0, token="partial"),
-                MEDIA_TYPE_JSON,
-            )
-            raise asyncio.CancelledError()
-
-        persist_mock = mocker.patch(
-            "utils.agents.streaming.persist_interrupted_turn",
-            new=mocker.AsyncMock(),
-        )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[True],
-        )
-
-        result = [
-            event
-            async for event in generate_agent_response(
-                inner(),
-                context,
-                responses_params,
-                turn_summary,
-                AgentTurnArtifacts(),
-                [],
-                root_span=_dummy_root_span(),
-            )
-        ]
-
-        assert _sse_event_types(result) == ["start", "token", "token", "interrupted"]
-        persist_mock.assert_not_awaited()
 
 
 class TestGenerateAgentResponseOtel:
@@ -1112,7 +1055,6 @@ class TestGenerateAgentResponseOtel:
     @pytest.mark.asyncio
     async def test_span_ended_on_stream_error(
         self,
-        mocker: MockerFixture,
         make_generator_context: Callable[..., ResponseGeneratorContext],
         responses_params: ResponsesApiParams,
         otel: tuple[Any, InMemorySpanExporter],
@@ -1128,11 +1070,6 @@ class TestGenerateAgentResponseOtel:
                 MEDIA_TYPE_JSON,
             )
             raise AgentRunError("inference failure")
-
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
-        )
 
         [
             event
@@ -1206,14 +1143,14 @@ class TestGenerateAgentResponseOtel:
         assert len(spans) == 1
 
     @pytest.mark.asyncio
-    async def test_span_ended_on_cancelled_error(
+    async def test_span_ended_on_interrupt(
         self,
         mocker: MockerFixture,
         make_generator_context: Callable[..., ResponseGeneratorContext],
         responses_params: ResponsesApiParams,
         otel: tuple[Any, InMemorySpanExporter],
     ) -> None:
-        """Test that span is ended when stream is cancelled/interrupted."""
+        """Test that span is ended when the run is interrupted."""
         tracer, exporter = otel
         context = make_generator_context()
         root_span = tracer.start_span("streaming_query.handle_request")
@@ -1223,15 +1160,11 @@ class TestGenerateAgentResponseOtel:
                 TokenStreamPayload.create(chunk_id=0, token="partial"),
                 MEDIA_TYPE_JSON,
             )
-            raise asyncio.CancelledError()
+            raise RunCancelled("The agent run was cancelled.")
 
         mocker.patch(
             "utils.agents.streaming.persist_interrupted_turn",
             new=mocker.AsyncMock(),
-        )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
         )
 
         [
@@ -1594,7 +1527,7 @@ class TestInterruptPartialTokenAccumulation:
         make_generator_context: Callable[..., ResponseGeneratorContext],
         responses_params: ResponsesApiParams,
     ) -> None:
-        """Cancel mid-stream through agent_response_generator and verify partial content is accumulated, repaired, and persisted."""
+        """Interrupt mid-stream through agent_response_generator and verify partial content is accumulated, repaired, and persisted."""
         context = make_generator_context()
         turn_summary = TurnSummary()
         background_tasks: list[asyncio.Task[None]] = []
@@ -1610,10 +1543,10 @@ class TestInterruptPartialTokenAccumulation:
             async def _event_stream() -> AsyncIterator[Any]:
                 for event in events:
                     yield event
-                raise asyncio.CancelledError()
+                raise RunCancelled("The agent run was cancelled.")
 
             class _Ctx:
-                """Async context manager that cancels after yielding events."""
+                """Async context manager whose run is cancelled after the events."""
 
                 async def __aenter__(self) -> AsyncIterator[Any]:
                     return _event_stream()
@@ -1631,10 +1564,6 @@ class TestInterruptPartialTokenAccumulation:
         persist_mock = mocker.patch(
             "utils.agents.streaming.persist_interrupted_turn",
             new=mocker.AsyncMock(),
-        )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
         )
 
         inner = agent_response_generator(
@@ -1692,22 +1621,18 @@ class TestInterruptPartialTokenAccumulation:
         make_generator_context: Callable[..., ResponseGeneratorContext],
         responses_params: ResponsesApiParams,
     ) -> None:
-        """Cancel before any tokens are emitted; interrupt suffix should use chunk_id 0."""
+        """Interrupt before any tokens are emitted; interrupt suffix should use chunk_id 0."""
         context = make_generator_context()
         turn_summary = TurnSummary()
         background_tasks: list[asyncio.Task[None]] = []
 
         async def inner() -> AsyncIterator[str]:
-            raise asyncio.CancelledError()
+            raise RunCancelled("The agent run was cancelled.")
             yield ""  # pragma: no cover
 
         persist_mock = mocker.patch(
             "utils.agents.streaming.persist_interrupted_turn",
             new=mocker.AsyncMock(),
-        )
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback",
-            return_value=[False],
         )
 
         result = [
@@ -1881,62 +1806,6 @@ class TestCompactedTurnPersistence:
         assert stored == []
 
     @pytest.mark.asyncio
-    async def test_interrupt_guard_prevents_double_persistence(
-        self,
-        mocker: MockerFixture,
-        make_generator_context: Callable[..., ResponseGeneratorContext],
-        make_responses_params: Callable[..., ResponsesApiParams],
-    ) -> None:
-        """An interrupt that already persisted the turn blocks the success path.
-
-        Both protections agree here: the guard shared with the interrupt path
-        is set, and the turn is settled. The next test opens the guard.
-        """
-        context = make_generator_context()
-        compacted_params = make_responses_params(omit_conversation=True)
-        stored = capture_conversation_writes(context)
-        self._patch_finalizers(mocker)
-        # The interrupt path has already persisted this turn.
-        turn = PendingTurn.for_request(
-            context.client, compacted_params, "the original question"
-        )
-        await turn.store_interrupted("The ans")
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback", return_value=[True]
-        )
-
-        turn_summary = TurnSummary()
-        turn_summary.token_usage = TokenCounter(input_tokens=1, output_tokens=1)
-        turn_summary.output_items = [
-            OpenAIResponseMessage(role="assistant", content="The answer.")
-        ]
-
-        async def inner() -> AsyncIterator[str]:
-            yield serialize_event(
-                TokenStreamPayload.create(chunk_id=0, token="x"), MEDIA_TYPE_JSON
-            )
-
-        _ = [
-            event
-            async for event in generate_agent_response(
-                inner(),
-                context,
-                compacted_params,
-                turn_summary,
-                AgentTurnArtifacts(),
-                [],
-                turn=turn,
-                root_span=_dummy_root_span(),
-            )
-        ]
-
-        texts = [str(item) for item in stored]
-        assert len(stored) == 2, f"expected the interrupted turn only, got {texts}"
-        assert "the original question" in texts[0]
-        assert "The ans" in texts[1]
-        assert "The answer." not in texts[1]
-
-    @pytest.mark.asyncio
     async def test_settled_turn_is_not_stored_again_at_the_end_of_the_stream(
         self,
         mocker: MockerFixture,
@@ -1957,9 +1826,6 @@ class TestCompactedTurnPersistence:
             context.client, compacted_params, "the original question"
         )
         await turn.store_interrupted("The ans")
-        mocker.patch(
-            "utils.agents.streaming.register_interrupt_callback", return_value=[False]
-        )
 
         turn_summary = TurnSummary()
         turn_summary.token_usage = TokenCounter(input_tokens=1, output_tokens=1)
@@ -2034,3 +1900,388 @@ class TestCompactedTurnPersistence:
         ]
 
         assert _sse_event_types(events) == ["start", "token", "end"]
+
+
+class TestStreamRegistration:
+    """The run gets the context's token and leaves the registry at its end (LCORE-4733)."""
+
+    @pytest.mark.asyncio
+    async def test_agent_response_generator_passes_the_context_token_to_the_run(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+        make_agent_run_result: Callable[..., Any],
+    ) -> None:
+        """The token of the request context is the one the agent run gets."""
+        context = make_generator_context()
+        events = [
+            PartStartEvent(index=0, part=TextPart(content="Answer")),
+            AgentRunResultEvent(
+                result=make_agent_run_result(input_tokens=1, output_tokens=2)
+            ),
+        ]
+        mock_agent = mocker.Mock()
+        mock_agent.run_stream_events.return_value = _mock_run_stream(events)
+        mocker.patch(
+            "utils.agents.streaming.get_agent_finish_reason",
+            return_value=AgentFinishReason.SUCCESS,
+        )
+        mocker.patch(
+            "utils.agents.streaming.deduplicate_referenced_documents",
+            side_effect=lambda docs: docs,
+        )
+        mocker.patch("utils.agents.streaming.captured_output_items", return_value=[])
+
+        [
+            event
+            async for event in agent_response_generator(
+                mock_agent,
+                AgentRunDeps(),
+                responses_params,
+                context,
+                TurnSummary(),
+                ENDPOINT_PATH_STREAMING_QUERY,
+                AgentTurnArtifacts(),
+            )
+        ]
+
+        passed = mock_agent.run_stream_events.call_args.kwargs["cancellation_token"]
+        assert passed is context.cancellation_token
+
+    @staticmethod
+    def _patch_completion(mocker: MockerFixture) -> None:
+        """Patch what the end of a stream touches, as the other wrapper tests do."""
+        mocker.patch("utils.agents.streaming.consume_query_tokens")
+        mocker.patch("utils.agents.streaming.get_available_quotas", return_value={})
+        mocker.patch(
+            "utils.agents.streaming.maybe_get_topic_summary",
+            new=mocker.AsyncMock(return_value=None),
+        )
+        mocker.patch("utils.agents.streaming.store_query_results")
+        mock_config = mocker.Mock()
+        mock_config.quota_limiters = []
+        mocker.patch("utils.agents.streaming.configuration", mock_config)
+
+    @pytest.mark.asyncio
+    async def test_deregisters_at_the_end(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+        stream_interrupt_mocks: dict[str, Any],
+    ) -> None:
+        """The entry the handler registered is gone once the stream ran to its end."""
+        context = make_generator_context()
+        self._patch_completion(mocker)
+        turn_summary = TurnSummary()
+        turn_summary.token_usage = TokenCounter(input_tokens=3, output_tokens=7)
+
+        async def inner() -> AsyncIterator[str]:
+            yield serialize_event(
+                TokenStreamPayload.create(chunk_id=0, token="Hi"), MEDIA_TYPE_JSON
+            )
+
+        stream = generate_agent_response(
+            inner(),
+            context,
+            responses_params,
+            turn_summary,
+            AgentTurnArtifacts(),
+            [],
+            root_span=_dummy_root_span(),
+        )
+
+        first = await anext(stream)
+
+        assert _sse_event_types([first]) == ["start"]
+        stream_interrupt_mocks["deregister"].assert_not_called()
+
+        rest = [event async for event in stream]
+
+        assert _sse_event_types(rest) == ["token", "end"]
+        stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
+
+    @pytest.mark.asyncio
+    async def test_deregisters_when_the_client_leaves_after_the_start_event(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+        stream_interrupt_mocks: dict[str, Any],
+    ) -> None:
+        """A client that goes away right after the start event leaves no entry behind."""
+        context = make_generator_context()
+
+        async def inner() -> AsyncIterator[str]:
+            yield serialize_event(
+                TokenStreamPayload.create(chunk_id=0, token="Hi"), MEDIA_TYPE_JSON
+            )
+
+        stream = generate_agent_response(
+            inner(),
+            context,
+            responses_params,
+            TurnSummary(),
+            AgentTurnArtifacts(),
+            [],
+            root_span=_dummy_root_span(),
+        )
+        await anext(stream)
+
+        await stream.aclose()
+
+        stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
+
+
+class TestRunCancelledFinalization:
+    """An interrupt ends the run with RunCancelled, and the request finishes the turn (LCORE-4734)."""
+
+    @staticmethod
+    def _cancelled(*texts: str) -> RunCancelled:
+        """Build the exception pydantic-ai raises for a cancelled run with these text parts."""
+        messages = [ModelResponse(parts=[TextPart(content=text)]) for text in texts]
+        return RunCancelled("The agent run was cancelled.", messages=messages)
+
+    @pytest.mark.asyncio
+    async def test_mid_stream_interrupt_finishes_the_turn(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+        stream_interrupt_mocks: dict[str, Any],
+    ) -> None:
+        """The projected text is repaired, persisted once, and the stream ends with interrupted."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+        cancelled = self._cancelled("**partial")
+
+        async def inner() -> AsyncIterator[str]:
+            turn_summary.partial_tokens.append("**partial")
+            yield serialize_event(
+                TokenStreamPayload.create(chunk_id=0, token="**partial"),
+                MEDIA_TYPE_JSON,
+            )
+            raise cancelled
+
+        persist_mock = mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn",
+            new=mocker.AsyncMock(),
+        )
+
+        result = [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                turn_summary,
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        assert _sse_event_types(result) == ["start", "token", "token", "interrupted"]
+        full_text, suffix = build_interrupted_response(["**partial"])
+        last_token = json.loads(result[2].removeprefix("data: "))["data"]
+        assert last_token["token"] == suffix
+        assert turn_summary.llm_response == full_text
+        persist_mock.assert_awaited_once()
+        stream_interrupt_mocks["deregister"].assert_called_once_with(context.request_id)
+
+    @pytest.mark.asyncio
+    async def test_interrupt_before_any_text_is_still_an_interrupt(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+    ) -> None:
+        """No model text yet: the client gets the indicator alone and the interrupted event."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+
+        async def inner() -> AsyncIterator[str]:
+            raise RunCancelled("The agent run was cancelled.")
+            yield ""  # pragma: no cover
+
+        persist_mock = mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn",
+            new=mocker.AsyncMock(),
+        )
+
+        result = [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                turn_summary,
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        assert _sse_event_types(result) == ["start", "token", "interrupted"]
+        token = json.loads(result[1].removeprefix("data: "))["data"]
+        assert token == {"id": 0, "token": INTERRUPTED_INDICATOR}
+        assert turn_summary.llm_response == INTERRUPTED_INDICATOR
+        persist_mock.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_text_the_run_completed_but_never_streamed_is_sent_with_the_indicator(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+    ) -> None:
+        """Text that only exists in the cancelled run's messages reaches the client and the store."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+
+        async def inner() -> AsyncIterator[str]:
+            raise self._cancelled("finished part")
+            yield ""  # pragma: no cover
+
+        mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn", new=mocker.AsyncMock()
+        )
+
+        result = [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                turn_summary,
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        token = json.loads(result[1].removeprefix("data: "))["data"]["token"]
+        assert token == "finished part" + INTERRUPTED_INDICATOR
+        assert turn_summary.llm_response == "finished part" + INTERRUPTED_INDICATOR
+
+    @pytest.mark.asyncio
+    async def test_interrupt_is_not_reported_as_an_error(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+    ) -> None:
+        """RunCancelled is an AgentRunError, but it must not take the error path."""
+        context = make_generator_context()
+
+        async def inner() -> AsyncIterator[str]:
+            raise RunCancelled("The agent run was cancelled.")
+            yield ""  # pragma: no cover
+
+        mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn", new=mocker.AsyncMock()
+        )
+        map_error = mocker.patch("utils.agents.streaming.map_agent_inference_error")
+
+        result = [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                TurnSummary(),
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        assert "error" not in _sse_event_types(result)
+        map_error.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_usage_of_the_model_calls_that_completed_is_charged(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+    ) -> None:
+        """What the run completed before the interrupt is charged like a finished turn (LCORE-4738)."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+        cancelled = RunCancelled(
+            "The agent run was cancelled.",
+            usage=RunUsage(requests=1, input_tokens=5, output_tokens=3),
+        )
+
+        async def inner() -> AsyncIterator[str]:
+            raise cancelled
+            yield ""  # pragma: no cover
+
+        mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn", new=mocker.AsyncMock()
+        )
+        consume = mocker.patch("utils.agents.streaming.consume_query_tokens")
+
+        [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                turn_summary,
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        assert (
+            turn_summary.token_usage.input_tokens,
+            turn_summary.token_usage.output_tokens,
+        ) == (5, 3)
+        consume.assert_called_once_with(
+            user_id=context.user_id,
+            model_id=responses_params.model,
+            token_usage=turn_summary.token_usage,
+        )
+
+    @pytest.mark.asyncio
+    async def test_interrupt_before_any_completed_model_call_charges_nothing(
+        self,
+        mocker: MockerFixture,
+        make_generator_context: Callable[..., ResponseGeneratorContext],
+        responses_params: ResponsesApiParams,
+    ) -> None:
+        """No completed model call, no charge."""
+        context = make_generator_context()
+        turn_summary = TurnSummary()
+
+        async def inner() -> AsyncIterator[str]:
+            raise RunCancelled("The agent run was cancelled.")
+            yield ""  # pragma: no cover
+
+        mocker.patch(
+            "utils.agents.streaming.persist_interrupted_turn", new=mocker.AsyncMock()
+        )
+        consume = mocker.patch("utils.agents.streaming.consume_query_tokens")
+
+        [
+            event
+            async for event in generate_agent_response(
+                inner(),
+                context,
+                responses_params,
+                turn_summary,
+                AgentTurnArtifacts(),
+                [],
+                root_span=_dummy_root_span(),
+            )
+        ]
+
+        consume.assert_not_called()
+        assert (
+            turn_summary.token_usage.input_tokens,
+            turn_summary.token_usage.output_tokens,
+        ) == (0, 0)

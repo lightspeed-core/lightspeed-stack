@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.database.base import Base
@@ -15,7 +15,7 @@ class Prompt(Base):  # pylint: disable=too-few-public-methods
 
     id: Mapped[str] = mapped_column(primary_key=True)
 
-    name: Mapped[str] = mapped_column(String(255))
+    created_by: Mapped[str] = mapped_column()
 
     default_version: Mapped[int] = mapped_column()
 

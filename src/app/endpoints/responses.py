@@ -124,9 +124,6 @@ from utils.responses import (
 )
 from utils.rh_identity import get_rh_identity_context
 from utils.shields import run_shield_moderation_v2
-from utils.suid import (
-    normalize_conversation_id,
-)
 from utils.tool_formatter import translate_vector_store_ids_to_user_facing
 from utils.types import Responses
 
@@ -474,7 +471,7 @@ def _store_response_query_results(
     user_id, _, skip_userid_check, _ = context.auth
     store_query_results(
         user_id=user_id,
-        conversation_id=normalize_conversation_id(api_params.conversation),
+        conversation_id=api_params.conversation,
         model=api_params.model,
         started_at=context.started_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         completed_at=completed_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -908,7 +905,7 @@ async def shield_violation_generator(
         SSE-formatted strings for streaming events
 
     """
-    normalized_conv_id = normalize_conversation_id(api_params.conversation)
+    conversation_id = api_params.conversation
     available_quotas = get_available_quotas(
         quota_limiters=configuration.quota_limiters, user_id=context.auth[0]
     )
@@ -920,7 +917,7 @@ async def shield_violation_generator(
         created_at=int(context.started_at.timestamp()),
         status="in_progress",
         output=[],
-        conversation=normalized_conv_id,
+        conversation=conversation_id,
         available_quotas={},
         output_text="",
         **api_params.echoed_params(configuration.rag_id_mapping),
@@ -966,7 +963,7 @@ async def shield_violation_generator(
         status="completed",
         output=[moderation_result.refusal_response],
         usage=get_zero_usage(),
-        conversation=normalized_conv_id,
+        conversation=conversation_id,
         available_quotas=available_quotas,
         output_text=moderation_result.message,
         **api_params.echoed_params(configuration.rag_id_mapping),
@@ -1232,9 +1229,7 @@ async def response_generator(
                 sequence_number += 1
 
                 if "response" in chunk_dict:
-                    chunk_dict["response"]["conversation"] = normalize_conversation_id(
-                        api_params.conversation
-                    )
+                    chunk_dict["response"]["conversation"] = api_params.conversation
                     _sanitize_response_dict(
                         chunk_dict["response"],
                         configured_mcp_labels,
@@ -1415,7 +1410,7 @@ async def generate_response(
             root_span,
             turn_summary,
             context.compacted_original_input is not None,
-            normalize_conversation_id(api_params.conversation),
+            api_params.conversation,
         )
         # Persist conversation state before clients can close the stream.
         yield "data: [DONE]\n\n"
@@ -1576,7 +1571,7 @@ async def handle_non_streaming_response(
         root_span,
         turn_summary,
         context.compacted_original_input is not None,
-        normalize_conversation_id(api_params.conversation),
+        api_params.conversation,
     )
     configured_mcp_labels = {s.name for s in configuration.mcp_servers}
     response_dict = (
@@ -1606,7 +1601,7 @@ async def handle_non_streaming_response(
         {
             **response_dict,
             "available_quotas": available_quotas,
-            "conversation": normalize_conversation_id(api_params.conversation),
+            "conversation": api_params.conversation,
             "completed_at": int(completed_at.timestamp()),
             "output_text": output_text,
         },

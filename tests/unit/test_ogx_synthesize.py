@@ -20,7 +20,11 @@ import yaml
 from ogx.core.stack import replace_env_vars
 from pydantic import ValidationError
 
-from models.config import InferenceConfiguration, VllmInferenceProviderEntry
+from models.config import (
+    Configuration,
+    InferenceConfiguration,
+    VllmInferenceProviderEntry,
+)
 from ogx_configuration import (
     CONDITIONAL_OPENAI_PROVIDER_ID,
     apply_high_level_inference,
@@ -1282,6 +1286,28 @@ def test_migrate_config_dumb_structure(tmp_path: Path) -> None:
     # whole run.yaml lifted into native_override with an empty baseline
     assert migrated["ogx"]["config"]["baseline"] == "empty"
     assert migrated["ogx"]["config"]["native_override"] == _LEGACY_RUN_YAML
+
+
+def test_migrate_config_dumb_flips_a_legacy_format_marker(tmp_path: Path) -> None:
+    """A ``config_format_version: legacy`` marker becomes ``unified`` with the body.
+
+    The marker must agree with the body at load; left as ``legacy`` on the
+    migrated, unified-shaped file it would refuse to load (LCORE-3695).
+    """
+    run_path, lcs_path = _write_legacy_pair(tmp_path)
+    lcs = yaml.safe_load(Path(lcs_path).read_text(encoding="utf-8"))
+    lcs["config_format_version"] = "legacy"
+    Path(lcs_path).write_text(yaml.dump(lcs), encoding="utf-8")
+    out_path = tmp_path / "unified.yaml"
+    migrate_config_dumb(run_path, lcs_path, str(out_path))
+
+    migrated = yaml.safe_load(out_path.read_text(encoding="utf-8"))
+    assert migrated["config_format_version"] == "unified"
+    # and the migrated file loads: the marker agrees with the body
+    cfg = Configuration(
+        **migrated, user_data_collection={}  # pyright: ignore[reportArgumentType]
+    )
+    assert cfg.config_format_version == "unified"
 
 
 def test_migrate_then_synthesize_reproduces_run_yaml(tmp_path: Path) -> None:

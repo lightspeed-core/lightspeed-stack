@@ -3,7 +3,11 @@
 from providers.inference.types import ModelType, ProviderId
 
 
-class ModelNotAvailableError(Exception):
+class InferenceError(Exception):
+    """Base class for inference errors translated at the HTTP boundary."""
+
+
+class ModelNotAvailableError(InferenceError):
     """Raised when a requested model is not in the provider catalog."""
 
     def __init__(self, name: str, model_type: str, provider_id: str) -> None:
@@ -24,7 +28,7 @@ class ModelNotAvailableError(Exception):
         self.provider_id = provider_id
 
 
-class ModelTypeNotSupportedError(Exception):
+class ModelTypeNotSupportedError(InferenceError):
     """Raised when a provider cannot serve the requested model type."""
 
     def __init__(self, model_type: ModelType, provider_id: ProviderId) -> None:
@@ -42,7 +46,7 @@ class ModelTypeNotSupportedError(Exception):
         self.provider_id = provider_id
 
 
-class ProviderNotFoundError(Exception):
+class ProviderNotFoundError(InferenceError):
     """Raised when no provider is registered for the requested ID."""
 
     def __init__(self, provider_id: ProviderId) -> None:
@@ -56,7 +60,7 @@ class ProviderNotFoundError(Exception):
         self.provider_id = provider_id
 
 
-class NoModelConfiguredError(Exception):
+class NoModelConfiguredError(InferenceError):
     """Raised when no model can be resolved after soft fallbacks."""
 
     def __init__(self, model_type: ModelType) -> None:

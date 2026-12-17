@@ -8,6 +8,7 @@ spec:
     Konflux RHOAI E2E: provision an ephemeral OpenShift HyperShift cluster with GPU
     workers, bootstrap RHOAI operators, deploy in-cluster KServe vLLM, then run library-mode
     E2E via tests/e2e-prow/rhoai/pipeline.sh (vLLM bootstrap + pipeline-konflux.sh).
+    Behave runs only scenarios tagged @vllm-matrix.
   params:
     - name: SNAPSHOT
       description: 'The JSON string representing the snapshot of the application under test.'
@@ -95,7 +96,7 @@ spec:
               echo -n "$(jq -r --arg n "lightspeed-stack-0-8" '.components[] | select(.name == $n) | .source.git.revision // "latest"' <<< "$SNAPSHOT")" > $(step.results.commit.path)
 
     - name: rhoai-e2e-tests
-      description: Full RHOAI E2E via pipeline.sh (operators, vLLM, library-mode LCS, behave).
+      description: RHOAI @vllm-matrix E2E via pipeline.sh (operators, vLLM, library-mode LCS, behave).
       timeout: 4h
       runAfter:
         - provision-cluster
@@ -212,6 +213,7 @@ spec:
               echo "[e2e] 5/8 Entering tests/e2e-prow/rhoai"
               cd tests/e2e-prow/rhoai && chmod +x pipeline.sh pipeline-konflux.sh
               echo "[e2e] 6/8 Running pipeline.sh (vLLM + library-mode E2E)..."
+              export E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'
               ./pipeline.sh
               PIPELINE_EXIT=$?
               echo "[e2e] 7/8 pipeline.sh exited with code $PIPELINE_EXIT"

@@ -542,7 +542,6 @@
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="255.121" x="1686.78" y="1715.5759">allow_degraded_mode : Optional[bool]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="185.4013" x="1686.78" y="1734.6439">api_key : Optional[SecretStr]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="241.6111" x="1686.78" y="1753.7118">config : Optional['UnifiedOgxConfig']</text>
-      <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="262.219" x="1686.78" y="1772.7797">library_client_config_path : Optional[str]</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="77.2937" x="1686.78" y="1791.8476">max_retries</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="72.9817" x="1686.78" y="1810.9155">retry_delay</text>
       <text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="51.8278" x="1686.78" y="1829.9834">timeout</text>

@@ -106,7 +106,6 @@ LIGHTSPEED_STACK_FIELDS: tuple[FieldSpec | ListFieldSpec, ...] = (
     FieldSpec("ogx.use_as_library_client", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.url", MaskingType.SENSITIVE),
     FieldSpec("ogx.api_key", MaskingType.SENSITIVE),
-    FieldSpec("ogx.library_client_config_path", MaskingType.SENSITIVE),
     FieldSpec("ogx.timeout", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.max_retries", MaskingType.PASSTHROUGH),
     FieldSpec("ogx.retry_delay", MaskingType.PASSTHROUGH),
@@ -312,6 +311,13 @@ LIGHTSPEED_STACK_FIELDS: tuple[FieldSpec | ListFieldSpec, ...] = (
     FieldSpec("rag.okp.offline", MaskingType.PASSTHROUGH),
     FieldSpec("rag.okp.chunk_filter_query", MaskingType.PASSTHROUGH),
     FieldSpec("rag.okp.search_mode", MaskingType.PASSTHROUGH),
+    ListFieldSpec(
+        "rag.okp.products",
+        item_fields=(
+            FieldSpec("product", MaskingType.PASSTHROUGH),
+            FieldSpec("versions", MaskingType.PASSTHROUGH),
+        ),
+    ),
     FieldSpec("rag.okp.max_chunks", MaskingType.PASSTHROUGH),
     # Reranker (inline retrieval)
     FieldSpec("rag.retrieval.inline.reranker.enabled", MaskingType.PASSTHROUGH),

@@ -65,7 +65,7 @@ ts "End: uv sync"
 
 ts "Start: e2e test-e2e"
 # Default --tags=-skip is the full test_list (OpenAI Konflux / Prow).
-# RHEL AI Konflux sets E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'.
+# RHEL AI and RHOAI Konflux set E2E_BEHAVE_TAG_EXPR='not @skip and @vllm-matrix'.
 : "${E2E_BEHAVE_TAG_EXPR:=-skip}"
 echo "Running e2e tests (--tags=${E2E_BEHAVE_TAG_EXPR})"
 set +e

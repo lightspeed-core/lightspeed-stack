@@ -41,7 +41,7 @@ def _completed_run() -> AgentRunResult[str]:
 def test_store_skips_run_without_id() -> None:
     """A run cancelled before start is not persisted."""
     run = RunCancelled("cancelled before start", run_id=None)
-    assert store_agentic_turn("conv-1", 1, run, AgentRunDeps()) is None
+    assert store_agentic_turn(TEST_CONVERSATION_ID, 1, run, AgentRunDeps()) is None
 
 
 @pytest.mark.usefixtures("patch_display_history_session")

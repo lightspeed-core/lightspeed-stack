@@ -1084,7 +1084,6 @@ class TestConfigurationResponse:
                 url=AnyHttpUrl("http://localhost:8321"),
                 use_as_library_client=False,
                 api_key=None,
-                library_client_config_path=None,
                 timeout=60,
                 max_retries=10,
                 retry_delay=10,

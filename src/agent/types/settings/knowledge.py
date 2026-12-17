@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from configuration import configuration
 from constants import OKP_RAG_ID
 from knowledge.sources.okp import OkpProductFilter
 from models.api.requests import QueryRequest
 from models.api.requests.responses import ResponsesRequest
-from responses.models import InputToolFileSearch
+from responses.models import InputToolFileSearch, ToolChoiceAllowedTools
 
 
 def _enabled_for_request(requested: list[str] | None, item_id: str) -> bool:
@@ -50,6 +50,60 @@ def _configured_knowledge_ids() -> list[str]:
         if source_id not in ids:
             ids.append(source_id)
     return ids
+
+
+def _allowlist_includes_file_search(entries: list[dict[str, Any]]) -> bool:
+    """Return whether an allowed-tools list names file search.
+
+    Args:
+        entries: Rows from ``tool_choice.tools``.
+
+    Returns:
+        True when any row has ``type`` ``file_search``.
+
+    """
+    return any(entry.get("type") == "file_search" for entry in entries)
+
+
+def _knowledge_selection_from_responses_request(
+    request: ResponsesRequest,
+) -> tuple[Optional[list[str]], Optional[int]]:
+    """Resolve knowledge source ids and the file-search match cap.
+
+    ``None`` ids leave every configured source enabled. An empty list
+    disables every source.
+
+    Omitted ``tools`` leave every source enabled unless ``tool_choice`` is
+    an allowed-tools filter that does not include file search. An explicit
+    tools list without a file search tool disables every source.
+
+    Args:
+        request: Incoming Responses request.
+
+    Returns:
+        Requested source ids and an optional ``max_num_results`` from the
+        file search tool.
+
+    """
+    if request.tools is None:
+        if isinstance(request.tool_choice, ToolChoiceAllowedTools) and (
+            not _allowlist_includes_file_search(request.tool_choice.tools)
+        ):
+            return [], None
+        return None, None
+
+    file_search = next(
+        (tool for tool in request.tools if isinstance(tool, InputToolFileSearch)),
+        None,
+    )
+    if file_search is None:
+        return [], None
+    tool_max_matches = (
+        file_search.max_num_results
+        if "max_num_results" in file_search.model_fields_set
+        else None
+    )
+    return list(file_search.vector_store_ids), tool_max_matches
 
 
 @dataclass
@@ -116,13 +170,14 @@ class KnowledgeSettings:
 
         Parameters:
             request: Incoming Responses request. Omitted ``tools`` leaves
-                every source enabled. Otherwise only ids named by the file
-                search tool stay enabled. A tools list with no file search
-                tool disables every source. ``tool_choice`` does not change
-                source selection. An explicit ``max_num_results`` on that
-                tool sets ``tool_max_matches``. The model default is ignored
-                so an omitted limit stays unset. ``okp_products`` is stored
-                on the OKP source.
+                every source enabled unless ``tool_choice`` is an
+                allowed-tools filter that does not include file search.
+                Otherwise only ids named by the file search tool stay
+                enabled. A tools list with no file search tool disables
+                every source. An explicit ``max_num_results`` on that tool
+                sets ``tool_max_matches``. The model default is ignored so
+                an omitted limit stays unset. ``okp_products`` is stored on
+                the OKP source.
 
         Returns:
             One knowledge source setting per configured source, with
@@ -130,23 +185,9 @@ class KnowledgeSettings:
             ``request.okp_products``.
 
         """
-        requested: Optional[list[str]] = None
-        tool_max_matches: Optional[int] = None
-        if request.tools is not None:
-            file_search = next(
-                (
-                    tool
-                    for tool in request.tools
-                    if isinstance(tool, InputToolFileSearch)
-                ),
-                None,
-            )
-            if file_search is None:
-                requested = []
-            else:
-                requested = list(file_search.vector_store_ids)
-                if "max_num_results" in file_search.model_fields_set:
-                    tool_max_matches = file_search.max_num_results
+        requested, tool_max_matches = _knowledge_selection_from_responses_request(
+            request
+        )
 
         sources: list[KnowledgeSourceSettings] = []
         for source_id in _configured_knowledge_ids():

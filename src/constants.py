@@ -27,6 +27,11 @@ UNABLE_TO_PROCESS_RESPONSE: Final[str] = "Unable to process this request"
 # Response stored in the conversation when the user interrupts a streaming request
 INTERRUPTED_RESPONSE_MESSAGE: Final[str] = "Response stopped by the user."
 
+# Fallback on query turn_complete when the model content-filters without refusal text
+DEFAULT_REFUSAL_RESPONSE: Final[str] = (
+    "I'm sorry, I cannot respond to that request as it violates content policies."
+)
+
 # Max seconds to wait for topic summary in background task after interrupt persist.
 TOPIC_SUMMARY_INTERRUPT_TIMEOUT_SECONDS: Final[float] = 30.0
 

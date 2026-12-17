@@ -13,11 +13,7 @@ from knowledge.registry import KnowledgeSourceRegistry
 from knowledge.sources.base import KnowledgeSource
 from knowledge.sources.okp import OkpKnowledgeSource
 from log import get_logger
-from providers.inference.errors import (
-    ModelNotAvailableError,
-    ModelTypeNotSupportedError,
-    ProviderNotFoundError,
-)
+from providers.inference.errors import InferenceError
 from providers.inference.registry import ProviderRegistry
 
 logger = get_logger(__name__)
@@ -50,6 +46,10 @@ class KnowledgeFactory:  # pylint: disable=too-few-public-methods
             reranker is ``None`` when reranking is disabled or the model
             cannot be resolved.
 
+        Raises:
+            KnowledgeSourceNotFoundError: An enabled setting references an
+                unknown source id.
+
         """
         if sources := _get_enabled_sources(settings.sources):
             return Knowledge(
@@ -71,9 +71,13 @@ def _get_enabled_sources(
         settings: Knowledge source settings to resolve.
 
     Returns:
-        Registered sources whose settings are enabled. Disabled settings and
-        unknown ids are skipped. Unknown ids are logged. An OKP source with
-        request product filters is a copy of the registered source.
+        Registered sources whose settings are enabled. Disabled settings are
+        skipped. An OKP source with request product filters is a copy of the
+        registered source.
+
+    Raises:
+        KnowledgeSourceNotFoundError: An enabled setting references an
+            unknown source id.
 
     """
     registry = KnowledgeSourceRegistry()
@@ -81,13 +85,7 @@ def _get_enabled_sources(
     for setting in settings:
         if not setting.enabled:
             continue
-        source = registry.find_source(setting.id)
-        if source is None:
-            logger.warning(
-                "Knowledge source '%s' is not registered; skipping",
-                setting.id,
-            )
-            continue
+        source = registry.get_source(setting.id)
         if isinstance(setting, OKPKnowledgeSourceSettings) and setting.products:
             if isinstance(source, OkpKnowledgeSource):
                 source = replace(source, products=tuple(setting.products))
@@ -122,11 +120,7 @@ def _get_reranker() -> Optional[CrossEncoder]:
             reranker.provider,
             reranker.model,
         )
-    except (
-        ProviderNotFoundError,
-        ModelNotAvailableError,
-        ModelTypeNotSupportedError,
-    ) as exc:
+    except InferenceError as exc:
         logger.warning(
             "Could not resolve cross-encoder for reranking "
             "(provider=%s model=%s): %s",

@@ -4,7 +4,7 @@ import json
 from typing import Optional
 
 import requests
-from behave import given, then  # pyright: ignore[reportAttributeAccessIssue]
+from behave import step, then  # pyright: ignore[reportAttributeAccessIssue]
 from behave.runner import Context
 
 DEFAULT_TIMEOUT = 10
@@ -33,7 +33,7 @@ def check_token_counter_fields(context: Context) -> None:
     ), f"output_tokens should be non-negative, got {output_tokens}"
 
 
-@given("I capture the current token metrics")
+@step("I capture the current token metrics")
 def capture_token_metrics(context: Context) -> None:
     """Capture the current Prometheus token metrics values.
 

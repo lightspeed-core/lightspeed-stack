@@ -29,6 +29,13 @@ conversation_cache:
     db_path: "/tmp/data/conversation-cache.db"
 
 # JWK token authentication with role extraction
+
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "jwk-token"
   jwk_config:
@@ -58,6 +65,16 @@ authentication:
           operator: "contains"
           value: "query"
           roles: ["query_only"]
+
+inference:
+  default_provider: openai
+  default_model: gpt-5.6-luna
+  providers:
+    - type: openai
+      id: openai
+      api_key_env: OPENAI_API_KEY
+      allowed_models:
+        - ${env.E2E_OPENAI_MODEL:=gpt-5.6-luna}
 
 # Authorization: map roles to actions
 authorization:

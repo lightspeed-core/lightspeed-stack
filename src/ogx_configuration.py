@@ -1686,6 +1686,10 @@ def migrate_config_dumb(
     }
     lcs_config.pop("llama_stack", None)
     lcs_config["ogx"] = ogx_section
+    # The migrated body is unified-shaped; a legacy marker on it would be
+    # refused at load (the marker must agree with the body), so it follows.
+    if lcs_config.get("config_format_version") == "legacy":
+        lcs_config["config_format_version"] = "unified"
 
     logger.info(
         "Migrating legacy config (%s + %s) to unified %s",

@@ -61,7 +61,7 @@ def _fetch_models_from_service() -> dict:
         for model in data.get("models", []):
             if model.get("api_model_type") == "llm":
                 provider_id = model.get("provider_id")
-                model_id = model.get("provider_resource_id")
+                model_id = model.get("identifier")
                 if provider_id and model_id:
                     return {"model_id": model_id, "provider_id": provider_id}
         return {}

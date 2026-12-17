@@ -48,9 +48,13 @@ from tests.integration._quota_helpers import (
 ALICE, BOB = "alice", "bob"
 
 ELAPSED = "2 seconds"
-NOT_ELAPSED = "10 seconds"
-PAST_NOT_ELAPSED = 11
-"""Back-dating by this much puts a row past a ``NOT_ELAPSED`` period."""
+NOT_ELAPSED = "1 hour"
+PAST_NOT_ELAPSED = 3601
+"""Back-dating by this much puts a row past a ``NOT_ELAPSED`` period.
+
+The period is an hour so that no pause of the runner between two renewals
+can let it elapse; the tests back-date rows instead of waiting.
+"""
 
 
 class StopLoop(Exception):
@@ -98,6 +102,34 @@ def scheduler_connection_fixture() -> Generator[Callable[..., Any], None, None]:
     yield _open
     for connection in connections:
         connection.close()
+
+
+# ==========================================
+# Storage path in a directory that does not exist yet (LCORE-5501)
+# ==========================================
+
+
+def test_limiter_and_renewal_work_on_a_database_in_a_new_directory(
+    tmp_path: Path,
+    make_limiter: Callable[..., QuotaLimiter],
+    scheduler_connection: Callable[..., Any],
+) -> None:
+    """A db_path two directories deep that do not exist works end to end.
+
+    The limiter creates the directory and its row; the scheduler opens the
+    same file through its own connection and renews the row (LCORE-5501).
+    """
+    quota_db = tmp_path / "var" / "quota" / "quota.db"
+    config = handlers(quota_db, RESET)
+    alice = make_limiter(config, RESET)
+    spend(alice, 30, ALICE)
+    back_date(quota_db)
+    connection = scheduler_connection(config)
+
+    renew(connection, config)
+
+    assert quota_db.parent.is_dir()
+    assert read_available(quota_db, ALICE, USER_SUBJECT) == 100
 
 
 # ==========================================
@@ -180,7 +212,7 @@ def test_renewal_happens_once_per_period(  # pylint: disable=too-many-arguments,
     scheduler itself was renewed on every tick, which turned any
     ``quota_increase`` into an unlimited quota. The last renewal works on the
     stamp the scheduler wrote, in SQLite's own ``datetime('now')`` text. The
-    period is ten seconds so that a slow runner can not let it elapse between
+    period is an hour so that a slow runner can not let it elapse between
     the first and the second renewal.
     """
     config = handlers(quota_db, with_period(limiter, NOT_ELAPSED))

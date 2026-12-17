@@ -36,7 +36,6 @@ MOCK_AUTH: AuthTuple = (
 )
 
 MOCK_CONV_ID = "conv_" + "a" * 48
-NORMALIZED_CONV_ID = "a" * 48
 
 _RESPONSE_DUMP: dict[str, Any] = {
     "id": "resp_integ_test",
@@ -186,10 +185,10 @@ async def test_non_streaming_success_persists_conversation_and_turn(
 
     assert isinstance(response, ResponsesResponse)
     assert response.id == "resp_integ_test"
-    assert response.conversation == NORMALIZED_CONV_ID
+    assert response.conversation == MOCK_CONV_ID
 
     conversation = (
-        test_db_session.query(UserConversation).filter_by(id=NORMALIZED_CONV_ID).first()
+        test_db_session.query(UserConversation).filter_by(id=MOCK_CONV_ID).first()
     )
     assert conversation is not None
     assert conversation.user_id == MOCK_AUTH[0]
@@ -199,9 +198,7 @@ async def test_non_streaming_success_persists_conversation_and_turn(
     assert conversation.last_response_id == "resp_integ_test"
 
     turns = (
-        test_db_session.query(UserTurn)
-        .filter_by(conversation_id=NORMALIZED_CONV_ID)
-        .all()
+        test_db_session.query(UserTurn).filter_by(conversation_id=MOCK_CONV_ID).all()
     )
     assert len(turns) == 1
     assert turns[0].turn_number == 1
@@ -244,15 +241,13 @@ async def test_shield_blocked_persists_moderation_turn(
     mock_client.responses.create.assert_not_called()
 
     conversation = (
-        test_db_session.query(UserConversation).filter_by(id=NORMALIZED_CONV_ID).first()
+        test_db_session.query(UserConversation).filter_by(id=MOCK_CONV_ID).first()
     )
     assert conversation is not None
     assert conversation.last_response_id is None
 
     turns = (
-        test_db_session.query(UserTurn)
-        .filter_by(conversation_id=NORMALIZED_CONV_ID)
-        .all()
+        test_db_session.query(UserTurn).filter_by(conversation_id=MOCK_CONV_ID).all()
     )
     assert len(turns) == 1
     assert turns[0].response_id == "modr_blocked_integ_123"
@@ -343,15 +338,13 @@ async def test_streaming_blocked_returns_sse_and_persists_turn(
     mock_client.responses.create.assert_not_called()
 
     conversation = (
-        test_db_session.query(UserConversation).filter_by(id=NORMALIZED_CONV_ID).first()
+        test_db_session.query(UserConversation).filter_by(id=MOCK_CONV_ID).first()
     )
     assert conversation is not None
     assert conversation.last_response_id is None
 
     turns = (
-        test_db_session.query(UserTurn)
-        .filter_by(conversation_id=NORMALIZED_CONV_ID)
-        .all()
+        test_db_session.query(UserTurn).filter_by(conversation_id=MOCK_CONV_ID).all()
     )
     assert len(turns) == 1
     assert turns[0].response_id == "modr_stream_blocked_123"

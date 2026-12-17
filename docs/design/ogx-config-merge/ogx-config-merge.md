@@ -37,10 +37,11 @@ Key shape:
   LCORE's built-in baseline (includes a conditional OpenAI provider),
   the same baseline without that OpenAI row, or an empty dict (used by
   the migration tool for exact round-trip).
-- Legacy two-file mode (`ogx.library_client_config_path`; the deprecated
-  `llama_stack` YAML-section alias is still accepted) +
-  external `run.yaml`) is preserved during a deprecation window;
-  mutually exclusive with the unified *synthesis inputs* (a non-empty
+- Legacy two-file mode (`ogx.library_client_config_path` + external
+  `run.yaml`) was preserved during a deprecation window (0.6, 0.7) and is
+  removed in 0.8 (LCORE-3695); the deprecated `llama_stack` YAML-section
+  alias is still accepted. Through the window it was mutually exclusive
+  with the unified *synthesis inputs* (a non-empty
   `inference.providers`, a non-empty `vector_store.providers`, or an
   `ogx.config` block).
 
@@ -73,11 +74,13 @@ detail that LCORE owns, not an operator-facing artifact.
   external `run.yaml`) works unchanged through the deprecation window:
   fully functional with a startup deprecation WARN in 0.6 and 0.7,
   removed in 0.8 (Decision S2, confirmed 2026-05-20, schedule revised
-  2026-08-24).
-- **R3:** Setting both `ogx.config` and
-  `ogx.library_client_config_path` in the same file fails at
-  configuration load time with a clear error message pointing to the
-  migration tool.
+  2026-08-24, removal shipped as LCORE-3695). Since 0.8 a configuration
+  that sets the field fails at load time.
+- **R3:** A configuration that sets `ogx.library_client_config_path`
+  fails at configuration load time with a clear error message pointing
+  to the migration tool. Through 0.7 this applied only when a synthesis
+  input (`ogx.config`, `inference.providers`) was set next to it; since
+  0.8 it applies to the field alone.
 - **R4:** `lightspeed-stack --migrate-config --run-yaml X -c Y
   --migrate-output Z` produces a unified configuration from the legacy
   two-file pair. Running the migrated file drives OGX to
@@ -121,10 +124,11 @@ detail that LCORE owns, not an operator-facing artifact.
 - **R11:** Shape detection determines mode. Unified mode is signalled by
   the presence of any *synthesis input* — a non-empty top-level
   `inference.providers`, a non-empty top-level `vector_store.providers`,
-  or an `ogx.config` block; legacy mode by
+  or an `ogx.config` block; legacy mode, through 0.7, by
   `library_client_config_path`. An optional `config_format_version` field
-  is accepted but must agree with the detected shape when present. See the
-  "Mode detection" table under Architecture for the full matrix.
+  is accepted but must agree with the detected shape when present
+  (`legacy` means "no synthesis input" since 0.8). See the "Mode
+  detection" table under Architecture for the full matrix.
 
 ## Use Cases
 
@@ -154,8 +158,8 @@ files — authors read it to write Gherkin scenarios.
 | Req | Observable behavior | Verified by |
 |---|---|---|
 | R1 | Unified config (top-level `inference.providers` and/or `ogx.config`, no external `run.yaml`) boots LCORE in library and server mode; `/liveness`, `/readiness`, `/v1/query` succeed | e2e |
-| R2 | Legacy two-file config still boots and serves; one startup deprecation WARN in 0.6; no WARN in unified mode | e2e |
-| R3 | A config with a synthesis input *and* `library_client_config_path` fails at load with an error naming `--migrate-config` (cover both the `inference.providers` and the `config` case) | e2e + unit |
+| R2 | Through 0.7: legacy two-file config still boots and serves with one startup deprecation WARN. Since 0.8: a config that sets `library_client_config_path` fails at load | e2e (0.6, 0.7); unit + integration (0.8) |
+| R3 | A config that sets `library_client_config_path` fails at load with an error naming `--migrate-config`; through 0.7 only next to a synthesis input, since 0.8 always | unit + integration |
 | R4 | `--migrate-config` on a legacy pair yields a unified file driving byte-identical LS behavior; migrate→synthesize round-trips to the original `run.yaml` | e2e + unit (round-trip) |
 | R5 | `native_override` overlapping a baseline/high-level key deep-merges: maps merge, lists replace wholesale, scalars replace | unit (parametric) + e2e (one scalar + one list key) |
 | R6 | Synthesized `run.yaml` on disk carries `${env.FOO}` refs for LCORE-emitted secrets, never resolved values | e2e (inspect file) + unit |
@@ -219,9 +223,8 @@ before.
 
 | Shape | Mode |
 |---|---|
-| Any synthesis input, no `library_client_config_path` | **Unified** — LCORE synthesizes `run.yaml` |
-| `library_client_config_path`, no synthesis input | **Legacy** — external `run.yaml` used as-is |
-| A synthesis input **and** `library_client_config_path` | **Error** at load — points to `--migrate-config` |
+| Any synthesis input | **Unified** — LCORE synthesizes `run.yaml` |
+| `library_client_config_path` set at all | **Error** at load — points to `--migrate-config` (through 0.7: **Legacy**, external `run.yaml` used as-is, unless a synthesis input was set too) |
 | Neither, remote `url` only | **Remote** — externally-managed LS, no synthesis (existing behavior) |
 | Neither, library-client mode, no `url` | **Error** — nothing to run |
 
@@ -422,15 +425,16 @@ removed `-g/-i/-o` flags is cleaned up as part of the docs JIRA.
 
 ### Migration / backwards compatibility
 
-Coexistence mechanism: shape detection (see R11). Legacy configs with
-`ogx.library_client_config_path` continue through the
-configured deprecation window.
+Coexistence mechanism, through 0.7: shape detection (see R11). Legacy
+configs with `ogx.library_client_config_path` continued through the
+deprecation window; since 0.8 they fail at load (LCORE-3695) and
+`--migrate-config` converts them.
 
-Three operator-facing migration paths (choose per deployment):
+Two operator-facing migration paths (choose per deployment; "do nothing"
+ended with 0.8):
 
 | Path | Effort | Result |
 |---|---|---|
-| Do nothing | 0 | Legacy keeps working until deprecation closes |
 | Lift-and-shift | seconds — `lightspeed-stack --migrate-config ...` | Single-file, byte-equivalent LS behavior |
 | Re-express | hours+ | Single-file; high-level sections replace `native_override` |
 
@@ -576,6 +580,7 @@ reference.
 | 2026-08-21 | Add `baseline: byo-llm` (default_run.yaml minus the OpenAI row) | LCORE-3654: opt-in openai-free baseline |
 | 2026-08-24 | Legacy two-file removal moves from 0.7 to 0.8 | Unified replacement only completed in 0.7; operators need a full release with a working migration path (confirmed by @sbunciak) |
 | 2026-08-25 | `baseline: default`'s built-in OpenAI provider deprecated in 0.7, removed in 0.8 | LCORE-3696: `default` shipped in 0.6.0 GA, so the ESA one-minor deprecation phase applies (confirmed by @sbunciak) |
+| 2026-12-10 | Legacy two-file path removed: the field is rejected at load, the client always synthesizes | LCORE-3695, the removal Decision S2 scheduled for 0.8 |
 
 ## Appendix A — Worked example: legacy → unified migration
 
@@ -596,7 +601,7 @@ providers:
 ```
 
 ```yaml
-# lightspeed-stack.yaml
+# lightspeed-stack.yaml (legacy pair; does not load since 0.8)
 name: LCS
 ogx:
   use_as_library_client: true

@@ -374,10 +374,10 @@ cmd_restart_port_forward() {
         sleep 3
 
         # Service can lag endpoints after pod recreate; pod-direct forward is more reliable.
-        if [[ $attempt -le 2 ]]; then
-            pf_resource="svc/lightspeed-stack-service-svc"
-        else
+        if [[ $attempt -le 4 ]]; then
             pf_resource="pod/lightspeed-stack-service"
+        else
+            pf_resource="svc/lightspeed-stack-service-svc"
         fi
         echo "Port-forward attempt $attempt/$max_attempts -> $pf_resource"
 

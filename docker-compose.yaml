@@ -58,8 +58,8 @@ services:
       - AWS_BEARER_TOKEN_BEDROCK=${AWS_BEARER_TOKEN_BEDROCK:-}
       # Enable debug logging if needed
       - OGX_LOGGING=${OGX_LOGGING:-}
-      # FAISS test
-      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-}
+      # FAISS test (id baked into tests/e2e/rag/kv_store.db)
+      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-vs_8c94967b-81cc-4028-a294-9cfac6fd9ae2}
       # Disable OGX ~/.llama → ~/.ogx migration (bind-mount under ~/.llama/storage/rag).
       - OGX_CONFIG_DIR=/opt/app-root/src/.ogx
       # Live RAG DBs under /tmp (writable for UID 1001); seeded from .e2e-rag-seed
@@ -105,8 +105,8 @@ services:
       - TENANT_ID=${TENANT_ID:-}
       - CLIENT_ID=${CLIENT_ID:-}
       - CLIENT_SECRET=${CLIENT_SECRET:-}
-      # FAISS vector store ID (used by inline RAG config)
-      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-}
+      # FAISS vector store ID (id baked into tests/e2e/rag/kv_store.db)
+      - FAISS_VECTOR_STORE_ID=${FAISS_VECTOR_STORE_ID:-vs_8c94967b-81cc-4028-a294-9cfac6fd9ae2}
       # Substituted in mounted lightspeed-stack.yaml (ogx.url); GitHub Actions sets E2E_LLAMA_HOSTNAME
       - E2E_OGX_HOSTNAME=${E2E_OGX_HOSTNAME:-${E2E_LLAMA_HOSTNAME:-ogx}}
       - E2E_OGX_PORT=${E2E_OGX_PORT:-${E2E_LLAMA_PORT:-8321}}

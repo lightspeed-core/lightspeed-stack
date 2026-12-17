@@ -7,6 +7,7 @@ from typing import Any, Optional
 from fastapi import FastAPI, routing
 from fastapi.params import Depends
 from starlette.routing import BaseRoute
+from typing_extensions import TypeForm
 
 from app.endpoints import (
     a2a,
@@ -20,10 +21,10 @@ from app.endpoints import (
     mcp_auth,
     mcp_servers,
     metrics,
-    models,
+    models_registry,
     prompts,
     query,
-    rags,
+    rags_v1,
     responses,
     rlsapi_v1,
     root,
@@ -59,7 +60,7 @@ class MockFastAPI(FastAPI):
         *,
         prefix: str = "",
         tags: Optional[list[str | Enum]] = None,
-        dependencies: Optional[Sequence[Depends]] = None,
+        dependencies: Optional[Sequence[Depends | TypeForm[Any]]] = None,
         responses: Optional[  # pylint: disable=redefined-outer-name
             dict[int | str, dict[str, Any]]
         ] = None,
@@ -130,14 +131,14 @@ def test_include_routers() -> None:
     assert len(app.routers) == 25
     assert root.router in app.get_routers()
     assert info.router in app.get_routers()
-    assert models.router in app.get_routers()
+    assert models_registry.router in app.get_routers()
     assert tools.router in app.get_routers()
     assert mcp_auth.router in app.get_routers()
     assert mcp_servers.router in app.get_routers()
     assert shields.router in app.get_routers()
     assert skills.router in app.get_routers()
     assert prompts.router in app.get_routers()
-    assert rags.router in app.get_routers()
+    assert rags_v1.router in app.get_routers()
     assert saved_prompts.router in app.get_routers()
     assert query.router in app.get_routers()
     assert streaming_query.router in app.get_routers()
@@ -173,7 +174,7 @@ def test_check_prefixes() -> None:
     assert len(app.routers) == 25
     assert app.get_router_prefix(root.router) == ""
     assert app.get_router_prefix(info.router) == "/v1"
-    assert app.get_router_prefix(models.router) == "/v1"
+    assert app.get_router_prefix(models_registry.router) == "/v1"
     assert app.get_router_prefix(tools.router) == "/v1"
     assert app.get_router_prefix(mcp_auth.router) == "/v1"
     assert app.get_router_prefix(mcp_servers.router) == "/v1"
@@ -181,7 +182,7 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(skills.router) == "/v1"
     assert app.get_router_prefix(prompts.router) == "/v1"
     assert app.get_router_prefix(saved_prompts.router) == "/v1"
-    assert app.get_router_prefix(rags.router) == "/v1"
+    assert app.get_router_prefix(rags_v1.router) == "/v1"
     assert app.get_router_prefix(query.router) == "/v1"
     assert app.get_router_prefix(streaming_query.router) == "/v1"
     assert app.get_router_prefix(config.router) == "/v1"

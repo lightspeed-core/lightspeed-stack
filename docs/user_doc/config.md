@@ -646,16 +646,15 @@ Useful resources:
   - [Build AI Applications with OGX](https://ogx-ai.github.io/docs/building_applications)
 
 
-| Field                      | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-|----------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| url                        | string  | URL to OGX service; used when library mode is disabled. Must be a valid HTTP or HTTPS URL.                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| api_key                    | string  | API key to access OGX service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| use_as_library_client      | boolean | When set to true OGX will be used in library mode, not in server mode (default)                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| library_client_config_path | string  | Path to configuration file used when OGX is run in library mode. DEPRECATED legacy two-file setup: logs a startup warning since 0.6 and is removed in 0.8 — use unified mode instead (the config block below, and/or the root-level inference.providers section); migrate with lightspeed-stack --migrate-config.                                                                                                                                                                                                       |
-| timeout                    | integer | Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries.                                                                                                                                                                                                                                                                                                                                                                                             |
-| max_retries                | integer | Maximum number of connection attempts before giving up. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                                                                                                                                                                                                             |
-| retry_delay                | integer | Delay in seconds between retry attempts. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                                                                                                                                                                                                                            |
-| config                     |         | Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here. Mutually exclusive with library_client_config_path; that cross-field check lives on the root Configuration model. When set in library mode, library_client_config_path is not required. |
+| Field                 | Type    | Description                                                                                                                                                                                                                                                                                                                     |
+|-----------------------|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| url                   | string  | URL to OGX service; used when library mode is disabled. Must be a valid HTTP or HTTPS URL.                                                                                                                                                                                                                                      |
+| api_key               | string  | API key to access OGX service                                                                                                                                                                                                                                                                                                   |
+| use_as_library_client | boolean | When set to true OGX will be used in library mode, not in server mode (default)                                                                                                                                                                                                                                                 |
+| timeout               | integer | Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries.                                                                                                                                                                                                     |
+| max_retries           | integer | Maximum number of connection attempts before giving up. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                     |
+| retry_delay           | integer | Delay in seconds between retry attempts. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod).                                                                    |
+| config                |         | Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here. |
 
 
 ## OkpConfiguration
@@ -668,13 +667,30 @@ Only relevant when ``"okp"`` is listed in ``rag.retrieval.inline.sources``
 or ``rag.retrieval.tool.sources``.
 
 
-| Field              | Type    | Description                                                                                                                                                                                                                                    |
-|--------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| rhokp_url          | string  | Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.                                                                            |
-| offline            | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs.                                                                                                                                       |
-| chunk_filter_query | string  | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'.                                                                                                      |
-| search_mode        | string  | Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid'). |
-| max_chunks         | integer | Maximum number of chunks fetched from OKP.                                                                                                                                                                                                     |
+| Field              | Type    | Description                                                                                                                                                                                                                                                |
+|--------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| rhokp_url          | string  | Base URL for the OKP server (http or https). Set to `${env.RH_SERVER_OKP}` in YAML to use the environment variable. When unset, the default from constants is used.                                                                                        |
+| offline            | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs.                                                                                                                                                   |
+| chunk_filter_query | string  | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'.                                                                                                                  |
+| search_mode        | string  | Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid').             |
+| products           | array   | Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product. |
+| max_chunks         | integer | Maximum number of chunks fetched from OKP.                                                                                                                                                                                                                 |
+
+
+## OkpProductFilterConfiguration
+
+
+One product restriction applied to every OKP search.
+
+The server matches ``product`` exactly and OR-combines ``versions``.
+An empty ``versions`` list matches that product at any version.
+Several filters on one source are OR-combined.
+
+
+| Field    | Type   | Description                                                                                            |
+|----------|--------|--------------------------------------------------------------------------------------------------------|
+| product  | string | Product slug, for example 'openshift_container_platform'.                                              |
+| versions | array  | Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product. |
 
 
 ## OpenAIInferenceProviderConfig
@@ -1072,9 +1088,9 @@ sections so that CLA-specific options do not affect other endpoints.
 SQLite database configuration.
 
 
-| Field   | Type   | Description                                  |
-|---------|--------|----------------------------------------------|
-| db_path | string | Path to file where SQLite database is stored |
+| Field   | Type   | Description                                                                                                                                                                                       |
+|---------|--------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| db_path | string | Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error. |
 
 
 ## SavedPromptsConfiguration

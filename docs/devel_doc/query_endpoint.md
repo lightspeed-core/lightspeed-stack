@@ -333,6 +333,8 @@ Both endpoints share the same pre-processing pipeline:
 
 **`/v1/streaming_query` then:** generates a `request_id`, starts the SSE stream, applies compaction if needed (emitting a `compaction` SSE event), emits events as the LLM generates tokens, performs post-stream cleanup (topic summary, token consumption, persistence). The `end` event includes `context_status` indicating whether compaction was applied.
 
+**Where the SSE events come from on the agent path.** The agent run produces pydantic-ai's native events; `StreamingQueryEventStream` in `src/query/projector/` projects them onto the SSE event types above (`start`, `token`, `tool_call`, `tool_result`, `turn_complete`, `compaction`, `error`, `interrupted`), one hook per event kind, with the same payload models and wire names. The `end` event stays with the endpoint, which needs the persisted turn and the quota balances. The projector replaces the event dispatcher in `utils/agents/streaming.py` once the endpoint is switched to the shared agent (LCORE-4728); until then the dispatcher serves production and nothing on the wire changes.
+
 ---
 
 ## System Prompt Resolution

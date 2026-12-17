@@ -2,7 +2,19 @@
 
 import pytest
 
+from agent.types.errors.mcp import (
+    MCPAuthError,
+    MCPConnectionError,
+    MCPDuplicateError,
+    MCPError,
+    MCPHealthError,
+)
+from agent.types.errors.output import AgentOutputError, InvalidTextFormatError
+from app.exceptions.mappings.agent_output import AGENT_OUTPUT_HTTP_MAPPINGS
 from app.exceptions.mappings.conversations import CONVERSATION_HTTP_MAPPINGS
+from app.exceptions.mappings.inference import INFERENCE_HTTP_MAPPINGS
+from app.exceptions.mappings.knowledge import KNOWLEDGE_HTTP_MAPPINGS
+from app.exceptions.mappings.mcp import MCP_HTTP_MAPPINGS
 from app.exceptions.mappings.prompts import PROMPT_HTTP_MAPPINGS
 from conversations.display_history.errors import (
     ConversationAccessDeniedError,
@@ -12,11 +24,15 @@ from conversations.display_history.errors import (
     InvalidConversationIdError,
     TurnNotFoundError,
 )
+from knowledge.errors import KnowledgeError, KnowledgeSourceNotFoundError
 from models.api.responses.error import (
     BadRequestResponse,
+    ConflictResponse,
     ForbiddenResponse,
     InternalServerErrorResponse,
     NotFoundResponse,
+    ServiceUnavailableResponse,
+    UnauthorizedResponse,
     UnprocessableEntityResponse,
 )
 from models.api.responses.error.bases import AbstractErrorResponse
@@ -28,12 +44,23 @@ from prompts.exceptions import (
     PromptValidationError,
     PromptVersionNotFoundError,
 )
+from providers.inference.errors import (
+    InferenceError,
+    ModelNotAvailableError,
+    ModelTypeNotSupportedError,
+    NoModelConfiguredError,
+    ProviderNotFoundError,
+)
 from tests.unit.app.exceptions.helpers import (
     CONVERSATION_ID,
     PROMPT_ID,
     RESPONSE_ID,
     USER_ID,
+    UnmappedAgentOutputError,
     UnmappedConversationHistoryError,
+    UnmappedInferenceError,
+    UnmappedKnowledgeError,
+    UnmappedMCPError,
     UnmappedPromptError,
     http_request,
 )
@@ -93,7 +120,7 @@ def test_mapping_matches_api_contract(
         ("DELETE", "delete"),
         ("PUT", "update"),
         ("PATCH", "update"),
-        ("POST", "access"),
+        ("POST", "read"),
     ],
 )
 def test_access_denied_uses_http_method_as_action(method: str, action: str) -> None:
@@ -189,3 +216,182 @@ def test_prompt_exact_type_lookup_skips_unmapped_types(
 ) -> None:
     """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
     assert exc_type not in PROMPT_HTTP_MAPPINGS
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            ProviderNotFoundError("openai"),
+            NotFoundResponse(resource="provider", resource_id="openai"),
+        ),
+        (
+            ModelNotAvailableError("granite", "llm", "watsonx"),
+            NotFoundResponse(resource="model", resource_id="granite"),
+        ),
+        (
+            NoModelConfiguredError("llm"),
+            NotFoundResponse(resource="model", resource_id=None),
+        ),
+        (
+            ModelTypeNotSupportedError("rerank", "openai"),
+            UnprocessableEntityResponse(
+                response="Model type not supported",
+                cause="Model type 'rerank' is not supported by provider 'openai'",
+            ),
+        ),
+    ],
+    ids=[
+        "provider_not_found",
+        "model_not_available",
+        "no_model_configured",
+        "model_type_not_supported",
+    ],
+)
+def test_inference_mapping_matches_api_contract(
+    exc: InferenceError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped inference exception rebuilds the matching OpenAPI error model."""
+    actual = INFERENCE_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [
+        InferenceError,
+        UnmappedInferenceError,
+    ],
+    ids=["base", "unmapped_subclass"],
+)
+def test_inference_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[InferenceError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in INFERENCE_HTTP_MAPPINGS
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            KnowledgeSourceNotFoundError("docs-rag"),
+            NotFoundResponse(resource="rag", resource_id="docs-rag"),
+        ),
+    ],
+    ids=["knowledge_source_not_found"],
+)
+def test_knowledge_mapping_matches_api_contract(
+    exc: KnowledgeError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped knowledge exception rebuilds the matching OpenAPI error model."""
+    actual = KNOWLEDGE_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [KnowledgeError, UnmappedKnowledgeError],
+    ids=["base", "unmapped_subclass"],
+)
+def test_knowledge_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[KnowledgeError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in KNOWLEDGE_HTTP_MAPPINGS
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            MCPAuthError("docs", "https://mcp.example/sse", "HTTP 401"),
+            UnauthorizedResponse(
+                cause="MCP server at https://mcp.example/sse requires authentication"
+            ),
+        ),
+        (
+            MCPConnectionError("docs", "https://mcp.example/sse", "connection refused"),
+            ServiceUnavailableResponse(
+                backend_name="MCP server 'docs'",
+                cause="connection refused",
+            ),
+        ),
+        (
+            MCPHealthError(
+                "docs", "https://mcp.example/sse", "Server info not available"
+            ),
+            ServiceUnavailableResponse(
+                backend_name="MCP server 'docs'",
+                cause="Server info not available",
+            ),
+        ),
+        (
+            MCPDuplicateError(
+                "docs", "https://mcp.example/sse", "Duplicate MCP server id"
+            ),
+            ConflictResponse(resource="mcp server", resource_id="docs"),
+        ),
+    ],
+    ids=[
+        "mcp_auth",
+        "mcp_connection",
+        "mcp_health",
+        "mcp_duplicate",
+    ],
+)
+def test_mcp_mapping_matches_api_contract(
+    exc: MCPError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped MCP exception rebuilds the matching OpenAPI error model."""
+    actual = MCP_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [MCPError, UnmappedMCPError],
+    ids=["base", "unmapped_subclass"],
+)
+def test_mcp_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[MCPError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in MCP_HTTP_MAPPINGS
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (
+            InvalidTextFormatError("json_schema requires a name"),
+            UnprocessableEntityResponse(
+                response="Invalid text.format",
+                cause="json_schema requires a name",
+            ),
+        ),
+    ],
+    ids=["invalid_text_format"],
+)
+def test_agent_output_mapping_matches_api_contract(
+    exc: AgentOutputError,
+    expected: AbstractErrorResponse,
+) -> None:
+    """Each mapped agent output exception rebuilds the matching OpenAPI error model."""
+    actual = AGENT_OUTPUT_HTTP_MAPPINGS[type(exc)](http_request(), exc)
+    assert actual.model_dump() == expected.model_dump()
+
+
+@pytest.mark.parametrize(
+    "exc_type",
+    [AgentOutputError, UnmappedAgentOutputError],
+    ids=["base", "unmapped_subclass"],
+)
+def test_agent_output_exact_type_lookup_skips_unmapped_types(
+    exc_type: type[AgentOutputError],
+) -> None:
+    """Only concrete mapped types are dict keys; subclasses do not inherit entries."""
+    assert exc_type not in AGENT_OUTPUT_HTTP_MAPPINGS

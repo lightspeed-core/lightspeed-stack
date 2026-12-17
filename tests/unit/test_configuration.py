@@ -1406,7 +1406,6 @@ wrong_configurations = [
             "url": "https://www.west.com/",
             "api_key": "api_key",
             "use_as_library_client": False,
-            "library_client_config_path": "Strategy stand return catch range professor.",
             "timeout": 486,
         },
         "user_data_collection": {
@@ -1632,7 +1631,6 @@ wrong_configurations = [
             "url": None,
             "api_key": None,
             "use_as_library_client": None,
-            "library_client_config_path": None,
             "timeout": 890,
         },
         "user_data_collection": {
@@ -1924,7 +1922,6 @@ wrong_configurations = [
             "url": "http://www.cameron.com/",
             "api_key": "xyzzy",
             "use_as_library_client": False,
-            "library_client_config_path": "Write past admit hand area surface.",
             "timeout": 237,
         },
         "user_data_collection": {
@@ -2117,7 +2114,6 @@ wrong_configurations = [
             "url": "https://www.savage.com/",
             "api_key": "xyzzy",
             "use_as_library_client": False,
-            "library_client_config_path": None,
             "timeout": 117,
         },
         "user_data_collection": {
@@ -2351,7 +2347,6 @@ wrong_configurations = [
             "url": None,
             "api_key": "xyzzy",
             "use_as_library_client": True,
-            "library_client_config_path": "Spend difficult identify go.",
             "timeout": 689,
         },
         "user_data_collection": {
@@ -2564,7 +2559,6 @@ wrong_configurations = [
             "url": None,
             "api_key": "xyzzy",
             "use_as_library_client": None,
-            "library_client_config_path": None,
             "timeout": 182,
         },
         "user_data_collection": {
@@ -2844,7 +2838,6 @@ wrong_configurations = [
             "url": "http://fowler-webb.com/",
             "api_key": "xyzzy",
             "use_as_library_client": None,
-            "library_client_config_path": "To history chance benefit wall look budget might.",
             "timeout": 948,
         },
         "user_data_collection": {
@@ -3087,7 +3080,6 @@ wrong_configurations = [
             "url": None,
             "api_key": "xyzzy",
             "use_as_library_client": True,
-            "library_client_config_path": None,
             "timeout": 520,
         },
         "user_data_collection": {
@@ -3301,7 +3293,6 @@ wrong_configurations = [
             "url": "https://murphy-thomas.com/",
             "api_key": None,
             "use_as_library_client": False,
-            "library_client_config_path": None,
             "timeout": 521,
         },
         "user_data_collection": {
@@ -3509,7 +3500,6 @@ wrong_configurations = [
             "url": None,
             "api_key": "xyzzy",
             "use_as_library_client": False,
-            "library_client_config_path": "Effect wonder century for.",
             "timeout": 306,
         },
         "user_data_collection": {
@@ -3744,7 +3734,6 @@ wrong_configurations = [
             "url": "http://willis-jensen.com/",
             "api_key": "xyzzy",
             "use_as_library_client": None,
-            "library_client_config_path": None,
             "timeout": 365,
         },
         "user_data_collection": {
@@ -3978,7 +3967,6 @@ wrong_configurations = [
             "url": "https://carroll.com/",
             "api_key": "/",
             "use_as_library_client": None,
-            "library_client_config_path": None,
             "timeout": 683,
             "max_retries": 624,
             "retry_delay": 497,

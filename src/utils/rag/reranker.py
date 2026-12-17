@@ -13,11 +13,7 @@ import constants
 from configuration import configuration
 from log import get_logger
 from models.common.turn_summary import RAGChunk
-from providers.inference.errors import (
-    ModelNotAvailableError,
-    ModelTypeNotSupportedError,
-    ProviderNotFoundError,
-)
+from providers.inference.errors import InferenceError
 from providers.inference.registry import ProviderRegistry
 
 logger = get_logger(__name__)
@@ -57,11 +53,7 @@ async def _get_cross_encoder() -> Optional[CrossEncoder]:
             model_id,
         )
         return model
-    except (
-        ProviderNotFoundError,
-        ModelNotAvailableError,
-        ModelTypeNotSupportedError,
-    ) as e:
+    except InferenceError as e:
         logger.warning(
             "Could not resolve cross-encoder for reranking "
             "(provider=%s model=%s): %s",

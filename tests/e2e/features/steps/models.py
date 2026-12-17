@@ -83,14 +83,14 @@ def check_model_structure(context: Context) -> None:
         if (
             model.get("api_model_type") == "llm"
             and model.get("provider_id") == expected_provider
-            and model.get("provider_resource_id") == expected_model
+            and model.get("identifier") == expected_model
         ):
             llm_model = model
             break
 
     assert llm_model is not None, (
         f"Expected LLM model not found in response. "
-        f"Looking for provider_id='{expected_provider}' and provider_resource_id='{expected_model}'"
+        f"Looking for provider_id='{expected_provider}' and identifier='{expected_model}'"
     )
 
     # Validate structure and values
@@ -107,8 +107,6 @@ def check_model_structure(context: Context) -> None:
         llm_model["provider_id"] == expected_provider
     ), f"provider_id should be '{expected_provider}', but is '{llm_model["provider_id"]}'"
     assert (
-        llm_model["provider_resource_id"] == expected_model
-    ), f"provider_resource_id should be '{expected_model}', but is '{llm_model["provider_resource_id"]}'"
-    assert (
-        llm_model["identifier"] == f"{expected_provider}/{expected_model}"
-    ), f"identifier should be '{expected_provider}/{expected_model}', but is '{llm_model["identifier"]}'"
+        llm_model["identifier"] == expected_model
+    ), f"identifier should be local alias '{expected_model}', but is '{llm_model["identifier"]}'"
+    assert llm_model.get("provider_resource_id"), "provider_resource_id should be set"

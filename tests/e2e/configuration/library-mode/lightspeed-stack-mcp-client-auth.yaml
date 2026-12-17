@@ -18,8 +18,24 @@ user_data_collection:
   feedback_storage: "/tmp/data/feedback"
   transcripts_enabled: true
   transcripts_storage: "/tmp/data/transcripts"
+
+# Pydantic AI harness step store (agent-loop /responses continuation).
+agent_step_persistence:
+  type: sqlite
+  sqlite:
+    db_path: "/tmp/data/agent-step-store.db"
+
 authentication:
   module: "noop"
+inference:
+  default_provider: openai
+  default_model: gpt-5.6-luna
+  providers:
+    - type: openai
+      id: openai
+      api_key_env: OPENAI_API_KEY
+      allowed_models:
+        - ${env.E2E_OPENAI_MODEL:=gpt-5.6-luna}
 mcp_servers:
   - name: "mcp-client"
     url: "http://mock-mcp:3000"

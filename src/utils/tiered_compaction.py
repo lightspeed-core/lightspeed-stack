@@ -18,8 +18,9 @@ not turn pairs.
 
 Streaming clients learn that compaction started through the run event stream
 (LCORE-4693): :class:`SignallingTieredCompaction` emits a
-:class:`CompactionStartedEvent` once the harness has decided to compact and
-before the first tier runs. Neither pydantic-ai 2.38 nor harness 0.30 has a
+:class:`CompactionStartedEvent` once the tiers have changed the history, so a
+request whose history is over the threshold but which the tiers leave as it
+is announces nothing (LCORE-4605). Neither pydantic-ai 2.38 nor harness 0.30 has a
 compaction lifecycle event of its own; when one arrives, the subclass goes and
 the stream handler maps the core event instead.
 
@@ -37,7 +38,6 @@ pydantic-ai change that drains the buffer while the hook runs.
 from dataclasses import dataclass, replace
 from typing import Final, Optional
 
-from pydantic_ai._run_context import AgentDepsT
 from pydantic_ai.messages import CapabilityEvent, ModelMessage
 from pydantic_ai.models import Model, ModelRequestParameters
 from pydantic_ai.tools import RunContext
@@ -77,16 +77,19 @@ class CompactionStartedEvent(CapabilityEvent, namespace="lcore_compaction"):
     target_tokens: int
 
 
-class SignallingTieredCompaction(TieredCompaction[AgentDepsT]):
+class SignallingTieredCompaction(TieredCompaction[AgentRunDeps]):
     """``TieredCompaction`` that announces each compaction on the run event stream.
 
     The harness decides whether to compact in ``before_model_request`` and only
     then calls ``_escalate``; overriding ``_escalate`` therefore leaves requests
-    under the threshold untouched and emits exactly once per compaction, before
-    the first tier runs.
+    under the threshold untouched. The event is emitted once per compaction,
+    after the tiers ran and only when they changed the history: a history over
+    the threshold that the tiers keep whole, because everything falls inside
+    the kept tail, announces nothing (LCORE-4605). The event still reaches the
+    stream before the first part of the answer, see the module docstring.
 
-    When the run carries :class:`AgentRunDeps` and a tier changed the history,
-    the capability also marks the run's ``context_status`` as ``"compacted"``
+    When a tier changed the history, the capability sets the run
+    :class:`AgentRunDeps` ``context_status`` to ``"compacted"``
     (LCORE-4694). That is the design's definition of the value: any tier that
     altered what the model receives, not only a summary.
     """
@@ -94,19 +97,20 @@ class SignallingTieredCompaction(TieredCompaction[AgentDepsT]):
     async def _escalate(
         self,
         messages: list[ModelMessage],
-        ctx: RunContext[AgentDepsT],
+        ctx: RunContext[AgentRunDeps],
         target: int,
         model_request_parameters: Optional[ModelRequestParameters] = None,
     ) -> list[ModelMessage]:
-        """Emit :class:`CompactionStartedEvent`, apply the tiers, record the outcome."""
-        await ctx.emit(
-            CompactionStartedEvent(message_count=len(messages), target_tokens=target)
-        )
+        """Apply the tiers; when they changed the history, announce it and record it."""
         compacted = await super()._escalate(
             messages, ctx, target, model_request_parameters
         )
-        if compacted != messages and isinstance(ctx.deps, AgentRunDeps):
-            ctx.deps.context_status = "compacted"
+        if compacted == messages:
+            return compacted
+        await ctx.emit(
+            CompactionStartedEvent(message_count=len(messages), target_tokens=target)
+        )
+        ctx.deps.context_status = "compacted"
         return compacted
 
 
@@ -114,7 +118,7 @@ def build_tiered_compaction(
     config: CompactionConfiguration,
     model: Model | str,
     context_window: Optional[int] = None,
-) -> Optional[TieredCompaction[object]]:
+) -> Optional[SignallingTieredCompaction]:
     """Build the tiered compaction capability for an agent.
 
     Parameters:
@@ -138,7 +142,7 @@ def build_tiered_compaction(
     """
     if not config.enabled:
         return None
-    summarizer = SummarizingCompaction[object](
+    summarizer = SummarizingCompaction[AgentRunDeps](
         model=model,
         max_messages=_UNUSED_TIER_TRIGGER,
         keep_messages=config.buffer_turns,
@@ -154,12 +158,12 @@ def build_tiered_compaction(
     )
     if config.summary_prompt is not None:
         summarizer = replace(summarizer, summary_prompt=config.summary_prompt)
-    return SignallingTieredCompaction[object](
+    return SignallingTieredCompaction(
         tiers=[
-            ClampOversizedMessages[object](
+            ClampOversizedMessages[AgentRunDeps](
                 max_part_tokens=CLAMP_MAX_PART_TOKENS, tokenizer=estimate_tokens
             ),
-            ClearToolResults[object](
+            ClearToolResults[AgentRunDeps](
                 max_tokens=_UNUSED_TIER_TRIGGER, tokenizer=estimate_tokens
             ),
             summarizer,

@@ -9,7 +9,7 @@ and processing RAG chunks that is shared between query_v2.py and streaming_query
 import asyncio
 import json
 import traceback
-from typing import TYPE_CHECKING, Any, Optional, cast
+from typing import TYPE_CHECKING, Any, Optional, TypedDict, cast
 from urllib.parse import urljoin
 
 from ogx_client import AsyncOgxClient
@@ -35,9 +35,25 @@ if TYPE_CHECKING:
     from ogx_api.openai_responses import (
         OpenAIResponseMessage as ResponseMessage,
     )
+    from ogx_client import ImageContentItemTextContentItem, QueryChunksResponse
 
 logger = get_logger(__name__)
 tracer = trace.get_tracer(__name__)
+
+type _ByokRagContent = (
+    str | ImageContentItemTextContentItem | list[ImageContentItemTextContentItem]
+)
+
+
+class ByokRagChunk(TypedDict):
+    """A weighted BYOK vector search hit before conversion to a RAG chunk."""
+
+    content: _ByokRagContent
+    score: float
+    weighted_score: float
+    source: str
+    doc_id: str
+    metadata: dict[str, Any]
 
 
 def _filter_documents_for_chunks(
@@ -180,8 +196,8 @@ def _build_query_params(
 
 
 def _extract_byok_rag_chunks(
-    search_response: Any, vector_store_id: str, weight: float
-) -> list[dict[str, Any]]:
+    search_response: "QueryChunksResponse", vector_store_id: str, weight: float
+) -> list[ByokRagChunk]:
     """Extract and weight result chunks from vector search for BYOK RAG.
 
     Args:
@@ -193,18 +209,13 @@ def _extract_byok_rag_chunks(
         List of result dictionaries with weighted scores
 
     """
-    result_chunks = []
+    result_chunks: list[ByokRagChunk] = []
     for chunk, score in zip(
         search_response.chunks, search_response.scores, strict=True
     ):
         weighted_score = score * weight
-        doc_id = (
-            chunk.metadata.get("document_id")
-            or chunk.metadata.get("doc_id")
-            or chunk.chunk_id
-            if chunk.metadata
-            else chunk.chunk_id
-        )
+        metadata = chunk.metadata or {}
+        doc_id = metadata.get("document_id") or metadata.get("doc_id") or chunk.chunk_id
         logger.debug(
             "  [%s] score=%.4f weighted=%.4f",
             vector_store_id,
@@ -213,12 +224,13 @@ def _extract_byok_rag_chunks(
         )
         result_chunks.append(
             {
-                "content": chunk.content,
+                # The SDK unwraps the content union when accessing this field.
+                "content": cast("_ByokRagContent", chunk.content),
                 "score": score,
                 "weighted_score": weighted_score,
                 "source": vector_store_id,
                 "doc_id": doc_id,
-                "metadata": chunk.metadata or {},
+                "metadata": metadata,
             }
         )
     return result_chunks
@@ -277,7 +289,7 @@ async def _query_store_for_byok_rag(  # pylint: disable=too-many-arguments,too-m
     weight: float,
     score_threshold: float,
     max_chunks: int = constants.DEFAULT_BYOK_RAG_MAX_CHUNKS,
-) -> list[dict[str, Any]]:
+) -> list[ByokRagChunk]:
     """Query a single vector store for BYOK RAG.
 
     Args:
@@ -342,7 +354,7 @@ def _extract_solr_document_metadata(
 
 
 def _process_byok_rag_chunks_for_documents(
-    result_chunks: list[dict[str, Any]],
+    result_chunks: list[ByokRagChunk],
 ) -> list[ReferencedDocument]:
     """Process BYOK RAG result chunks to extract referenced documents.
 
@@ -358,11 +370,9 @@ def _process_byok_rag_chunks_for_documents(
     seen_doc_ids = set()
 
     for result in result_chunks:
-        metadata = result.get("metadata", {})
+        metadata = result["metadata"]
         doc_id = (
-            result.get("doc_id")
-            or metadata.get("document_id")
-            or metadata.get("doc_id")
+            result["doc_id"] or metadata.get("document_id") or metadata.get("doc_id")
         )
         title = metadata.get("title")
         reference_url = (
@@ -376,7 +386,7 @@ def _process_byok_rag_chunks_for_documents(
         # are still created for e2e tests where metadata may be minimal
         if not doc_id and not reference_url:
             # Use source as fallback document identifier
-            fallback_doc_id = result.get("source", "unknown")
+            fallback_doc_id = result["source"]
             if fallback_doc_id and fallback_doc_id != "unknown":
                 doc_id = fallback_doc_id
             else:
@@ -399,7 +409,7 @@ def _process_byok_rag_chunks_for_documents(
                 ReferencedDocument(
                     doc_title=title,
                     doc_url=parsed_url,
-                    source=result.get("source"),  # Vector store ID
+                    source=result["source"],
                     document_id=doc_id,
                 )
             )
@@ -549,7 +559,7 @@ async def _fetch_byok_rag(  # pylint: disable=too-many-locals
         )
 
         # Flatten, sort by weighted score, and take top results
-        all_results: list[dict[str, Any]] = []
+        all_results: list[ByokRagChunk] = []
         for store_results in results_per_store:
             all_results.extend(store_results)
         all_results.sort(key=lambda x: x["weighted_score"], reverse=True)
@@ -566,11 +576,13 @@ async def _fetch_byok_rag(  # pylint: disable=too-many-locals
                 result["weighted_score"],
             )
             rag_chunks.append(
-                RAGChunk(
-                    content=result["content"],
-                    source=result["source"],
-                    score=result["weighted_score"],
-                    attributes=result.get("metadata", {}),
+                RAGChunk.model_validate(
+                    {
+                        "content": result["content"],
+                        "source": result["source"],
+                        "score": result["weighted_score"],
+                        "attributes": result["metadata"],
+                    }
                 )
             )
 

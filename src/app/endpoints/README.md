@@ -40,6 +40,10 @@ Handlers for health REST API endpoints.
 
 Handler for REST API call to provide info.
 
+## [local_prompts.py](local_prompts.py)
+
+Handler for REST API calls to manage locally stored prompt templates.
+
 ## [mcp_auth.py](mcp_auth.py)
 
 Handler for REST API calls related to MCP server authentication.
@@ -56,6 +60,10 @@ Handler for REST API call to provide metrics.
 
 Handler for REST API call to list available models.
 
+## [models_registry.py](models_registry.py)
+
+Handler for listing cached inference catalog models from ProviderRegistry.
+
 ## [prompts.py](prompts.py)
 
 Handler for REST API calls to manage OGX stored prompt templates.
@@ -71,6 +79,10 @@ Handler for REST API calls to list and retrieve available RAGs.
 ## [responses.py](responses.py)
 
 Handler for REST API call to provide answer using Responses API (LCORE specification).
+
+## [responses_loop.py](responses_loop.py)
+
+Agent-loop Responses handler. Same public contract as ``responses.py``, not mounted.
 
 ## [rlsapi_v1.py](rlsapi_v1.py)
 

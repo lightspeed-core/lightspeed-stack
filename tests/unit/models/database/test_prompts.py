@@ -3,7 +3,7 @@
 from collections.abc import Generator
 
 import pytest
-from sqlalchemy import String, create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -65,7 +65,7 @@ def sample_prompt_fixture(db_session: Session) -> Prompt:
         Prompt: The persisted prompt instance.
 
     """
-    prompt = Prompt(id="pmpt_001", name="greeting", default_version=1)
+    prompt = Prompt(id="pmpt_001", created_by="user-1", default_version=1)
     db_session.add(prompt)
     db_session.commit()
     return prompt
@@ -81,14 +81,14 @@ class TestPromptModelDefinition:
     def test_expected_columns_exist(self) -> None:
         """Test Prompt defines all expected columns."""
         column_names = {col.name for col in Prompt.__table__.columns}
-        expected = {"id", "name", "default_version", "created_at", "updated_at"}
+        expected = {
+            "id",
+            "created_by",
+            "default_version",
+            "created_at",
+            "updated_at",
+        }
         assert column_names == expected
-
-    def test_name_column_max_length(self) -> None:
-        """Test name column has max length 255."""
-        name_column = Prompt.__table__.c.name
-        assert isinstance(name_column.type, String)
-        assert name_column.type.length == 255
 
     def test_id_is_primary_key(self) -> None:
         """Test id column is the primary key."""
@@ -134,14 +134,14 @@ class TestPromptDatabaseOperations:
 
     def test_insert_and_read_prompt(self, db_session: Session) -> None:
         """Test inserting and reading back a Prompt row."""
-        prompt = Prompt(id="pmpt_001", name="greeting", default_version=1)
+        prompt = Prompt(id="pmpt_001", created_by="user-1", default_version=1)
         db_session.add(prompt)
         db_session.commit()
 
         result = db_session.get(Prompt, "pmpt_001")
         assert result is not None
         assert result.id == "pmpt_001"
-        assert result.name == "greeting"
+        assert result.created_by == "user-1"
         assert result.default_version == 1
         assert result.created_at is not None
         assert result.updated_at is not None
@@ -150,10 +150,10 @@ class TestPromptDatabaseOperations:
         self, db_session: Session
     ) -> None:
         """Test inserting duplicate prompt id raises IntegrityError."""
-        db_session.add(Prompt(id="pmpt_001", name="first", default_version=1))
+        db_session.add(Prompt(id="pmpt_001", created_by="user-1", default_version=1))
         db_session.commit()
 
-        db_session.add(Prompt(id="pmpt_001", name="second", default_version=1))
+        db_session.add(Prompt(id="pmpt_001", created_by="user-2", default_version=2))
         with pytest.raises(IntegrityError):
             db_session.commit()
 

@@ -1,213 +1,150 @@
-"""Integration tests for the /models endpoint (using Responses API)."""
+"""Integration tests for the registry-backed /v1/models endpoint."""
 
 from collections.abc import Generator
-from typing import Any
+from typing import Any, Optional
 
 import pytest
-from fastapi import Request
-from fastapi.exceptions import HTTPException
-from ogx_client import ApiException
-from pytest_mock import AsyncMockType, MockerFixture
+from fastapi import Request, status
+from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 
-from app.endpoints.models import models_endpoint_handler
+from app.endpoints.models_registry import models_endpoint_handler
 from authentication.interface import AuthTuple
-from configuration import AppConfig
-from models.api.requests import ModelFilter
-from tests.integration.conftest import (
-    make_openai_model,
-    make_openai_models_list_response,
+from models.common import CatalogModel
+from providers.inference.catalog import CatalogModel as InternalCatalogModel
+from providers.inference.types import ModelType
+from tests.integration.conftest import TEST_PROVIDER
+
+CACHED_LLM = InternalCatalogModel(
+    name="test-model-1",
+    provider_model_id="test-model-1-id",
+    model_type="llm",
+    metadata={"context_window": 128000},
+)
+CACHED_EMBEDDING = InternalCatalogModel(
+    name="test-model-2",
+    provider_model_id="test-model-2-id",
+    model_type="embedding",
+)
+
+EXPECTED_LLM = CatalogModel(
+    identifier="test-model-1",
+    metadata={"context_window": 128000},
+    api_model_type="llm",
+    provider_id=TEST_PROVIDER,
+    provider_resource_id="test-model-1-id",
+    model_type="llm",
+)
+EXPECTED_EMBEDDING = CatalogModel(
+    identifier="test-model-2",
+    metadata={},
+    api_model_type="embedding",
+    provider_id=TEST_PROVIDER,
+    provider_resource_id="test-model-2-id",
+    model_type="embedding",
 )
 
 
-@pytest.fixture(name="mock_ogx_client")
-def mock_ogx_client_fixture(
+@pytest.fixture(name="mock_provider_registry")
+def mock_provider_registry_fixture(
     mocker: MockerFixture,
 ) -> Generator[Any, None, None]:
-    """Mock only the external OGX client.
-
-    This is the only external dependency we mock for integration tests,
-    as it represents an external service call.
+    """Stub ProviderRegistry with cached catalog rows (no OGX or vendor calls).
 
     Parameters:
-    ----------
-        mocker (MockerFixture): pytest-mock fixture used to create and patch mocks.
-
-    Returns:
-    -------
-        mock_client: The mocked OGX client instance configured as described above.
+        mocker: Fixture used to patch ProviderRegistry in the endpoint module.
 
     """
-    # Patch in app.endpoints.models where it's actually used by models_endpoint_handler_base
-    mock_holder_class = mocker.patch("app.endpoints.models.AsyncOgxClientHolder")
+    cached_rows = [CACHED_LLM, CACHED_EMBEDDING]
 
-    mock_client = mocker.AsyncMock()
+    def list_catalog_models(
+        model_type: Optional[ModelType] = None,
+    ) -> list[InternalCatalogModel]:
+        if model_type is None:
+            return list(cached_rows)
+        return [row for row in cached_rows if row.model_type == model_type]
 
-    # Mock models list (required for model selection)
-    mock_client.openai.list.return_value = make_openai_models_list_response(
-        make_openai_model(model_id="test-provider/test-model-1"),
-        make_openai_model(
-            model_id="test-provider/test-model-2", model_type="embedding"
-        ),
+    provider = mocker.Mock(provider_id=TEST_PROVIDER)
+    provider.list_catalog_models.side_effect = list_catalog_models
+    registry = mocker.Mock(list_providers=mocker.Mock(return_value=[provider]))
+    mocker.patch(
+        "app.endpoints.models_registry.ProviderRegistry",
+        return_value=registry,
     )
-
-    # Create a mock holder instance
-    mock_holder_instance = mock_holder_class.return_value
-    mock_holder_instance.get_client.return_value = mock_client
-
-    yield mock_client
-
-
-@pytest.fixture(name="mock_ogx_client_failing")
-def mock_ogx_client_failing_fixture(
-    mocker: MockerFixture,
-) -> Generator[Any, None, None]:
-    """Mock only the external OGX client.
-
-    This is the only external dependency we mock for integration tests,
-    as it represents an external service call.
-
-    Parameters:
-    ----------
-        mocker (MockerFixture): pytest-mock fixture used to create and patch mocks.
-
-    Returns:
-    -------
-        mock_client: The mocked OGX client instance configured as described above.
-
-    """
-    # Patch in app.endpoints.models where it's actually used by models_endpoint_handler_base
-    mock_holder_class = mocker.patch("app.endpoints.models.AsyncOgxClientHolder")
-
-    mock_client = mocker.AsyncMock()
-
-    mock_client.openai.list.side_effect = ApiException(status=None)
-
-    # Create a mock holder instance
-    mock_holder_instance = mock_holder_class.return_value
-    mock_holder_instance.get_client.return_value = mock_client
-
-    yield mock_client
-
-
-MODEL_FILTER_TEST_CASES = [
-    pytest.param(
-        {
-            "filter_type": None,
-            "expected_count": 2,
-            "expected_models": [
-                {"identifier": "test-provider/test-model-1", "api_model_type": "llm"},
-                {
-                    "identifier": "test-provider/test-model-2",
-                    "api_model_type": "embedding",
-                },
-            ],
-        },
-        id="no_filter_returns_all_models",
-    ),
-    pytest.param(
-        {
-            "filter_type": "llm",
-            "expected_count": 1,
-            "expected_models": [
-                {"identifier": "test-provider/test-model-1", "api_model_type": "llm"},
-            ],
-        },
-        id="filter_llm_returns_llm_model",
-    ),
-    pytest.param(
-        {
-            "filter_type": "foobar",
-            "expected_count": 0,
-            "expected_models": [],
-        },
-        id="filter_unknown_type_returns_empty",
-    ),
-]
+    yield registry
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("test_case", MODEL_FILTER_TEST_CASES)
+@pytest.mark.usefixtures("test_config", "mock_provider_registry")
+@pytest.mark.parametrize(
+    ("model_type", "expected_models"),
+    [
+        pytest.param(
+            None,
+            [EXPECTED_LLM, EXPECTED_EMBEDDING],
+            id="no_filter_returns_all_models",
+        ),
+        pytest.param(
+            "llm",
+            [EXPECTED_LLM],
+            id="filter_llm_returns_llm_model",
+        ),
+        pytest.param(
+            "embedding",
+            [EXPECTED_EMBEDDING],
+            id="filter_embedding_returns_embedding_model",
+        ),
+        pytest.param(
+            "rerank",
+            [],
+            id="filter_rerank_returns_empty_when_none_cached",
+        ),
+    ],
+)
 async def test_models_list_with_filter(
-    test_case: dict,
-    test_config: AppConfig,
-    mock_ogx_client: AsyncMockType,
+    model_type: Optional[ModelType],
+    expected_models: list[CatalogModel],
     test_request: Request,
     test_auth: AuthTuple,
 ) -> None:
-    """Tests for models endpoint filtering.
-
-    Tests different model_type filter scenarios:
-    - No filter (returns all models)
-    - Filter by llm type
-    - Filter by unknown type (returns empty)
+    """Filter cached catalog rows by optional model_type.
 
     Parameters:
-    ----------
-        test_case: Dictionary containing test parameters (filter_type,
-            expected_count, expected_models)
-        test_config: Test configuration
-        mock_ogx_client: Mocked OGX client
-        test_request: FastAPI request
-        test_auth: noop authentication tuple
+        model_type: Query filter forwarded to the registry, or None for all rows.
+        expected_models: Full /v1/models payload expected for that filter.
+        test_request: FastAPI request required by the handler signature.
+        test_auth: Noop authentication tuple.
 
     """
-    _ = test_config
-    _ = mock_ogx_client
-
-    filter_type = test_case["filter_type"]
-    expected_count = test_case["expected_count"]
-    expected_models = test_case["expected_models"]
-
     response = await models_endpoint_handler(
         request=test_request,
         auth=test_auth,
-        model_type=ModelFilter(model_type=filter_type),
+        model_type=model_type,
     )
 
-    # Verify response structure
-    assert response is not None
-    assert len(response.models) == expected_count
-
-    # Verify each expected model
-    for i, expected_model in enumerate(expected_models):
-        assert response.models[i].identifier == expected_model["identifier"]
-        assert response.models[i].api_model_type == expected_model["api_model_type"]
+    assert response.models == expected_models
 
 
-@pytest.mark.asyncio
-async def test_models_list_on_api_connection_error(
-    test_config: AppConfig,
-    mock_ogx_client_failing: AsyncMockType,
-    test_request: Request,
-    test_auth: AuthTuple,
+@pytest.mark.usefixtures("test_config")
+def test_models_list_rejects_unknown_model_type(
+    mock_provider_registry: Any,
+    integration_http_client: TestClient,
 ) -> None:
-    """Test that models endpoint raises HTTPException on API connection error.
+    """Unknown model_type query values are rejected with HTTP 422.
 
-    This integration test verifies:
-    - Model list handler
-    - Error handling when OGX is unreachable
+    FastAPI validates the query enum before the handler runs, so an invalid
+    filter never reaches the registry cache.
 
     Parameters:
-    ----------
-        test_config: Test configuration
-        mock_ogx_client_failing: Mocked OGX client that raises ApiException
-        test_request: FastAPI request
-        test_auth: noop authentication tuple
+        mock_provider_registry: Registry stub used to assert the catalog is
+            not read when validation fails.
+        integration_http_client: Client for the real application.
 
     """
-    _ = test_config
-    _ = mock_ogx_client_failing
+    response = integration_http_client.get("/v1/models", params={"model_type": "xyzzy"})
 
-    # we should catch HTTPException, not ApiException!
-    with pytest.raises(HTTPException) as exc_info:
-        await models_endpoint_handler(
-            request=test_request,
-            auth=test_auth,
-            model_type=ModelFilter(model_type=None),
-        )
-
-    assert exc_info.value.status_code == 503
-    assert isinstance(exc_info.value.detail, dict)
-    expected = "Unable to connect to OGX"
-    assert exc_info.value.detail["response"] == expected  # type: ignore[reportArgumentType]
-    assert "cause" in exc_info.value.detail
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    details = response.json()["detail"]
+    assert any(item.get("loc") == ["query", "model_type"] for item in details)
+    assert any(item.get("input") == "xyzzy" for item in details)
+    mock_provider_registry.list_providers.assert_not_called()

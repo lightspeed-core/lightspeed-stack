@@ -13,6 +13,7 @@ from models.config import (
     InferenceConfiguration,
     OgxConfiguration,
     ServiceConfiguration,
+    UnifiedOgxConfig,
     UserDataCollection,
 )
 from ogx_configuration import (
@@ -716,7 +717,7 @@ def test_generate_configuration_with_pydantic_model(tmp_path: Path) -> None:
         service=ServiceConfiguration(),  # type: ignore[call-arg]
         ogx=OgxConfiguration(  # type: ignore[call-arg]
             use_as_library_client=True,
-            library_client_config_path="run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(),  # type: ignore[call-arg]
         inference=InferenceConfiguration(),  # type: ignore[call-arg]

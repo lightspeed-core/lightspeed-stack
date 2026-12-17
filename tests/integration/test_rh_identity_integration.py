@@ -29,11 +29,13 @@ def client() -> Generator[TestClient, None, None]:
 
     # Set config path before importing app
     os.environ["LIGHTSPEED_STACK_CONFIG_PATH"] = (
-        "tests/configuration/rh-identity-config.yaml"
+        "tests/integration/configuration/rh-identity-config.yaml"
     )
 
     # Load the configuration
-    configuration.load_configuration("tests/configuration/rh-identity-config.yaml")
+    configuration.load_configuration(
+        "tests/integration/configuration/rh-identity-config.yaml"
+    )
 
     # Import app after configuration is loaded
     from app.main import app  # pylint: disable=import-outside-toplevel

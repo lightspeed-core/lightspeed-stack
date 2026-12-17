@@ -21,14 +21,8 @@ relative `profile:` path resolves to that materialized file, which the unified
 synthesizer consumes as its baseline.
 
 The `tests/e2e/configs/run-*.yaml` files are the synthesis profile for library
-mode (provider matrix, vLLM on Konflux, etc.).
-
-## Unified-mode fixtures
-
-`unified-mode/library-mode/` holds YAML used by `unified-mode-*.feature` and by
-`tests/integration/test_unified_mode_cli.py`. `unified-mode/server-mode/` remains
-for **integration tests** that validate remote-`ogx.url` unified configs (not
-used by behave E2E anymore).
+mode (provider matrix, vLLM on Konflux, etc.). Scenario-specific YAML lives
+under `library-mode/` only.
 
 ## Config variants (`@cfg_*` tags)
 
@@ -53,6 +47,7 @@ can shard by config (fewer restarts per job). See
 | `lightspeed-stack-okp-{offline,online}.yaml` | OKP inline RAG (`@cfg_okp`, Konflux) |
 | `lightspeed-stack-okp-tool-{offline,online}.yaml` | OKP tool RAG (`@cfg_okp`, Konflux) |
 | `lightspeed-stack-shields.yaml` | LCORE shields (`question_validity`, `redaction`, `granite_guardian`). CI points `granite_guardian` at `mock-guardian`. |
+| `lightspeed-stack-quota.yaml` / `-quota-renewal.yaml` | Quota management (`quota.feature`): user and cluster limiters on SQLite, `/v1/infer` enforced per user id; renewal variant exercises scheduler on the user limiter only (cluster keeps a high initial balance). |
 
 Bootstrap default: `lightspeed-stack.yaml`. Environment-specific:
 `lightspeed-stack-rhelai.yaml`, `lightspeed-stack-rhoai.yaml` (library / vLLM).

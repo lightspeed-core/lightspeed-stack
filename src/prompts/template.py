@@ -11,8 +11,8 @@ its corresponding placeholder verbatim.
 
 import re
 
-from models.database.prompts import PromptVersion
 from prompts.exceptions import PromptRenderError, PromptValidationError
+from prompts.models import PromptVersion
 
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*(.*?)\s*\}\}")
 

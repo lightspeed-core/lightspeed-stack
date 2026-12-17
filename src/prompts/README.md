@@ -8,6 +8,14 @@ Prompts module for the versioned prompt catalog.
 
 Domain exceptions for the prompts module.
 
+## [ids.py](ids.py)
+
+Validate client prompt identifiers for the Prompts API.
+
+## [models.py](models.py)
+
+Internal models for the versioned prompt catalog.
+
 ## [render.py](render.py)
 
 Load a stored prompt reference and render it to an instruction string.

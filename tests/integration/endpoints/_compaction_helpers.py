@@ -26,8 +26,9 @@ from models.database.conversations import UserConversation
 from tests.integration.conftest import InMemoryConversationStore
 from utils.conversation_compaction import MARKER_COVERS_PREFIX, MARKER_SENTINEL
 
-EXISTING_CONV_ID = "22222222-2222-2222-2222-222222222222"
-CONV_ID_LLAMA = f"conv_{EXISTING_CONV_ID}"
+_EXISTING_CONV_UUID = "22222222-2222-2222-2222-222222222222"
+EXISTING_CONV_ID = f"conv_{_EXISTING_CONV_UUID}"
+CONV_ID_LLAMA = EXISTING_CONV_ID
 TEST_MODEL = "test-provider/test-model"
 DEFAULT_SUMMARY_TEXT = "condensed earlier turns"
 DEFAULT_MODEL_RESPONSE = "This is a test response about Ansible."

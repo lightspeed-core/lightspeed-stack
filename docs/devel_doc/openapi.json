@@ -314,7 +314,7 @@
                     "models"
                 ],
                 "summary": "Models Endpoint Handler",
-                "description": "Handle requests to the /models endpoint.\n\nProcess GET requests to the /models endpoint, returning a list of available\nmodels from the OGX service. It is possible to specify \"model_type\"\nquery parameter that is used as a filter. For example, if model type is set\nto \"llm\", only LLM models will be returned:\n\n    curl http://localhost:8080/v1/models?model_type=llm\n\nThe \"model_type\" query parameter is optional. When not specified, all models\nwill be returned.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- auth: Authentication tuple from the auth dependency (used by middleware).\n- model_type: Optional filter to return only models matching this type.\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 422 if model_type parameter is\n  improper.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n- HTTPException: with status 503 and a detail object containing `response`\n  and `cause` when unable to connect to OGX.\n\n### Returns:\n- ModelsResponse: An object containing the list of available models.",
+                "description": "Handle requests to the /models endpoint from the provider registry cache.\n\nProcess GET requests to the /models endpoint, returning cached catalog\nrows from every inference provider. It is possible to specify \"model_type\"\nquery parameter that is used as a filter. For example, if model type is set\nto \"llm\", only LLM models will be returned:\n\n    curl http://localhost:8080/v1/models?model_type=llm\n\nThe \"model_type\" query parameter is optional. When not specified, all models\nwill be returned. The handler reads the process-wide registry cache only; it\ndoes not discover models, construct model instances, or call vendors.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- auth: Authentication tuple from the auth dependency (used by middleware).\n- model_type: Optional filter to return only models matching this type.\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 422 if model_type parameter is\n  improper.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n\n### Returns:\n- ModelsResponse: An object containing the list of available models.",
                 "operationId": "models_endpoint_handler_v1_models_get",
                 "parameters": [
                     {
@@ -324,20 +324,19 @@
                         "schema": {
                             "anyOf": [
                                 {
+                                    "enum": [
+                                        "llm",
+                                        "embedding",
+                                        "rerank"
+                                    ],
                                     "type": "string"
                                 },
                                 {
                                     "type": "null"
                                 }
                             ],
-                            "description": "Optional filter to return only models matching this type",
-                            "examples": [
-                                "llm",
-                                "embeddings"
-                            ],
                             "title": "Model Type"
-                        },
-                        "description": "Optional filter to return only models matching this type"
+                        }
                     }
                 ],
                 "responses": {
@@ -485,14 +484,6 @@
                         "content": {
                             "application/json": {
                                 "examples": {
-                                    "OGX": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Connection error while trying to reach backend service.",
-                                                "response": "Unable to connect to OGX"
-                                            }
-                                        }
-                                    },
                                     "kubernetes api": {
                                         "value": {
                                             "detail": {
@@ -2860,7 +2851,7 @@
                     "rags"
                 ],
                 "summary": "Rags Endpoint Handler",
-                "description": "List all available RAGs.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- auth: Authentication tuple from the auth dependency (used by middleware).\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n- HTTPException: with status 503 and a detail object containing `response`\n  and `cause` when unable to connect to OGX.\n\n### Returns:\n- RAGListResponse: List of RAG identifiers.",
+                "description": "List all available RAGs.\n\nIdentifiers are the names of knowledge sources registered at startup.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- auth: Authentication tuple from the auth dependency (used by middleware).\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n- HTTPException: with status 503 and a detail object containing `response`\n  and `cause` when unable to connect to the Kubernetes API.\n\n### Returns:\n- RAGListResponse: List of RAG identifiers.",
                 "operationId": "rags_endpoint_handler_v1_rags_get",
                 "responses": {
                     "200": {
@@ -3004,14 +2995,6 @@
                                     "$ref": "#/components/schemas/ServiceUnavailableResponse"
                                 },
                                 "examples": {
-                                    "OGX": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Connection error while trying to reach backend service.",
-                                                "response": "Unable to connect to OGX"
-                                            }
-                                        }
-                                    },
                                     "kubernetes api": {
                                         "value": {
                                             "detail": {
@@ -3033,7 +3016,7 @@
                     "rags"
                 ],
                 "summary": "Get Rag Endpoint Handler",
-                "description": "Retrieve a single RAG identified by its unique ID.\n\nAccepts both user-facing rag_id (from LCORE config) and OGX\nvector_store_id. If a rag_id from config is provided, it is resolved\nto the underlying vector_store_id for the OGX lookup.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- rag_id: rag_id or OGX vector_store_id\n- auth: Authentication tuple from the auth dependency (used by middleware).\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 404 if rag_id is not found.\n- HTTPException: with status 422 for incorrect request payload.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n- HTTPException: with status 503 and a detail object containing `response`\n  and `cause` when unable to connect to OGX.\n\n### Returns:\n- RAGInfoResponse: A single RAG's details.",
+                "description": "Retrieve a single RAG identified by its unique ID.\n\nAccepts a configured ``rag_id`` or that store's ``vector_db_id``. The\ndescription is taken from the registered knowledge source.\n\n### Parameters:\n- request: The incoming HTTP request (used by middleware).\n- rag_id: Configured RAG id or vector store id.\n- auth: Authentication tuple from the auth dependency (used by middleware).\n\n### Raises:\n- HTTPException: with status 401 for unauthorized access.\n- HTTPException: with status 403 if permission is denied.\n- HTTPException: with status 404 if rag_id is not found.\n- HTTPException: with status 500 and a detail object containing `response`\n  and `cause` when service configuration is wrong or incomplete.\n- HTTPException: with status 503 and a detail object containing `response`\n  and `cause` when unable to connect to the Kubernetes API.\n\n### Returns:\n- RAGInfoResponse: A single RAG's details.",
                 "operationId": "get_rag_endpoint_handler_v1_rags__rag_id__get",
                 "parameters": [
                     {
@@ -3207,14 +3190,6 @@
                         "content": {
                             "application/json": {
                                 "examples": {
-                                    "OGX": {
-                                        "value": {
-                                            "detail": {
-                                                "cause": "Connection error while trying to reach backend service.",
-                                                "response": "Unable to connect to OGX"
-                                            }
-                                        }
-                                    },
                                     "kubernetes api": {
                                         "value": {
                                             "detail": {
@@ -6527,7 +6502,8 @@
                                             },
                                             "okp": {
                                                 "max_chunks": 5,
-                                                "offline": true
+                                                "offline": true,
+                                                "products": []
                                             },
                                             "retrieval": {
                                                 "inline": {
@@ -14070,7 +14046,8 @@
                                 },
                                 "okp": {
                                     "max_chunks": 5,
-                                    "offline": true
+                                    "offline": true,
+                                    "products": []
                                 },
                                 "retrieval": {
                                     "inline": {
@@ -17107,18 +17084,6 @@
                         "title": "Use as library",
                         "description": "When set to true OGX will be used in library mode, not in server mode (default)"
                     },
-                    "library_client_config_path": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "OGX configuration path (legacy, deprecated)",
-                        "description": "Path to configuration file used when OGX is run in library mode. DEPRECATED legacy two-file setup: logs a startup warning since 0.6 and is removed in 0.8 \u2014 use unified mode instead (the config block below, and/or the root-level inference.providers section); migrate with lightspeed-stack --migrate-config."
-                    },
                     "timeout": {
                         "type": "integer",
                         "exclusiveMinimum": 0.0,
@@ -17150,7 +17115,7 @@
                             }
                         ],
                         "title": "Unified OGX configuration",
-                        "description": "Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here. Mutually exclusive with library_client_config_path; that cross-field check lives on the root Configuration model. When set in library mode, library_client_config_path is not required."
+                        "description": "Backend-specific knobs for unified mode, where LCORE synthesizes the OGX run.yaml instead of reading an external file. Holds the baseline selector, an optional profile path, and a raw native_override escape hatch. Backend-agnostic high-level sections (e.g. inference.providers) live at the configuration root, not here."
                     }
                 },
                 "additionalProperties": false,
@@ -17209,6 +17174,14 @@
                         "title": "OKP search mode",
                         "description": "Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid')."
                     },
+                    "products": {
+                        "items": {
+                            "$ref": "#/components/schemas/OkpProductFilterConfiguration"
+                        },
+                        "type": "array",
+                        "title": "OKP product filters",
+                        "description": "Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product."
+                    },
                     "max_chunks": {
                         "type": "integer",
                         "exclusiveMinimum": 0.0,
@@ -17244,6 +17217,30 @@
                 ],
                 "title": "OkpProductFilter",
                 "description": "One product restriction for the OKP MCP ``search`` tool.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` tuple matches that product at any version.\nSeveral filters on one source are OR-combined.\n\nAttributes:\n    product: Product slug, for example ``openshift_container_platform``.\n    versions: Versions to include, for example ``(\"4.19\", \"4.20\")``."
+            },
+            "OkpProductFilterConfiguration": {
+                "properties": {
+                    "product": {
+                        "type": "string",
+                        "title": "Product",
+                        "description": "Product slug, for example 'openshift_container_platform'."
+                    },
+                    "versions": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Versions",
+                        "description": "Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product."
+                    }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                    "product"
+                ],
+                "title": "OkpProductFilterConfiguration",
+                "description": "One product restriction applied to every OKP search.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` list matches that product at any version.\nSeveral filters on one source are OR-combined."
             },
             "OpenAIInferenceProviderConfig": {
                 "properties": {
@@ -22429,7 +22426,7 @@
                     "db_path": {
                         "type": "string",
                         "title": "DB path",
-                        "description": "Path to file where SQLite database is stored"
+                        "description": "Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error."
                     }
                 },
                 "additionalProperties": false,

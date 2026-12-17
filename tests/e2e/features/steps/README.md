@@ -60,6 +60,10 @@ Implementation of placeholder test steps.
 
 Behave steps for /v1/prompts endpoint end-to-end tests.
 
+## [quota.py](quota.py)
+
+Step definitions for the quota management e2e feature (LCORE-4610).
+
 ## [rbac.py](rbac.py)
 
 Step definitions for RBAC E2E tests.
@@ -75,8 +79,4 @@ rlsapi v1 endpoint test steps.
 ## [token_counters.py](token_counters.py)
 
 Step definitions for token counter validation.
-
-## [unified_mode.py](unified_mode.py)
-
-Step definitions for the unified-mode e2e features (LCORE-2343).
 

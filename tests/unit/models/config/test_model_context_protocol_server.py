@@ -14,6 +14,7 @@ from models.config import (  # type: ignore[import-not-found]
     ModelContextProtocolServer,
     OgxConfiguration,
     ServiceConfiguration,
+    UnifiedOgxConfig,
     UserDataCollection,
 )
 
@@ -108,7 +109,7 @@ def test_configuration_empty_mcp_servers() -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None
@@ -133,7 +134,7 @@ def test_configuration_single_mcp_server() -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None
@@ -165,7 +166,7 @@ def test_configuration_multiple_mcp_servers() -> None:
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None
@@ -276,7 +277,7 @@ def test_configuration_mcp_servers_with_mixed_auth_headers(tmp_path: Path) -> No
         service=ServiceConfiguration(),
         ogx=OgxConfiguration(
             use_as_library_client=True,
-            library_client_config_path="tests/configuration/run.yaml",
+            config=UnifiedOgxConfig(),
         ),
         user_data_collection=UserDataCollection(
             feedback_enabled=False, feedback_storage=None

@@ -6482,7 +6482,6 @@ Useful resources:
 | url |  | URL to OGX service; used when library mode is disabled. Must be a valid HTTP or HTTPS URL. |
 | api_key |  | API key to access OGX service |
 | use_as_library_client |  | When set to true OGX will be used in library mode, not in server mode (default) |
-| library_client_config_path |  | Path to configuration file used when OGX is run in library mode |
 | timeout | integer | Timeout in seconds for requests to OGX service. Default is 180 seconds (3 minutes) to accommodate long-running RAG queries. |
 | max_retries | integer | Maximum number of connection attempts before giving up. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod). |
 | retry_delay | integer | Delay in seconds between retry attempts. Used on startup to connect to OGX and retrieve its version. Connection attempts are retried with a fixed delay to handle the case where OGX is still starting up (e.g., when running as a sidecar in the same pod). |
@@ -8379,7 +8378,7 @@ SQLite database configuration.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| db_path | string | Path to file where SQLite database is stored |
+| db_path | string | Path to file where SQLite database is stored. The parent directory is created when it does not exist; a path whose directory cannot be created is reported at startup with the path in the error. |
 
 
 ## SavedPromptCreateRequest
