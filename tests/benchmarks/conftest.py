@@ -13,6 +13,8 @@ from cache.sqlite_cache import SQLiteCache
 from configuration import AppConfig, configuration
 from models.config import InMemoryCacheConfig, SQLiteDatabaseConfiguration
 
+BENCHMARK_CONFIG_DIR = Path(__file__).parent / "configuration"
+
 
 @pytest.fixture(name="configuration_filename_sqlite")
 def configuration_filename_sqlite_fixture() -> str:
@@ -27,7 +29,7 @@ def configuration_filename_sqlite_fixture() -> str:
         str: Path to the benchmark configuration file to load.
 
     """
-    return "tests/configuration/benchmarks-sqlite.yaml"
+    return str(BENCHMARK_CONFIG_DIR / "benchmarks-sqlite.yaml")
 
 
 @pytest.fixture(name="configuration_filename_postgres")
@@ -43,7 +45,7 @@ def configuration_filename_postgres_fixture() -> str:
         str: Path to the benchmark configuration file to load.
 
     """
-    return "tests/configuration/benchmarks-postgres.yaml"
+    return str(BENCHMARK_CONFIG_DIR / "benchmarks-postgres.yaml")
 
 
 @pytest.fixture(name="sqlite_database")
