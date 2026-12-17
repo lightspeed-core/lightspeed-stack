@@ -26,11 +26,14 @@ from pydantic_ai.toolsets import AgentToolset
 from sentence_transformers import CrossEncoder
 
 import constants
+from agent.execution.turn_summary import artifacts_from_knowledge_matches
+from configuration import configuration
 from knowledge.search import search_sources
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch
 from knowledge.utils import append_latest_message, extract_latest_message_text
+from models.common.agents.run_deps import AgentRunDeps
 
 
 @dataclass
@@ -111,6 +114,15 @@ class Knowledge(AbstractCapability[AgentDepsT]):
         )
         if message := to_message(matches):
             append_latest_message(request_context.messages, message)
+            if isinstance(ctx.deps, AgentRunDeps):
+                vector_store_ids = [source.name for source in auto_sources]
+                chunks, documents = artifacts_from_knowledge_matches(
+                    matches,
+                    vector_store_ids=vector_store_ids,
+                    rag_id_mapping=configuration.rag_id_mapping,
+                )
+                ctx.deps.rag_chunks.extend(chunks)
+                ctx.deps.referenced_documents.extend(documents)
 
         return request_context
 

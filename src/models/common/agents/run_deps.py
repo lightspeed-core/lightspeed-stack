@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from models.common.turn_summary import ContextStatus, ReferencedDocument
+from models.common.turn_summary import ContextStatus, RAGChunk, ReferencedDocument
 
 type AgentRunContextStatus = Literal["full", "compacted"]
 """Whether agent history for this run was compacted."""
@@ -19,6 +19,7 @@ class AgentRunDeps(BaseModel):
     Attributes:
         context_status: Whether agent history was full or compacted.
         referenced_documents: Citations from automatic inline RAG.
+        rag_chunks: Chunks from automatic inline RAG for API responses.
 
     """
 
@@ -32,6 +33,12 @@ class AgentRunDeps(BaseModel):
         default_factory=list,
         description=(
             "Citations from automatic inline RAG when retrieval runs in auto mode"
+        ),
+    )
+    rag_chunks: list[RAGChunk] = Field(
+        default_factory=list,
+        description=(
+            "RAG chunks from automatic inline RAG when retrieval runs in auto mode"
         ),
     )
 

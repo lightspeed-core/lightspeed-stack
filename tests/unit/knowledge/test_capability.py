@@ -23,6 +23,7 @@ from knowledge.capability import Knowledge
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from models.common.agents import AgentRunDeps
 
 
 @dataclass
@@ -333,6 +334,34 @@ class TestKnowledgeBeforeModelRequestAutoMode:
             },
             "knowledge_sources": {"m1": "docs"},
         }
+
+    @pytest.mark.asyncio
+    async def test_populates_run_deps_with_inline_rag_artifacts(
+        self,
+        mocker: MockerFixture,
+        search_sources: AsyncMockType,
+    ) -> None:
+        """Auto matches are recorded on AgentRunDeps for query response projection."""
+        request = _user_request()
+        request_context = _request_context(mocker, [request])
+        search_sources.return_value = [
+            _match(
+                "great work",
+                0.9,
+                match_id="m1",
+                source="https://example.com/paul",
+                metadata={"knowledge_source": "docs", "title": "Paul's article"},
+            )
+        ]
+        capability = Knowledge(sources=[_source("docs", "auto")])
+        deps = AgentRunDeps()
+        ctx = mocker.Mock(deps=deps)
+
+        await capability.before_model_request(ctx, request_context)
+
+        assert len(deps.rag_chunks) == 1
+        assert deps.rag_chunks[0].content == "great work"
+        assert deps.referenced_documents[0].doc_title == "Paul's article"
 
     @pytest.mark.asyncio
     async def test_formats_multiple_matches_and_missing_source_fields(

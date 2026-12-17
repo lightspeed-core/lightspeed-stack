@@ -11,6 +11,7 @@ def test_run_deps_defaults() -> None:
     deps = AgentRunDeps()
     assert deps.context_status == "full"
     assert deps.referenced_documents == []
+    assert deps.rag_chunks == []
 
 
 def test_run_deps_mutates_in_place() -> None:

@@ -103,6 +103,10 @@ def build_turn_summary(  # pylint: disable=too-many-arguments
                     record_tool_result(state, request_part)
 
     state.turn_summary.id = _run_id(run)
+    state.turn_summary.rag_chunks = [
+        *deps.rag_chunks,
+        *state.turn_summary.rag_chunks,
+    ]
     state.turn_summary.referenced_documents = deduplicate_referenced_documents(
         [*deps.referenced_documents, *state.turn_summary.referenced_documents]
     )
@@ -227,20 +231,31 @@ def _knowledge_result_content(part: ToolReturnPart) -> str:
     return json.dumps([asdict(match) for match in matches])
 
 
-def _knowledge_artifacts(
-    state: AgentTurnAccumulator, part: ToolReturnPart
+def artifacts_from_knowledge_matches(
+    matches: list[KnowledgeMatch],
+    *,
+    vector_store_ids: list[str],
+    rag_id_mapping: dict[str, str],
+    seen_docs: Optional[set[tuple[str, str]]] = None,
 ) -> tuple[list[RAGChunk], list[ReferencedDocument]]:
-    """Build RAG chunks and citations from a search_knowledge return."""
+    """Build RAG chunks and citations from knowledge search matches.
+
+    Args:
+        matches: Scored matches from inline or tool-mode knowledge search.
+        vector_store_ids: Enabled knowledge source ids for source resolution.
+        rag_id_mapping: Mapping from source ids to user-facing labels.
+        seen_docs: Optional deduplication set for referenced documents.
+
+    Returns:
+        RAG chunks for every match with content, plus deduplicated citations.
+
+    """
     chunks: list[RAGChunk] = []
     documents: list[ReferencedDocument] = []
-    for match in _knowledge_matches(part):
+    for match in matches:
         if not match.content:
             continue
-        source = _knowledge_source(
-            match,
-            state.vector_store_ids,
-            state.rag_id_mapping,
-        )
+        source = _knowledge_source(match, vector_store_ids, rag_id_mapping)
         chunks.append(
             RAGChunk(
                 content=match.content,
@@ -252,12 +267,25 @@ def _knowledge_artifacts(
         document = _citation_from_match(match, source)
         if document is None:
             continue
-        key = (str(document.doc_url or ""), document.doc_title or "")
-        if key in state.seen_docs:
-            continue
-        state.seen_docs.add(key)
+        if seen_docs is not None:
+            key = (str(document.doc_url or ""), document.doc_title or "")
+            if key in seen_docs:
+                continue
+            seen_docs.add(key)
         documents.append(document)
     return chunks, documents
+
+
+def _knowledge_artifacts(
+    state: AgentTurnAccumulator, part: ToolReturnPart
+) -> tuple[list[RAGChunk], list[ReferencedDocument]]:
+    """Build RAG chunks and citations from a search_knowledge return."""
+    return artifacts_from_knowledge_matches(
+        _knowledge_matches(part),
+        vector_store_ids=state.vector_store_ids,
+        rag_id_mapping=state.rag_id_mapping,
+        seen_docs=state.seen_docs,
+    )
 
 
 def _knowledge_matches(part: ToolReturnPart) -> list[KnowledgeMatch]:
@@ -284,18 +312,24 @@ def _knowledge_source(
 def _citation_from_match(
     match: KnowledgeMatch, source: Optional[str]
 ) -> Optional[ReferencedDocument]:
-    """Build a referenced document from a knowledge match."""
+    """Build a referenced document from a knowledge match.
+
+    BYOK chunks often carry ``document_id`` and ``filename`` without a title
+    or HTTP URL; legacy inline RAG still emitted a citation in that case.
+    """
     metadata = match.metadata
-    title = _metadata_str(metadata, "title")
+    title = _metadata_str(metadata, "title") or _metadata_str(metadata, "filename")
     doc_url = _url_from_match(match)
-    if not title and doc_url is None:
+    document_id = _metadata_str(metadata, "document_id") or _metadata_str(
+        metadata, "doc_id"
+    )
+    if not title and doc_url is None and not document_id:
         return None
     return ReferencedDocument(
         doc_title=title,
         doc_url=doc_url,
         source=source,
-        document_id=_metadata_str(metadata, "document_id")
-        or _metadata_str(metadata, "doc_id"),
+        document_id=document_id,
     )
 
 
