@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 import pytest
+from pydantic import AnyUrl
 from pydantic_ai.tools import RunContext
 from pydantic_ai.toolsets import FunctionToolset
 from pytest_mock import MockerFixture, MockType
@@ -13,6 +14,8 @@ from pytest_mock import MockerFixture, MockType
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from models.common.agents.run_deps import AgentRunDeps
+from models.common.turn_summary import ReferencedDocument
 
 
 def _match(
@@ -36,7 +39,7 @@ def _match(
 
 
 def _run_context(mocker: MockerFixture) -> RunContext[object]:
-    """Return a dummy run context; search does not read it.
+    """Return a dummy run context that is not an agent-run collector.
 
     Args:
         mocker: Pytest-mock fixture.
@@ -237,4 +240,49 @@ class TestKnowledgeToolset:
         assert [match.metadata["knowledge_source"] for match in result] == [
             "wiki",
             "docs",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_search_records_citations_on_agent_run_deps(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Citable search_knowledge matches are stored on the run deps."""
+        source = FakeKnowledgeSource(
+            name="docs",
+            matches=[
+                KnowledgeMatch(
+                    content="chunk",
+                    score=0.9,
+                    id="doc-match",
+                    source="https://example.com/doc",
+                    metadata={"title": "Doc", "document_id": "doc-1"},
+                ),
+                KnowledgeMatch(
+                    content="plain",
+                    score=0.1,
+                    id="plain",
+                    source="chunk-2",
+                ),
+            ],
+        )
+        toolset = KnowledgeToolset([source])
+        deps = AgentRunDeps(
+            referenced_documents=[ReferencedDocument(doc_title="Earlier")]
+        )
+        ctx = mocker.Mock()
+        ctx.deps = deps
+
+        result = await toolset._search(  # pylint: disable=protected-access
+            ctx, "how do I restart?"
+        )
+
+        assert [match.id for match in result] == ["doc-match", "plain"]
+        assert deps.referenced_documents == [
+            ReferencedDocument(doc_title="Earlier"),
+            ReferencedDocument(
+                doc_title="Doc",
+                doc_url=AnyUrl("https://example.com/doc"),
+                source="docs",
+                document_id="doc-1",
+            ),
         ]

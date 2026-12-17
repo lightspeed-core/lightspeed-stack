@@ -35,16 +35,20 @@ class KnowledgeFactory:  # pylint: disable=too-few-public-methods
         matches are ranked. When inline reranking is enabled, the
         cross-encoder is loaded from the inference provider registry and
         attached to the capability. OKP product filters from the request are
-        applied on a copy of the registered OKP source.
+        applied on a copy of the registered OKP source. Auto-mode matches and
+        search-tool matches are recorded as referenced documents on the run's
+        ``AgentRunDeps``.
 
         Parameters:
             settings: Per-request knowledge source selection.
 
         Returns:
             One knowledge capability covering every enabled, registered
-            source, or ``None`` when no sources are built. The capability's
-            reranker is ``None`` when reranking is disabled or the model
-            cannot be resolved.
+            source, or ``None`` when no sources are built. Auto-mode and
+            search-tool matches are written to
+            ``AgentRunDeps.referenced_documents``. The capability's reranker
+            is ``None`` when reranking is disabled or the model cannot be
+            resolved.
 
         Raises:
             KnowledgeSourceNotFoundError: An enabled setting references an

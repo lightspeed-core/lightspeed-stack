@@ -18,7 +18,8 @@ class AgentRunDeps(BaseModel):
 
     Attributes:
         context_status: Whether agent history was full or compacted.
-        referenced_documents: Citations from automatic inline RAG.
+        referenced_documents: Citations from knowledge search, both automatic
+            inline retrieval and the search tool.
 
     """
 
@@ -31,7 +32,8 @@ class AgentRunDeps(BaseModel):
     referenced_documents: list[ReferencedDocument] = Field(
         default_factory=list,
         description=(
-            "Citations from automatic inline RAG when retrieval runs in auto mode"
+            "Citations from knowledge search, both automatic inline retrieval "
+            "and the search tool"
         ),
     )
 
