@@ -103,6 +103,10 @@ def build_turn_summary(  # pylint: disable=too-many-arguments
                     record_tool_result(state, request_part)
 
     state.turn_summary.id = _run_id(run)
+    state.turn_summary.rag_chunks = [
+        *deps.rag_chunks,
+        *state.turn_summary.rag_chunks,
+    ]
     state.turn_summary.referenced_documents = deduplicate_referenced_documents(
         [*deps.referenced_documents, *state.turn_summary.referenced_documents]
     )

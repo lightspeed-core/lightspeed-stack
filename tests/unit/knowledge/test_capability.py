@@ -441,7 +441,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
                 metadata={"title": "Empty"},
             ),
             _match(
-                "no citation",
+                "metadata url only",
                 0.1,
                 source="chunk-2",
                 metadata={
@@ -467,6 +467,12 @@ class TestKnowledgeBeforeModelRequestAutoMode:
                 doc_url=AnyUrl("https://docs.example/guide"),
                 source="alpha",
                 document_id="guide-1",
+            ),
+            ReferencedDocument(
+                doc_title=None,
+                doc_url=AnyUrl("https://docs.example/ignored"),
+                source="docs",
+                document_id=None,
             ),
         ]
         assert deps.rag_chunks == [
@@ -497,7 +503,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
                 attributes={"title": "Doc", "knowledge_source": "docs"},
             ),
             RAGChunk(
-                content="no citation",
+                content="metadata url only",
                 source="docs",
                 score=0.1,
                 attributes={

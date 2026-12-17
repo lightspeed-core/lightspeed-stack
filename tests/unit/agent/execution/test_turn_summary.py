@@ -16,6 +16,7 @@ from agent.execution.turn_summary import (
 from constants import DEFAULT_RAG_TOOL
 from knowledge.types import KnowledgeMatch
 from models.common.agents import AgentRunDeps
+from models.common.turn_summary import RAGChunk
 from tests.unit.agent.execution.helpers import make_agent_run_outcome, make_prepared
 from utils.token_counter import TokenCounter
 
@@ -63,6 +64,24 @@ def test_build_turn_summary_text_and_function_tool(mocker: MockerFixture) -> Non
     assert summary.token_usage is usage
     assert [call.type for call in summary.tool_calls] == ["function_call"]
     assert [item.type for item in summary.tool_results] == ["function_call_output"]
+
+
+def test_build_turn_summary_merges_rag_chunks_from_deps(mocker: MockerFixture) -> None:
+    """Auto-mode knowledge chunks on deps appear in the query turn summary."""
+    _patch_usage(mocker)
+    inline_chunk = RAGChunk(content="great work", source="e2e-test-docs", score=0.9)
+    deps = AgentRunDeps(rag_chunks=[inline_chunk])
+
+    summary = build_turn_summary(
+        make_agent_run_outcome(mocker, []),
+        deps,
+        model_id="openai/gpt-test",
+        endpoint_path="/v1/query",
+        vector_store_ids=["e2e-test-docs"],
+        rag_id_mapping={},
+    )
+
+    assert [chunk.content for chunk in summary.rag_chunks] == ["great work"]
 
 
 def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:

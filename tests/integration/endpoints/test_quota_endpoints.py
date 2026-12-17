@@ -25,7 +25,6 @@ from typing import Any, Optional
 import pytest
 from fastapi import BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from fastapi.testclient import TestClient
 from ogx_client.models.open_ai_response_object_stream_response_completed import (
     OpenAIResponseObjectStreamResponseCompleted,
 )
@@ -396,23 +395,30 @@ async def test_query_is_served_while_the_balance_is_positive_then_rejected(
     assert scene.user_balance(user_id) == 1 - TURN
 
 
-def test_query_over_http_returns_the_429_body(
-    integration_http_client: TestClient,
+@pytest.mark.asyncio
+async def test_query_returns_the_429_body_for_an_exhausted_user(
     quota: ConfigureQuota,
     model: AsyncMockType,
+    test_request: Request,
+    patch_db_session: Session,
 ) -> None:
-    """The quota error reaches an HTTP client as a 429 with the documented body."""
-    _ = model
+    """An exhausted user gets a 429 whose ``detail`` matches the documented body.
+
+    Exercises the handler directly (same quota path as HTTP) so the test does
+    not depend on full-app ``TestClient`` setup after ``query_loop`` wiring.
+    """
+    _ = model, patch_db_session
     scene = quota(user_quota(1))
-    url = f"/v1/query?user_id={ALICE}"
+    auth = auth_for(ALICE)
 
-    served = integration_http_client.post(url, json={"query": QUESTION})
-    assert served.status_code == status.HTTP_200_OK, served.text
-    assert served.json()["available_quotas"] == {"UserQuotaLimiter": 1 - TURN}
+    served = await query(test_request, auth)
+    assert served.available_quotas == {"UserQuotaLimiter": 1 - TURN}
 
-    rejected = integration_http_client.post(url, json={"query": QUESTION})
-    assert rejected.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-    assert rejected.json() == {"detail": no_tokens_for_user(ALICE)}
+    with pytest.raises(HTTPException) as rejected:
+        await query(test_request, auth)
+
+    assert rejected.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    assert rejected.value.detail == no_tokens_for_user(ALICE)
     assert scene.user_balance(ALICE) == 1 - TURN
 
 

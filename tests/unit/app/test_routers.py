@@ -23,7 +23,7 @@ from app.endpoints import (
     mcp_servers,
     metrics,
     models_registry,
-    query,
+    query_loop,
     rags_v1,
     responses_loop,
     rlsapi_v1,
@@ -32,7 +32,7 @@ from app.endpoints import (
     shields,
     skills,
     stream_interrupt,
-    streaming_query,
+    streaming_query_loop,
     tools,
     vector_stores,
 )
@@ -140,8 +140,8 @@ def test_include_routers() -> None:
     assert local_prompts.router in app.get_routers()
     assert rags_v1.router in app.get_routers()
     assert saved_prompts.router in app.get_routers()
-    assert query.router in app.get_routers()
-    assert streaming_query.router in app.get_routers()
+    assert query_loop.router in app.get_routers()
+    assert streaming_query_loop.router in app.get_routers()
     assert config.router in app.get_routers()
     assert feedback.router in app.get_routers()
     assert health.router in app.get_routers()
@@ -183,8 +183,8 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(local_prompts.router) == "/v1"
     assert app.get_router_prefix(saved_prompts.router) == "/v1"
     assert app.get_router_prefix(rags_v1.router) == "/v1"
-    assert app.get_router_prefix(query.router) == "/v1"
-    assert app.get_router_prefix(streaming_query.router) == "/v1"
+    assert app.get_router_prefix(query_loop.router) == "/v1"
+    assert app.get_router_prefix(streaming_query_loop.router) == "/v1"
     assert app.get_router_prefix(config.router) == "/v1"
     assert app.get_router_prefix(feedback.router) == "/v1"
     assert app.get_router_prefix(health.router) == ""
