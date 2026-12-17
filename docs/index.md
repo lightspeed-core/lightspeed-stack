@@ -30,6 +30,8 @@ product questions using backend LLM services, agents, and RAG databases.
 
 [A2A [Agent-to-Agent] Protocol](https://lightspeed-core.github.io/lightspeed-stack/user_doc/a2a_protocol.html)
 
+[AG-UI widget system](https://lightspeed-core.github.io/lightspeed-stack/user_doc/agui_guide.html)
+
 [RAG configuration guide](https://lightspeed-core.github.io/lightspeed-stack/user_doc/rag_guide.html)
 
 [BYOK guide](https://lightspeed-core.github.io/lightspeed-stack/user_doc/byok_guide.html)

@@ -239,6 +239,7 @@ Lightspeed Core Stack supports the following agentic features:
 | MCP Tools | Supported | External tool integration via [Model Context Protocol](https://modelcontextprotocol.io) servers |
 | RAG | Supported | Retrieval-Augmented Generation with vector stores ([RAG Guide](docs/user_doc/rag_guide.md)) |
 | A2A Protocol (Client) | Supported | Agent-to-Agent communication as client ([A2A Protocol](docs/user_doc/a2a_protocol.md)) |
+| AG-UI Widget System | Supported | Agent-driven UI widgets over the AG-UI protocol at `/v1/agui` ([AG-UI Guide](docs/user_doc/agui_guide.md)) |
 | Conversation History | Supported | Persistent conversation context across requests |
 | Human-in-the-Loop | Upcoming | Interactive approval or confirmation steps |
 | Agent Skills | Supported | Domain-specific instructions loaded on demand ([Agent Skills Guide](docs/user_doc/skills_guide.md)) |
