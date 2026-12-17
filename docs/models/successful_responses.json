@@ -8386,7 +8386,7 @@
                 "properties": {
                     "baseline": {
                         "default": "default",
-                        "description": "Synthesis starting point: 'default' uses LCORE's built-in baseline including the conditional OpenAI provider, 'byo-llm' uses the same baseline without that OpenAI row, 'empty' starts from {}. Ignored when 'profile' is set.",
+                        "description": "Synthesis starting point: 'default' uses LCORE's built-in baseline, which ships no LLM provider since 0.8 (declare yours under inference.providers); 'byo-llm' is the same baseline, kept as an alias for 0.7 configurations; 'empty' starts from {}. Ignored when 'profile' is set.",
                         "enum": [
                             "default",
                             "empty",
