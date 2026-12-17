@@ -24905,12 +24905,17 @@
                     },
                     "grant_type": {
                         "type": "string",
+                        "const": "client_credentials",
                         "title": "Grant type",
                         "description": "OAuth2 grant type for the token request. Supported: 'client_credentials'.",
                         "default": "client_credentials"
                     },
                     "client_auth_method": {
                         "type": "string",
+                        "enum": [
+                            "post_body",
+                            "basic_auth"
+                        ],
                         "title": "Client authentication method",
                         "description": "How the client authenticates at the token endpoint. Supported values: 'post_body' sends client_id and client_secret in the form body (client_secret_post); 'basic_auth' sends them as an HTTP Basic header (client_secret_basic).",
                         "default": "post_body"

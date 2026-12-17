@@ -5,7 +5,6 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-import constants
 from models.config import VllmInferenceProviderConfig
 
 
@@ -30,8 +29,8 @@ def test_minimal_oauth_block_parses_with_defaults() -> None:
     assert config.oauth.scope is None
     assert config.oauth.audience is None
     assert config.oauth.resource is None
-    assert config.oauth.grant_type == constants.DEFAULT_OAUTH_GRANT_TYPE
-    assert config.oauth.client_auth_method == constants.DEFAULT_OAUTH_CLIENT_AUTH_METHOD
+    assert config.oauth.grant_type == "client_credentials"
+    assert config.oauth.client_auth_method == "post_body"
 
 
 @pytest.mark.parametrize(
@@ -40,12 +39,12 @@ def test_minimal_oauth_block_parses_with_defaults() -> None:
         (
             "grant_type",
             "authorization_code",
-            r"Unsupported grant_type 'authorization_code'\. Supported: ",
+            r"Input should be 'client_credentials'",
         ),
         (
             "client_auth_method",
             "in_header",
-            r"Unsupported client_auth_method 'in_header'\. Supported: ",
+            r"Input should be 'post_body' or 'basic_auth'",
         ),
     ],
 )

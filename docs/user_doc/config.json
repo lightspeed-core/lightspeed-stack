@@ -3362,6 +3362,7 @@
             "title": "Resource"
           },
           "grant_type": {
+            "const": "client_credentials",
             "default": "client_credentials",
             "description": "OAuth2 grant type for the token request. Supported: 'client_credentials'.",
             "title": "Grant type",
@@ -3370,6 +3371,10 @@
           "client_auth_method": {
             "default": "post_body",
             "description": "How the client authenticates at the token endpoint. Supported values: 'post_body' sends client_id and client_secret in the form body (client_secret_post); 'basic_auth' sends them as an HTTP Basic header (client_secret_basic).",
+            "enum": [
+              "post_body",
+              "basic_auth"
+            ],
             "title": "Client authentication method",
             "type": "string"
           }

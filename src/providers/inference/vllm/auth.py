@@ -13,7 +13,6 @@ from urllib.parse import quote_plus
 import httpx2
 from pydantic import SecretStr
 
-import constants
 from log import get_logger
 from models.config import VllmOAuthConfiguration
 
@@ -431,7 +430,7 @@ class OAuthClientCredentialsAuth(httpx2.Auth):
         if self._config.resource:
             data["resource"] = self._config.resource
         headers: dict[str, str] = {"Accept": "application/json"}
-        if self._config.client_auth_method == constants.OAUTH_CLIENT_AUTH_BASIC_AUTH:
+        if self._config.client_auth_method == "basic_auth":
             headers["Authorization"] = encode_basic_credentials(
                 self._config.client_id.get_secret_value(),
                 self._config.client_secret.get_secret_value(),

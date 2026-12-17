@@ -15,7 +15,6 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-import constants
 from models.config import VllmOAuthConfiguration
 from providers.inference.vllm import auth as auth_module
 from providers.inference.vllm.auth import (
@@ -585,7 +584,7 @@ async def test_post_body_sends_credentials_in_form(
 
     request = token_endpoint.requests[0]
     assert token_form(request) == {
-        "grant_type": constants.DEFAULT_OAUTH_GRANT_TYPE,
+        "grant_type": "client_credentials",
         "client_id": "test-client-id",
         "client_secret": "test-client-secret",
     }
@@ -599,7 +598,7 @@ async def test_basic_auth_sends_credentials_in_header(
     """basic_auth puts the credentials in the Basic header, not the form."""
     token_endpoint = FakeTokenEndpoint()
     vllm_record: list[str] = []
-    config = oauth_config(client_auth_method=constants.OAUTH_CLIENT_AUTH_BASIC_AUTH)
+    config = oauth_config(client_auth_method="basic_auth")
     client = build_setup(
         tracked_clients, config, token_endpoint, vllm_record, always_ok
     )
@@ -607,7 +606,7 @@ async def test_basic_auth_sends_credentials_in_header(
 
     request = token_endpoint.requests[0]
     form = token_form(request)
-    assert form == {"grant_type": constants.DEFAULT_OAUTH_GRANT_TYPE}
+    assert form == {"grant_type": "client_credentials"}
     encoded = base64.b64encode(b"test-client-id:test-client-secret").decode("ascii")
     assert request.headers["Authorization"] == f"Basic {encoded}"
 
@@ -640,7 +639,7 @@ async def test_optional_token_params_sent_only_when_set(
 
     form = token_form(token_endpoint.requests[0])
     assert form == {
-        "grant_type": constants.DEFAULT_OAUTH_GRANT_TYPE,
+        "grant_type": "client_credentials",
         "client_id": "test-client-id",
         "client_secret": "test-client-secret",
         field: value,
@@ -665,7 +664,7 @@ async def test_empty_optional_token_params_not_sent(
 
     form = token_form(token_endpoint.requests[0])
     assert form == {
-        "grant_type": constants.DEFAULT_OAUTH_GRANT_TYPE,
+        "grant_type": "client_credentials",
         "client_id": "test-client-id",
         "client_secret": "test-client-secret",
     }

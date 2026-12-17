@@ -926,66 +926,20 @@ class VllmOAuthConfiguration(ConfigurationBase):
         "use it instead of 'audience'. Examples: 'https://vllm.example.com', "
         "or an application ID GUID. Any string; not validated as a URL.",
     )
-    grant_type: str = Field(
-        constants.DEFAULT_OAUTH_GRANT_TYPE,
+    grant_type: Literal["client_credentials"] = Field(
+        "client_credentials",
         title="Grant type",
         description="OAuth2 grant type for the token request. Supported: "
         "'client_credentials'.",
     )
-
-    @field_validator("grant_type")
-    @classmethod
-    def validate_grant_type(cls, value: str) -> str:
-        """Reject unsupported OAuth2 grant types.
-
-        Parameters:
-            value: The grant type specified in the configuration.
-
-        Returns:
-            The validated grant type.
-
-        Raises:
-            ValueError: If the grant type is not supported.
-
-        """
-        if value not in constants.SUPPORTED_OAUTH_GRANT_TYPES:
-            supported = ", ".join(constants.SUPPORTED_OAUTH_GRANT_TYPES)
-            raise ValueError(
-                f"Unsupported grant_type '{value}'. Supported: {supported}"
-            )
-        return value
-
-    client_auth_method: str = Field(
-        constants.DEFAULT_OAUTH_CLIENT_AUTH_METHOD,
+    client_auth_method: Literal["post_body", "basic_auth"] = Field(
+        "post_body",
         title="Client authentication method",
         description="How the client authenticates at the token endpoint. "
         "Supported values: 'post_body' sends client_id and client_secret in "
         "the form body (client_secret_post); 'basic_auth' sends them as an "
         "HTTP Basic header (client_secret_basic).",
     )
-
-    @field_validator("client_auth_method")
-    @classmethod
-    def validate_client_auth_method(cls, value: str) -> str:
-        """Reject unsupported OAuth2 client authentication methods.
-
-        Parameters:
-            value: The client authentication method specified in the
-                configuration.
-
-        Returns:
-            The validated client authentication method.
-
-        Raises:
-            ValueError: If the client authentication method is not supported.
-
-        """
-        if value not in constants.SUPPORTED_OAUTH_CLIENT_AUTH_METHODS:
-            supported = ", ".join(constants.SUPPORTED_OAUTH_CLIENT_AUTH_METHODS)
-            raise ValueError(
-                f"Unsupported client_auth_method '{value}'. Supported: {supported}"
-            )
-        return value
 
 
 class VllmInferenceProviderConfig(ConfigurationBase):
