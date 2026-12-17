@@ -19,7 +19,6 @@ from responses.models import InputTool
 from responses.models.response import ResponseObject
 from responses.prompt.types import ResponsesAgentRunInput
 from tests.unit.agent.execution.helpers import make_run
-from utils.suid import normalize_conversation_id
 
 MOCK_AUTH: AuthTuple = ("mock_user_id", "mock_username", False, "mock_token")
 TEST_CONVERSATION_UUID = "c5260aec-4d82-4370-9fdf-05cf908b3f16"
@@ -58,11 +57,7 @@ def make_prepared(  # pylint: disable=too-many-arguments
         tools=tools,
         include=include,
         instructions=instructions,
-        conversation=(
-            normalize_conversation_id(conversation_id)
-            if conversation_id is not None
-            else None
-        ),
+        conversation=conversation_id,
     )
     settings = AgentSettings(
         provider="openai",

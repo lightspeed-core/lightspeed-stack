@@ -14,7 +14,6 @@ from pydantic_ai_harness.step_persistence import (
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from conversations.agent_history.ids import with_conversation_prefix
 from conversations.agent_history.models import RunResolutionParams
 from conversations.run_context import resolve_run_context
 from tests.unit.conversations.display_history.persistence.sample_rows import (
@@ -100,10 +99,10 @@ async def test_resolve_run_context_from_conversation(
         RunResolutionParams(
             TEST_USER_ID,
             False,
-            conversation_id=with_conversation_prefix(TEST_CONVERSATION_ID),
+            conversation_id=TEST_CONVERSATION_ID,
         ),
     )
-    assert resolved.conversation_id == with_conversation_prefix(TEST_CONVERSATION_ID)
+    assert resolved.conversation_id == TEST_CONVERSATION_ID
     assert len(resolved.message_history) == 2
 
 
@@ -126,7 +125,7 @@ async def test_resolve_run_context_from_previous_response_tip(
             previous_response_id=SAMPLE_TURN["response_id"],
         ),
     )
-    assert resolved.conversation_id == with_conversation_prefix(TEST_CONVERSATION_ID)
+    assert resolved.conversation_id == TEST_CONVERSATION_ID
     assert len(resolved.message_history) == 2
 
 
@@ -150,5 +149,5 @@ async def test_resolve_run_context_from_previous_response_fork(
         ),
     )
     assert resolved.conversation_id is not None
-    assert resolved.conversation_id != with_conversation_prefix(TEST_CONVERSATION_ID)
+    assert resolved.conversation_id != TEST_CONVERSATION_ID
     assert len(resolved.message_history) == 2

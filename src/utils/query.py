@@ -37,7 +37,7 @@ from transcripts.transcripts import (
     store_transcript,
 )
 from utils.quota_utils import consume_tokens
-from utils.suid import is_moderation_id, normalize_conversation_id
+from utils.suid import is_moderation_id
 from utils.token_counter import TokenCounter
 
 logger = get_logger(__name__)
@@ -388,22 +388,19 @@ def persist_user_conversation_details(
         The turn number assigned to the new UserTurn row.
 
     """
-    # Normalize the conversation ID (strip 'conv_' prefix if present)
-    normalized_id = normalize_conversation_id(conversation_id)
     logger.debug(
-        "persist_user_conversation_details - original conv_id: %s, normalized: %s, user: %s",
+        "persist_user_conversation_details - conversation_id: %s, user: %s",
         conversation_id,
-        normalized_id,
         user_id,
     )
 
     with get_session() as session:
         existing_conversation = (
-            session.query(UserConversation).filter_by(id=normalized_id).first()
+            session.query(UserConversation).filter_by(id=conversation_id).first()
         )
         if not existing_conversation:
             conversation = UserConversation(
-                id=normalized_id,
+                id=conversation_id,
                 user_id=user_id,
                 last_used_model=model_id,
                 last_used_provider=provider_id,
@@ -416,7 +413,7 @@ def persist_user_conversation_details(
             )
             session.add(conversation)
             logger.debug(
-                "Associated conversation %s to user %s", normalized_id, user_id
+                "Associated conversation %s to user %s", conversation_id, user_id
             )
         else:
             existing_conversation.last_used_model = model_id
@@ -425,7 +422,7 @@ def persist_user_conversation_details(
             existing_conversation.message_count += 1
             logger.debug(
                 "Updating existing conversation in DB - ID: %s, User: %s, Messages: %d",
-                normalized_id,
+                conversation_id,
                 user_id,
                 existing_conversation.message_count,
             )
@@ -435,12 +432,12 @@ def persist_user_conversation_details(
 
         max_turn_number = (
             session.query(func.max(UserTurn.turn_number))
-            .filter_by(conversation_id=normalized_id)
+            .filter_by(conversation_id=conversation_id)
             .scalar()
         )
         turn_number = (max_turn_number or 0) + 1
         turn = UserTurn(
-            conversation_id=normalized_id,
+            conversation_id=conversation_id,
             turn_number=turn_number,
             started_at=datetime.fromisoformat(started_at),
             completed_at=datetime.fromisoformat(completed_at),
@@ -451,13 +448,13 @@ def persist_user_conversation_details(
         session.add(turn)
         logger.debug(
             "Created conversation turn - Conversation: %s, Turn: %d",
-            normalized_id,
+            conversation_id,
             turn_number,
         )
 
         session.commit()
         logger.debug(
-            "Successfully committed conversation %s to database", normalized_id
+            "Successfully committed conversation %s to database", conversation_id
         )
         return turn_number
 
@@ -471,25 +468,24 @@ def update_conversation_topic_summary(
     """Update topic_summary for an existing conversation in DB and optionally cache.
 
     Args:
-        conversation_id: The conversation ID (normalized or with conv_ prefix).
+        conversation_id: The conversation ID.
         topic_summary: The topic summary to store.
         user_id: Optional user ID for cache update; when provided with cache
             configured, also updates the conversation cache.
         skip_userid_check: Whether to skip user ID validation for cache operations.
 
     """
-    normalized_id = normalize_conversation_id(conversation_id)
     with get_session() as session:
-        existing = session.query(UserConversation).filter_by(id=normalized_id).first()
+        existing = session.query(UserConversation).filter_by(id=conversation_id).first()
         if existing:
             existing.topic_summary = topic_summary
             session.commit()
-            logger.debug("Updated topic summary for conversation %s", normalized_id)
+            logger.debug("Updated topic summary for conversation %s", conversation_id)
         else:
             logger.debug(
                 "No conversation found for topic summary update: id=%s, "
                 "topic_summary_len=%d",
-                normalized_id,
+                conversation_id,
                 len(topic_summary),
             )
 
@@ -505,7 +501,7 @@ def update_conversation_topic_summary(
         except Exception as e:  # pylint: disable=broad-except  # noqa: BLE001
             logger.warning(
                 "Failed to update topic summary in cache for %s: %s",
-                normalized_id,
+                conversation_id,
                 e,
             )
 

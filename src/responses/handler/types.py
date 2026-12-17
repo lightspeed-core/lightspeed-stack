@@ -18,7 +18,7 @@ class PreparedResponsesRun(PreparedRun):  # pylint: disable=too-many-instance-at
     """Resolved request state passed from prepare through execute to finalize.
 
     Attributes:
-        original_request: Request body; conversation is normalized when resolved.
+        original_request: Request body; conversation reflects resolved id when present.
         run_input: Prompt, history, and deferred tool results for the agent.
         filter_server_tools: Whether to hide merged server MCP from output.
         background_tasks: FastAPI tasks for async telemetry.

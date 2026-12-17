@@ -22,7 +22,6 @@ from models.common.responses.responses_conversation_context import (
 from models.common.turn_summary import RAGChunk, ReferencedDocument, TurnSummary
 from models.database.conversations import UserConversation, UserTurn
 from utils.responses import create_new_conversation
-from utils.suid import normalize_conversation_id, to_ogx_conversation_id
 
 logger = get_logger(__name__)
 
@@ -229,12 +228,12 @@ async def resolve_response_context(
     if conversation_id:
         logger.info("Conversation ID specified in request: %s", conversation_id)
         user_conversation = validate_and_retrieve_conversation(
-            normalized_conv_id=normalize_conversation_id(conversation_id),
+            normalized_conv_id=conversation_id,
             user_id=user_id,
             others_allowed=others_allowed,
         )
         return ResponsesConversationContext(
-            conversation=to_ogx_conversation_id(user_conversation.id),
+            conversation=user_conversation.id,
             user_conversation=user_conversation,
             generate_topic_summary=False,
         )
@@ -266,7 +265,7 @@ async def resolve_response_context(
                 generate_topic_summary=want_topic_summary,
             )
         return ResponsesConversationContext(
-            conversation=to_ogx_conversation_id(user_conversation.id),
+            conversation=user_conversation.id,
             user_conversation=user_conversation,
             generate_topic_summary=False,
         )

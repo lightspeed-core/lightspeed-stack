@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from conversations.agent_history.ids import with_conversation_prefix
 from conversations.display_history.context_resolution import (
     is_conversation_tip,
     plan_conversation_continuation,
@@ -44,11 +43,11 @@ def test_is_conversation_tip(
 
 @pytest.mark.usefixtures("patch_display_history_session")
 def test_plan_conversation_continuation(memory_engine: Engine) -> None:
-    """Access check and id normalization yield a continuation plan."""
+    """Access check with prefixed client id yields a continuation plan."""
     with Session(memory_engine) as session:
         seed_sample_conversation_and_turn(session)
     plan = plan_conversation_continuation(
-        with_conversation_prefix(TEST_CONVERSATION_ID),
+        TEST_CONVERSATION_ID,
         SAMPLE_CONVERSATION["user_id"],
         False,
     )

@@ -10,7 +10,7 @@ from responses.handler.splunk import (
     queue_completed_event,
     queue_error_event,
 )
-from tests.unit.responses.handler.helpers import TEST_CONVERSATION_UUID, make_prepared
+from tests.unit.responses.handler.helpers import TEST_CONVERSATION_ID, make_prepared
 from utils.token_counter import TokenCounter
 
 
@@ -64,7 +64,7 @@ def test_queue_event_uses_prepared_conversation_id(mocker: MockerFixture) -> Non
     )
     dispatch.assert_called_once()
     event = dispatch.call_args.args[0]
-    assert event["conversation_id"] == TEST_CONVERSATION_UUID
+    assert event["conversation_id"] == TEST_CONVERSATION_ID
     assert event["model"] == prepared.settings.model_id
     assert event["input_text"] == prepared.input_text
     assert dispatch.call_args.args[1] == "responses_completed"

@@ -188,10 +188,6 @@ class TestStreamingQueryEndpointHandler:
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
         )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
-        )
 
         response = await streaming_query_endpoint_handler(
             request=dummy_request,
@@ -273,10 +269,6 @@ class TestStreamingQueryEndpointHandler:
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
         )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
-        )
 
         response = await streaming_query_endpoint_handler(
             request=dummy_request,
@@ -310,10 +302,6 @@ class TestStreamingQueryEndpointHandler:
         mocker.patch(
             "app.endpoints.streaming_query.build_rag_context",
             new=mocker.AsyncMock(return_value=RAGContext()),
-        )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="normalized_123",
         )
         mock_validate_conv = mocker.patch(
             "app.endpoints.streaming_query.validate_and_retrieve_conversation",
@@ -368,10 +356,6 @@ class TestStreamingQueryEndpointHandler:
         mocker.patch(
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
-        )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
         )
 
         await streaming_query_endpoint_handler(
@@ -462,10 +446,6 @@ class TestStreamingQueryEndpointHandler:
         mocker.patch(
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
-        )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
         )
 
         await streaming_query_endpoint_handler(
@@ -559,10 +539,6 @@ class TestStreamingQueryEndpointHandler:
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
         )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
-        )
 
         await streaming_query_endpoint_handler(
             request=dummy_request,
@@ -618,10 +594,6 @@ class TestStreamRegistrationInHandler:
             return_value=("provider1", "model1"),
         )
         mocker.patch("app.endpoints.streaming_query.recording.record_llm_call")
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="conv_123",
-        )
         mocker.patch("app.endpoints.streaming_query.get_suid", return_value="req_1")
         calls: list[str] = []
 
@@ -788,10 +760,6 @@ class TestStreamingQueryOtelInstrumentation:
         mocker.patch(
             "app.endpoints.streaming_query.generate_agent_response",
             side_effect=mock_generate_agent_response,
-        )
-        mocker.patch(
-            "app.endpoints.streaming_query.normalize_conversation_id",
-            return_value="123",
         )
 
         mocker.patch("app.endpoints.streaming_query.tracer", tracer)

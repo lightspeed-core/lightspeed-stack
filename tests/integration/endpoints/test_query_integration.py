@@ -30,10 +30,10 @@ from tests.integration.conftest import (
     create_multi_tool_agent_run_result,
     set_query_agent_run,
 )
+from tests.integration.endpoints._compaction_helpers import EXISTING_CONV_ID
 
 # File-specific test constants
 SPECIFIC_CONV_ID = "c9d40813-d64d-41eb-8060-3b2446929a02"
-EXISTING_CONV_ID = "22222222-2222-2222-2222-222222222222"
 
 # Note: mock_ogx_client and patch_db_session are now provided by
 # tests/integration/conftest.py (patch_db_session is autouse for all tests)
@@ -85,8 +85,8 @@ async def test_query_v2_endpoint_successful_response(
 
     # Verify response structure
     assert response.conversation_id is not None
-    # Conversation ID is normalized (without conv_ prefix) from conversations.create()
-    assert response.conversation_id == "a" * 48
+    # Conversation ID from conversations.create() is returned as-is
+    assert response.conversation_id == "conv_" + "a" * 48
     assert "Ansible" in response.response
     assert response.response == "This is a test response about Ansible."
     assert response.input_tokens >= 0

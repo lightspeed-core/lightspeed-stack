@@ -2352,16 +2352,13 @@ class TestPrepareResponsesParams:
         mocker.patch("utils.responses.get_system_prompt", return_value="System prompt")
         mocker.patch("utils.responses.prepare_tools", return_value=None)
         mocker.patch("utils.responses.prepare_input", return_value="test")
-        mocker.patch(
-            "utils.responses.to_ogx_conversation_id", return_value="llama_conv1"
-        )
 
         result = await prepare_responses_params(
             mock_client, query_request, None, "token"
         )
         assert result.input == "test"
         assert result.model == "provider1/model1"
-        assert result.conversation == "llama_conv1"
+        assert result.conversation == "123e4567-e89b-12d3-a456-426614174000"
 
     @pytest.mark.asyncio
     async def test_prepare_responses_params_create_conversation(

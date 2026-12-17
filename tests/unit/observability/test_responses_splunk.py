@@ -338,10 +338,6 @@ class TestSplunkTelemetryHooks:
 
         _patch_handle_non_streaming_common(mocker, minimal_config)
         mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
-        mocker.patch(
             f"{MODULE}.handle_known_apistatus_errors",
             return_value=mocker.Mock(
                 model_dump=lambda: {
@@ -421,10 +417,6 @@ class TestSplunkTelemetryHooks:
             return_value="Model reply",
         )
         mocker.patch(f"{MODULE}.extract_vector_store_ids_from_tools", return_value=[])
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_turn_summary = mocker.Mock()
         mock_turn_summary.referenced_documents = []
         mock_turn_summary.rag_chunks = []
@@ -490,10 +482,6 @@ class TestSplunkTelemetryHooks:
 
         mocker.patch(f"{MODULE}.configuration", minimal_config)
         mocker.patch(f"{MODULE}.get_available_quotas", return_value={})
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(
             f"{MODULE}.maybe_get_topic_summary",
             new=mocker.AsyncMock(return_value=None),
@@ -575,10 +563,6 @@ class TestSplunkTelemetryHooks:
         mock_client.responses.create = mocker.AsyncMock(side_effect=exc_factory(mocker))
 
         mocker.patch(f"{MODULE}.configuration", minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(
             f"{MODULE}.handle_known_apistatus_errors",
             return_value=mocker.Mock(
@@ -667,10 +651,6 @@ class TestSplunkTelemetryHooks:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_holder = mocker.Mock()
         mock_holder.get_client.return_value = mock_client
         mocker.patch(f"{MODULE}.AsyncOgxClientHolder", return_value=mock_holder)

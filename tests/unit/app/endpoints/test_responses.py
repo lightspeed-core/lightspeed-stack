@@ -448,7 +448,7 @@ class TestResponsesEndpointHandler:
         )
         _patch_base(mocker, minimal_config)
         mock_user_conv = mocker.Mock(spec=UserConversation)
-        mock_user_conv.id = VALID_CONV_ID_NORMALIZED
+        mock_user_conv.id = VALID_CONV_ID
         mock_validate = mocker.patch(
             f"{ENDPOINTS_MODULE}.validate_and_retrieve_conversation",
             return_value=mock_user_conv,
@@ -457,14 +457,6 @@ class TestResponsesEndpointHandler:
         mocker.patch(
             f"{ENDPOINTS_MODULE}.AsyncOgxClientHolder",
             return_value=mock_holder,
-        )
-        mocker.patch(
-            f"{ENDPOINTS_MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
-        mocker.patch(
-            f"{ENDPOINTS_MODULE}.to_ogx_conversation_id",
-            return_value=VALID_CONV_ID,
         )
         mocker.patch(
             f"{MODULE}.select_model_for_responses",
@@ -481,7 +473,7 @@ class TestResponsesEndpointHandler:
             new=mocker.AsyncMock(
                 return_value=_make_responses_response(
                     output_text="Answer",
-                    conversation=VALID_CONV_ID_NORMALIZED,
+                    conversation=VALID_CONV_ID,
                 )
             ),
         )
@@ -735,7 +727,7 @@ class TestResponsesEndpointHandler:
         )
         _patch_base(mocker, minimal_config)
         mock_user_conv = mocker.Mock(spec=UserConversation)
-        mock_user_conv.id = VALID_CONV_ID_NORMALIZED
+        mock_user_conv.id = VALID_CONV_ID
         mocker.patch(
             f"{ENDPOINTS_MODULE}.validate_and_retrieve_conversation",
             return_value=mock_user_conv,
@@ -744,14 +736,6 @@ class TestResponsesEndpointHandler:
         mocker.patch(
             f"{ENDPOINTS_MODULE}.AsyncOgxClientHolder",
             return_value=mock_holder,
-        )
-        mocker.patch(
-            f"{ENDPOINTS_MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
-        mocker.patch(
-            f"{ENDPOINTS_MODULE}.to_ogx_conversation_id",
-            return_value=VALID_CONV_ID,
         )
         mocker.patch(
             f"{MODULE}.select_model_for_responses",
@@ -1133,10 +1117,6 @@ class TestHandleNonStreamingResponse:
             f"{MODULE}.extract_vector_store_ids_from_tools",
             return_value=[],
         )
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_record = mocker.patch(f"{MODULE}._record_response_inference_result")
 
         api_params, context = build_api_params_and_context(
@@ -1215,10 +1195,6 @@ class TestHandleNonStreamingResponse:
             f"{MODULE}.extract_vector_store_ids_from_tools",
             return_value=[],
         )
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_append = mocker.patch(
             TURN_WRITER,
             new=mocker.AsyncMock(),
@@ -1260,10 +1236,6 @@ class TestHandleNonStreamingResponse:
         mock_moderation.decision = "passed"
 
         _patch_handle_non_streaming_common(mocker, minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
 
         with pytest.raises(HTTPException) as exc_info:
             api_params, context = build_api_params_and_context(
@@ -1299,10 +1271,6 @@ class TestHandleNonStreamingResponse:
         mock_moderation.decision = "passed"
 
         _patch_handle_non_streaming_common(mocker, minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_record = mocker.patch(f"{MODULE}._record_response_inference_result")
 
         with pytest.raises(HTTPException) as exc_info:
@@ -1342,10 +1310,6 @@ class TestHandleNonStreamingResponse:
         mock_moderation.decision = "passed"
 
         _patch_handle_non_streaming_common(mocker, minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(
             f"{MODULE}.handle_known_apistatus_errors",
             return_value=mocker.Mock(
@@ -1390,10 +1354,6 @@ class TestHandleNonStreamingResponse:
         mock_moderation.decision = "passed"
 
         _patch_handle_non_streaming_common(mocker, minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
 
         with pytest.raises(RuntimeError, match="Some other error"):
             api_params, context = build_api_params_and_context(
@@ -1435,10 +1395,6 @@ class TestHandleStreamingResponse:
 
         mocker.patch(f"{MODULE}.configuration", minimal_config)
         mocker.patch(f"{MODULE}.get_available_quotas", return_value={})
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(
             f"{MODULE}.maybe_get_topic_summary",
             new=mocker.AsyncMock(return_value=None),
@@ -1524,10 +1480,6 @@ class TestHandleStreamingResponse:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_holder = mocker.Mock()
         mock_holder.get_client.return_value = mock_client
         mocker.patch(f"{MODULE}.AsyncOgxClientHolder", return_value=mock_holder)
@@ -1615,10 +1567,6 @@ class TestHandleStreamingResponse:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_holder = mocker.Mock()
         mock_holder.get_client.return_value = mock_client
         mocker.patch(f"{MODULE}.AsyncOgxClientHolder", return_value=mock_holder)
@@ -1705,10 +1653,6 @@ class TestHandleStreamingResponse:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(f"{MODULE}.parse_referenced_documents", return_value=[])
         mocker.patch(
             f"{MODULE}.deduplicate_referenced_documents", side_effect=lambda x: x
@@ -1790,10 +1734,6 @@ class TestHandleStreamingResponse:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_append = mocker.patch(
             TURN_WRITER,
             new=mocker.AsyncMock(),
@@ -1845,10 +1785,6 @@ class TestHandleStreamingResponse:
         mock_moderation.decision = "passed"
 
         mocker.patch(f"{MODULE}.configuration", minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         with pytest.raises(HTTPException) as exc_info:
             api_params, context = build_api_params_and_context(
                 updated_request=request,
@@ -1882,10 +1818,6 @@ class TestHandleStreamingResponse:
         mock_moderation.decision = "passed"
 
         mocker.patch(f"{MODULE}.configuration", minimal_config)
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         with pytest.raises(HTTPException) as exc_info:
             api_params, context = build_api_params_and_context(
                 updated_request=request,
@@ -2720,7 +2652,7 @@ class TestSanitizesOutputAndModel:
             input="Hi",
             model=MODEL,
             instructions=SERVER_INSTRUCTIONS,
-            conversation=VALID_CONV_ID_NORMALIZED,
+            conversation=VALID_CONV_ID,
         )
 
         mock_client = mock_async_ogx_client(mocker)
@@ -2786,10 +2718,6 @@ class TestSanitizesOutputAndModel:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
 
         api_params, context = build_api_params_and_context(
             updated_request=updated_request,
@@ -2874,7 +2802,7 @@ class TestSanitizesOutputAndModel:
             input="Hi",
             model=MODEL,
             instructions=SERVER_INSTRUCTIONS,
-            conversation=VALID_CONV_ID_NORMALIZED,
+            conversation=VALID_CONV_ID,
         )
         mock_client = mock_async_ogx_client(mocker)
         mock_moderation = mocker.Mock()
@@ -2905,10 +2833,6 @@ class TestSanitizesOutputAndModel:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mocker.patch(
             f"{MODULE}.extract_text_from_response_items",
             return_value="hello",
@@ -3031,10 +2955,6 @@ class TestMcpEventsFilteredUnconditionally:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_holder = mocker.Mock()
         mock_holder.get_client.return_value = mock_client
         mocker.patch(f"{MODULE}.AsyncOgxClientHolder", return_value=mock_holder)
@@ -3131,10 +3051,6 @@ class TestMcpEventsFilteredUnconditionally:
             new=mocker.AsyncMock(return_value=None),
         )
         mocker.patch(f"{MODULE}.store_query_results")
-        mocker.patch(
-            f"{MODULE}.normalize_conversation_id",
-            return_value=VALID_CONV_ID_NORMALIZED,
-        )
         mock_holder = mocker.Mock()
         mock_holder.get_client.return_value = mock_client
         mocker.patch(f"{MODULE}.AsyncOgxClientHolder", return_value=mock_holder)
@@ -3197,10 +3113,6 @@ async def test_response_generator_records_failure_when_stream_iteration_raises(
     mocker.patch(f"{MODULE}.get_available_quotas", return_value={})
     mocker.patch(f"{MODULE}.extract_token_usage", return_value=mocker.Mock())
     mocker.patch(f"{MODULE}.consume_query_tokens")
-    mocker.patch(
-        f"{MODULE}.normalize_conversation_id",
-        return_value=VALID_CONV_ID_NORMALIZED,
-    )
     mock_record = mocker.patch(f"{MODULE}._record_response_inference_result")
 
     api_params, context = build_api_params_and_context(

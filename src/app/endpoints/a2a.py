@@ -79,7 +79,6 @@ from utils.pydantic_ai_helpers import build_agent, captured_output_items
 from utils.query import extract_provider_and_model_from_model_id
 from utils.responses import prepare_responses_params
 from utils.shields import request_redactor
-from utils.suid import normalize_conversation_id
 from version import __version__
 
 logger = get_logger(__name__)
@@ -549,9 +548,7 @@ class A2AAgentExecutor(AgentExecutor):
                 return
 
             # Persist conversation_id for next turn in same A2A context
-            conversation_id = conversation_id or normalize_conversation_id(
-                responses_params.conversation
-            )
+            conversation_id = conversation_id or responses_params.conversation
             if conversation_id:
                 await context_store.set(context_id, conversation_id)
                 logger.info(

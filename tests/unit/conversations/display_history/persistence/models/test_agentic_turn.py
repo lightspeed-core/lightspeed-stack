@@ -48,13 +48,13 @@ def test_user_agentic_turn_persists_with_shared_envelope() -> None:
         )
         session.commit()
 
-        loaded = session.get(UserAgenticTurn, ("conv-1", 1))
+        loaded = session.get(UserAgenticTurn, (TEST_CONVERSATION_ID, 1))
         assert loaded is not None
         assert loaded.status == "awaiting_input"
         assert loaded.input_tokens == 10
         assert loaded.input_items[0]["kind"] == "message"
         assert loaded.referenced_documents[0]["doc_title"] == "Docs"
 
-        loaded_turn = session.get(UserTurn, ("conv-1", 1))
+        loaded_turn = session.get(UserTurn, (TEST_CONVERSATION_ID, 1))
         assert loaded_turn is not None
         assert loaded_turn.response_id == SAMPLE_TURN["response_id"]

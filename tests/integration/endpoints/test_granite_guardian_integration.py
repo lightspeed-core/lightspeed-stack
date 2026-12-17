@@ -64,7 +64,6 @@ from version import __version__
 _GUARDIAN_MODULE = "pydantic_ai_lightspeed.capabilities.granite_guardian._capability"
 
 MOCK_CONV_ID = "conv_" + "a" * 48
-NORMALIZED_CONV_ID = "a" * 48
 
 VIOLATION_MESSAGE = "Content blocked by Granite Guardian."
 
@@ -376,16 +375,14 @@ class TestResponsesGraniteGuardian:
         )
 
         conversation = (
-            test_db_session.query(UserConversation)
-            .filter_by(id=NORMALIZED_CONV_ID)
-            .first()
+            test_db_session.query(UserConversation).filter_by(id=MOCK_CONV_ID).first()
         )
         assert conversation is not None
         assert conversation.last_response_id is None
 
         turns = (
             test_db_session.query(UserTurn)
-            .filter_by(conversation_id=NORMALIZED_CONV_ID)
+            .filter_by(conversation_id=MOCK_CONV_ID)
             .all()
         )
         assert len(turns) == 1
