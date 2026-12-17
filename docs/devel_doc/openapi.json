@@ -14650,6 +14650,132 @@
                 "title": "DetailModel",
                 "description": "Nested detail model for error responses."
             },
+            "DynamicRagConfiguration": {
+                "properties": {
+                    "backend": {
+                        "type": "string",
+                        "enum": [
+                            "faiss",
+                            "pgvector"
+                        ],
+                        "title": "Backend",
+                        "description": "Vector database that holds every runtime store. 'faiss' uses one sqlite file. 'pgvector' uses one PostgreSQL database."
+                    },
+                    "embedding_model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "title": "Embedding model",
+                        "description": "Embedding model used to ingest documents and search every runtime store.",
+                        "default": "sentence-transformers/all-mpnet-base-v2"
+                    },
+                    "embedding_dimension": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0.0,
+                        "title": "Embedding dimension",
+                        "description": "Dimensionality of embedding vectors for every runtime store.",
+                        "default": 768
+                    },
+                    "relevance_cutoff_score": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "title": "Relevance cutoff score",
+                        "description": "Minimum raw similarity score to return from a runtime store.",
+                        "default": 0.3
+                    },
+                    "score_multiplier": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "title": "Score multiplier",
+                        "description": "Weight applied to runtime-store scores after merged matches are ranked.",
+                        "default": 1.0
+                    },
+                    "db_path": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "DB path",
+                        "description": "Sqlite file that holds every runtime store. Required when backend is faiss."
+                    },
+                    "host": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "PostgreSQL host",
+                        "description": "PostgreSQL host. Defaults to ${env.POSTGRES_HOST} for pgvector."
+                    },
+                    "port": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "PostgreSQL port",
+                        "description": "PostgreSQL port. Defaults to ${env.POSTGRES_PORT} for pgvector. Accepts string placeholders and integer values."
+                    },
+                    "db": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "PostgreSQL database",
+                        "description": "PostgreSQL database name. Defaults to ${env.POSTGRES_DATABASE} for pgvector."
+                    },
+                    "user": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "PostgreSQL user",
+                        "description": "PostgreSQL user. Defaults to ${env.POSTGRES_USER} for pgvector."
+                    },
+                    "password": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "password",
+                                "writeOnly": true
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "PostgreSQL password",
+                        "description": "PostgreSQL password. Defaults to ${env.POSTGRES_PASSWORD} for pgvector."
+                    }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                    "backend"
+                ],
+                "title": "DynamicRagConfiguration",
+                "description": "Writable database shared by every runtime vector store.\n\nOne object, not a list. Stores created through the vector-store API live\nin this database and use this embedding model. The block is omitted when\nruntime stores are not used.\n\nAttributes:\n    backend: ``faiss`` (one sqlite file) or ``pgvector`` (one PostgreSQL\n        database).\n    embedding_model: Model used to ingest documents and embed queries.\n    embedding_dimension: Dimensionality of those embedding vectors.\n    relevance_cutoff_score: Minimum raw similarity score returned from a\n        runtime store.\n    score_multiplier: Weight applied after merged matches are ranked.\n    db_path: Sqlite file for the FAISS backend.\n    host: PostgreSQL host for the pgvector backend.\n    port: PostgreSQL port for the pgvector backend.\n    db: PostgreSQL database name for the pgvector backend.\n    user: PostgreSQL user for the pgvector backend.\n    password: PostgreSQL password for the pgvector backend."
+            },
             "FaissVectorStoreProvider": {
                 "properties": {
                     "id": {
@@ -20423,12 +20549,24 @@
                         "$ref": "#/components/schemas/RetrievalConfiguration",
                         "title": "Retrieval configuration",
                         "description": "Inline and tool retrieval strategy settings."
+                    },
+                    "dynamic": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/DynamicRagConfiguration"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Dynamic RAG configuration",
+                        "description": "Optional writable database for runtime vector stores. When omitted, creating vector stores at runtime is unavailable. Runtime store names are not retrieval source ids."
                     }
                 },
                 "additionalProperties": false,
                 "type": "object",
                 "title": "RagConfiguration",
-                "description": "Unified RAG configuration.\n\nGroups all RAG-related settings: BYOK stores, OKP provider, and\nretrieval strategies (inline and tool)."
+                "description": "Unified RAG configuration.\n\nGroups all RAG-related settings: BYOK stores, OKP provider, retrieval\nstrategies (inline and tool), and the optional dynamic store database."
             },
             "RagStore": {
                 "properties": {
