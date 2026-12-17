@@ -1,9 +1,9 @@
 # Unified single-file configuration: no run.yaml is needed.
 #
 # Lightspeed Core Stack synthesizes the OGX run configuration at startup from
-# this file. `baseline: byo-llm` starts from the built-in baseline without any
-# LLM provider ("bring your own LLM"); the providers are declared under the
-# top-level `inference.providers` section.
+# this file. The built-in baseline ships no LLM provider ("bring your own
+# LLM"); the providers are declared under the top-level `inference.providers`
+# section. `baseline: byo-llm` is the same as the default since 0.8.
 #
 # The API key is read from the environment variable named by `api_key_env`;
 # its value is never written to disk.

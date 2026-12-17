@@ -277,8 +277,8 @@ ogx:
   config:
     # Baseline selection (backend-specific knobs stay here)
     baseline: default              # default | byo-llm | empty; ignored if `profile` is set
-                                   # DEPRECATED in 0.7: `default`'s built-in OpenAI
-                                   # provider is removed in 0.8 -- use `byo-llm`
+                                   # since 0.8 `default` ships no LLM provider and
+                                   # `byo-llm` is an alias of it (LCORE-3721)
     profile: ./my-profile.yaml     # optional; resolves relative to lightspeed-stack.yaml
 
     # Escape hatch — raw OGX schema, deep-merged with list replacement
@@ -475,9 +475,10 @@ not have had a full release with a working migration path. Releases:
    defaults to `default`, no profile, no `native_override`).
 2. Baseline: if `unified` and `unified.profile` set → load that file.
    Else if `unified` and `unified.baseline == "empty"` → `{}`. Else →
-   `default_baseline` arg or `load_default_baseline()`. If the selector
-   is `byo-llm`, strip the built-in conditional OpenAI inference row.
-   `empty` and `profile:` are unchanged.
+   `default_baseline` arg or `load_default_baseline()`. Through 0.7 the
+   selector `byo-llm` stripped the built-in conditional OpenAI inference
+   row; since 0.8 the shipped file has no such row and `byo-llm` is an
+   alias of `default` (LCORE-3721). `empty` and `profile:` are unchanged.
 3. Run `dedupe_providers_vector_io` on the baseline.
 4. If top-level `inference.providers` is non-empty →
    `apply_high_level_inference(ogx_config, lcs_config["inference"])`.
@@ -581,6 +582,7 @@ reference.
 | 2026-08-24 | Legacy two-file removal moves from 0.7 to 0.8 | Unified replacement only completed in 0.7; operators need a full release with a working migration path (confirmed by @sbunciak) |
 | 2026-08-25 | `baseline: default`'s built-in OpenAI provider deprecated in 0.7, removed in 0.8 | LCORE-3696: `default` shipped in 0.6.0 GA, so the ESA one-minor deprecation phase applies (confirmed by @sbunciak) |
 | 2026-12-10 | Legacy two-file path removed: the field is rejected at load, the client always synthesizes | LCORE-3695, the removal Decision S2 scheduled for 0.8 |
+| 2026-12-17 | Built-in OpenAI provider removed from `baseline: default`; `byo-llm` becomes an alias; synthesis warns when no LLM provider results | LCORE-3721, the removal LCORE-3696 scheduled for 0.8 |
 
 ## Appendix A — Worked example: legacy → unified migration
 

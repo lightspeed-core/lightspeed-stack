@@ -203,15 +203,15 @@ the value is never written to disk. A complete file is in
 
 | Baseline | Meaning |
 |---|---|
-| `byo-llm` | The built-in baseline without any LLM provider. Declare yours under `inference.providers`. Recommended. |
-| `default` | The built-in baseline including a built-in OpenAI provider that is enabled when `OPENAI_API_KEY` is set. |
+| `default` | The built-in baseline. It ships no LLM provider; declare yours under `inference.providers`. |
+| `byo-llm` | The same as `default`. Kept so 0.7 configurations load unchanged. |
 | `empty` | Starts from an empty configuration. Used by `--migrate-config`. |
 
-> [!WARNING]
-> The built-in OpenAI provider in `baseline: default` is deprecated in
-> release 0.7 (a startup warning is logged) and will be removed in release
-> 0.8. Set `baseline: byo-llm` and declare your LLM providers under
-> `inference.providers`.
+> [!NOTE]
+> Through release 0.7 `baseline: default` carried a built-in OpenAI provider,
+> enabled when `OPENAI_API_KEY` was set; release 0.8 removed it. A
+> configuration that relied on it starts with no LLM provider and logs a
+> warning; add your provider under `inference.providers`.
 
 ### OGX as a server
 
