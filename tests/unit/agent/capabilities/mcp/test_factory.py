@@ -130,8 +130,21 @@ class TestProcessHeaders:
             }
         )
 
-        assert token == "second"
+        assert token == "Bearer second"
         assert remaining == {"X-Trace": "trace"}
+
+    def test_raw_authorization_token_gets_bearer_prefix(self) -> None:
+        """File-based secrets are sent as Bearer tokens to the MCP server."""
+        token, remaining = _process_headers({"Authorization": "test-secret-token"})
+
+        assert token == "Bearer test-secret-token"
+        assert remaining is None
+
+    def test_existing_bearer_prefix_is_not_doubled(self) -> None:
+        """A value that already has the Bearer scheme is left unchanged."""
+        token, _ = _process_headers({"Authorization": "Bearer already"})
+
+        assert token == "Bearer already"
 
     def test_headers_without_authorization_are_preserved(self) -> None:
         """A header map with no authorization entry is returned unchanged."""
