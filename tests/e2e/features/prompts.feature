@@ -129,7 +129,7 @@ Feature: Prompts API endpoint tests
     And I store the prompt_id from the last response
     When I access REST API prompts endpoint with stored prompt id and version 99 using HTTP GET method
     Then The status code of the response is 404
-    And The body of the response contains Prompt not found
+    And The body of the response contains Prompt version not found
 
   Scenario: Update non-existent prompt returns not found
     When I access REST API endpoint "prompts/pmpt_ffffffffffffffffffffffffffffffffffffffffffffffff" using HTTP PUT method

@@ -195,12 +195,7 @@ Feature: Responses endpoint streaming API tests
     Then The status code of the response is 200
       And The body of the response contains alpha
       
-  # OGX's chat-completion router mutates the model id in place when routing
-  # the auto-selected model (no .model_copy() guard on the non-reasoning
-  # path, see ogx streaming.py), collapsing "org/model"-style provider
-  # resource ids (e.g. vLLM's "RedHatAI/Qwen3.5-9B-quantized.w4a16") down to just the
-  # last path segment in the echoed response. Harmless for slash-free ids
-  # (e.g. openai's "gpt-5.6-luna"), so only skipped on the vLLM matrix.
+  # LCORE echoes the registry model id as provider/catalog_model on the response.
   @skip-on-vllm
   Scenario: Streaming responses omits model and auto-selects like query when only input is sent
     When I use "responses" to ask question with authorization header
@@ -214,7 +209,7 @@ Feature: Responses endpoint streaming API tests
         {
           "object": "response",
           "status": "completed",
-          "model": "{MODEL}",
+          "model": "{PROVIDER}/{MODEL}",
           "output": [
             {
               "type": "message",
@@ -250,8 +245,8 @@ Feature: Responses endpoint streaming API tests
         """
         {
           "detail": {
-            "response": "Model not found",
-            "cause": "Model with ID {MODEL} does not exist"
+            "response": "Provider not found",
+            "cause": "Provider with ID unknown-provider does not exist"
           }
         }
         """
