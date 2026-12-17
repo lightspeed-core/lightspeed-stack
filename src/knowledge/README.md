@@ -8,6 +8,10 @@ Lightspeed Core Knowledge/RAG Module.
 
 ``Knowledge`` capability: vector-similarity search ("RAG") over knowledge sources.
 
+## [citations.py](citations.py)
+
+Citations recorded from knowledge matches onto an agent run.
+
 ## [errors.py](errors.py)
 
 Exceptions raised by the knowledge source registry.

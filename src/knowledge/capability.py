@@ -21,20 +21,22 @@ from typing import Optional
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import TextContent, UserContent
 from pydantic_ai.models import ModelRequestContext
-from pydantic_ai.tools import AgentDepsT, RunContext
+from pydantic_ai.tools import RunContext
 from pydantic_ai.toolsets import AgentToolset
 from sentence_transformers import CrossEncoder
 
 import constants
+from knowledge.citations import record_rag_chunks, record_referenced_documents
 from knowledge.search import search_sources
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch
 from knowledge.utils import append_latest_message, extract_latest_message_text
+from models.common.agents.run_deps import AgentRunDeps
 
 
 @dataclass
-class Knowledge(AbstractCapability[AgentDepsT]):
+class Knowledge(AbstractCapability[AgentRunDeps]):
     """Vector-similarity search ("RAG") over one or more :class:`KnowledgeSource` instances."""
 
     sources: Sequence[KnowledgeSource]
@@ -61,10 +63,14 @@ class Knowledge(AbstractCapability[AgentDepsT]):
 
     async def before_model_request(
         self,
-        ctx: RunContext[AgentDepsT],
+        ctx: RunContext[AgentRunDeps],
         request_context: ModelRequestContext,
     ) -> ModelRequestContext:
-        """Search every auto-mode source concurrently, rank the merged matches, and inject them."""
+        """Search auto-mode sources, inject the ranked matches, and record them.
+
+        Injected matches are copied onto ``AgentRunDeps.referenced_documents``
+        and ``AgentRunDeps.rag_chunks``.
+        """
 
         def to_message(matches: list[KnowledgeMatch]) -> Optional[UserContent]:
             if not matches:
@@ -111,10 +117,26 @@ class Knowledge(AbstractCapability[AgentDepsT]):
         )
         if message := to_message(matches):
             append_latest_message(request_context.messages, message)
+            self.record_auto_matches(ctx, matches)
 
         return request_context
 
-    def get_toolset(self) -> AgentToolset[AgentDepsT] | None:
+    def record_auto_matches(
+        self,
+        ctx: RunContext[AgentRunDeps],
+        matches: list[KnowledgeMatch],
+    ) -> None:
+        """Copy auto-mode matches onto the run's citations and RAG chunks.
+
+        Parameters:
+            ctx: Run context whose dependencies collect citations and chunks.
+            matches: Ranked matches injected into the model request.
+
+        """
+        record_referenced_documents(ctx.deps, matches)
+        record_rag_chunks(ctx.deps, matches)
+
+    def get_toolset(self) -> AgentToolset[AgentRunDeps] | None:
         """Provide a `search_knowledge` tool spanning every `'tool'`-mode source."""
         tool_sources = [source for source in self.sources if "tool" in source.mode]
         return (

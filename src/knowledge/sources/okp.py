@@ -62,6 +62,26 @@ class OkpProductFilter:
         return argument
 
 
+def _connection_error_detail(exc: BaseException) -> BaseException:
+    """Return the first error nested inside an exception group.
+
+    Args:
+        exc: Error raised while talking to the OKP MCP server.
+
+    Returns:
+        ``exc`` itself, or the first exception nested inside an
+        ``ExceptionGroup``.
+
+    """
+    detail = exc
+    while isinstance(detail, ExceptionGroup):
+        nested = detail.exceptions
+        if not nested:
+            break
+        detail = nested[0]
+    return detail
+
+
 @dataclass
 class OkpKnowledgeSource(KnowledgeSource):
     """Knowledge source that calls the OKP MCP ``search`` tool.
@@ -152,8 +172,10 @@ class OkpKnowledgeSource(KnowledgeSource):
 
         Returns:
             Matching documents, at most ``rows`` of them. Documents without
-            chunk text are dropped. A failed tool call or a result without a
-            document list contributes no matches.
+            chunk text are dropped. A failed tool call, a result without a
+            document list, or an unreachable MCP server contributes no matches.
+            An unreachable server is logged and ignored so the query can still
+            succeed.
 
         """
         arguments: dict[str, Any] = {"query": prompt, "rows": self.rows}
@@ -161,12 +183,21 @@ class OkpKnowledgeSource(KnowledgeSource):
             arguments["products"] = [
                 product.as_tool_argument() for product in self.products
             ]
-        async with self._connect() as session:
-            result = await session.call_tool(
-                "search",
-                arguments=arguments,
-                read_timeout_seconds=timedelta(seconds=60),
+        try:
+            async with self._connect() as session:
+                result = await session.call_tool(
+                    "search",
+                    arguments=arguments,
+                    read_timeout_seconds=timedelta(seconds=60),
+                )
+        except (httpx.HTTPError, McpError, ExceptionGroup) as exc:
+            detail = _connection_error_detail(exc)
+            logger.warning(
+                "OKP MCP server at %s is unreachable; ignoring source: %s",
+                self.mcp_url,
+                detail,
             )
+            return []
         matches: list[KnowledgeMatch] = []
         for doc in self._documents(result):
             match = self._match(doc)
@@ -301,12 +332,7 @@ class OkpKnowledgeSource(KnowledgeSource):
             async with self._connect() as session:
                 listed = await session.list_tools()
         except (httpx.HTTPError, McpError, ExceptionGroup) as exc:
-            detail: BaseException = exc
-            while isinstance(detail, ExceptionGroup):
-                nested = detail.exceptions
-                if not nested:
-                    break
-                detail = nested[0]
+            detail = _connection_error_detail(exc)
             return KnowledgeReadiness(
                 status="not_ready",
                 message=f"OKP MCP server at {self.mcp_url} is unreachable: {detail}",

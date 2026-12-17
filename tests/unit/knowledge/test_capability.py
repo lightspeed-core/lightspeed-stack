@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import pytest
+from pydantic import AnyUrl
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     ModelRequest,
@@ -23,6 +24,8 @@ from knowledge.capability import Knowledge
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
 from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from models.common.agents.run_deps import AgentRunDeps
+from models.common.turn_summary import RAGChunk, ReferencedDocument
 
 
 @dataclass
@@ -91,6 +94,16 @@ def _match(
 def _user_request(text: str = "how do I restart?") -> ModelRequest:
     """Build a model request whose latest part is a user prompt."""
     return ModelRequest(parts=[UserPromptPart(content=text)])
+
+
+def _run_context(
+    mocker: MockerFixture, deps: AgentRunDeps | None = None
+) -> tuple[MockType, AgentRunDeps]:
+    """Build a run context whose dependencies collect inline citations."""
+    run_deps = AgentRunDeps() if deps is None else deps
+    ctx = mocker.Mock()
+    ctx.deps = run_deps
+    return ctx, run_deps
 
 
 def _request_context(
@@ -312,7 +325,9 @@ class TestKnowledgeBeforeModelRequestAutoMode:
         ]
         capability = Knowledge(sources=[_source("docs", "auto")])
 
-        result = await capability.before_model_request(mocker.Mock(), request_context)
+        result = await capability.before_model_request(
+            _run_context(mocker)[0], request_context
+        )
 
         assert result is request_context
         assert request.parts[0] is original
@@ -361,7 +376,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
         ]
         capability = Knowledge(sources=[_source("docs", "auto")])
 
-        await capability.before_model_request(mocker.Mock(), request_context)
+        await capability.before_model_request(_run_context(mocker)[0], request_context)
 
         text = _injected_knowledge(request)
         assert text.content == (
@@ -384,6 +399,166 @@ class TestKnowledgeBeforeModelRequestAutoMode:
             },
             "knowledge_sources": {"m1": "docs", "m2": None},
         }
+
+    @pytest.mark.asyncio
+    async def test_records_citable_matches_on_run_deps(
+        self,
+        mocker: MockerFixture,
+        search_sources: AsyncMockType,
+    ) -> None:
+        """Auto-mode matches with a title or URL are stored on the run deps."""
+        search_sources.return_value = [
+            _match(
+                "chunk",
+                0.9,
+                source="https://example.com/doc",
+                metadata={
+                    "title": "Doc",
+                    "knowledge_source": "docs",
+                    "document_id": "doc-1",
+                },
+            ),
+            _match(
+                "guide",
+                0.4,
+                source="https://docs.example/guide",
+                metadata={
+                    "title": "Guide",
+                    "doc_id": "guide-1",
+                    "knowledge_source": "alpha",
+                },
+            ),
+            _match(
+                "again",
+                0.3,
+                source="https://example.com/doc",
+                metadata={"title": "Doc", "knowledge_source": "docs"},
+            ),
+            _match(
+                "",
+                0.2,
+                source="https://example.com/empty",
+                metadata={"title": "Empty"},
+            ),
+            _match(
+                "no citation",
+                0.1,
+                source="chunk-2",
+                metadata={
+                    "knowledge_source": "docs",
+                    "docs_url": "https://docs.example/ignored",
+                },
+            ),
+        ]
+        capability = Knowledge(sources=[_source("docs", "auto")])
+        ctx, deps = _run_context(mocker)
+
+        await capability.before_model_request(ctx, _request_context(mocker))
+
+        assert deps.referenced_documents == [
+            ReferencedDocument(
+                doc_title="Doc",
+                doc_url=AnyUrl("https://example.com/doc"),
+                source="docs",
+                document_id="doc-1",
+            ),
+            ReferencedDocument(
+                doc_title="Guide",
+                doc_url=AnyUrl("https://docs.example/guide"),
+                source="alpha",
+                document_id="guide-1",
+            ),
+        ]
+        assert deps.rag_chunks == [
+            RAGChunk(
+                content="chunk",
+                source="docs",
+                score=0.9,
+                attributes={
+                    "title": "Doc",
+                    "knowledge_source": "docs",
+                    "document_id": "doc-1",
+                },
+            ),
+            RAGChunk(
+                content="guide",
+                source="alpha",
+                score=0.4,
+                attributes={
+                    "title": "Guide",
+                    "doc_id": "guide-1",
+                    "knowledge_source": "alpha",
+                },
+            ),
+            RAGChunk(
+                content="again",
+                source="docs",
+                score=0.3,
+                attributes={"title": "Doc", "knowledge_source": "docs"},
+            ),
+            RAGChunk(
+                content="no citation",
+                source="docs",
+                score=0.1,
+                attributes={
+                    "knowledge_source": "docs",
+                    "docs_url": "https://docs.example/ignored",
+                },
+            ),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_keeps_citations_already_on_the_run(
+        self,
+        mocker: MockerFixture,
+        search_sources: AsyncMockType,
+    ) -> None:
+        """A later auto search keeps citations recorded earlier in the run."""
+        search_sources.return_value = [
+            _match(
+                "chunk",
+                0.9,
+                source="https://example.com/next",
+                metadata={"title": "Next", "knowledge_source": "docs"},
+            )
+        ]
+        capability = Knowledge(sources=[_source("docs", "auto")])
+        ctx, deps = _run_context(
+            mocker,
+            AgentRunDeps(
+                referenced_documents=[ReferencedDocument(doc_title="Earlier")],
+                rag_chunks=[
+                    RAGChunk(content="earlier chunk", source="docs", score=0.1)
+                ],
+            ),
+        )
+
+        await capability.before_model_request(ctx, _request_context(mocker))
+
+        assert [doc.doc_title for doc in deps.referenced_documents] == [
+            "Earlier",
+            "Next",
+        ]
+        assert [chunk.content for chunk in deps.rag_chunks] == [
+            "earlier chunk",
+            "chunk",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_tool_only_sources_leave_referenced_documents_empty(
+        self,
+        mocker: MockerFixture,
+        search_sources: AsyncMockType,
+    ) -> None:
+        """Tool-mode sources are not searched and leave inline citations empty."""
+        capability = Knowledge(sources=[_source("tools")])
+        ctx, deps = _run_context(mocker)
+
+        await capability.before_model_request(ctx, _request_context(mocker))
+
+        search_sources.assert_not_called()
+        assert deps.referenced_documents == []
+        assert deps.rag_chunks == []
 
 
 class TestGetToolset:
