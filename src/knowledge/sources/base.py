@@ -54,6 +54,7 @@ class VectorStore(ABC):  # pylint: disable=too-few-public-methods
     async def search(
         self,
         embeddings: list[list[float]],
+        source_name: str,
         limit: int = 5,
         threshold: float = 0.0,
     ) -> list[KnowledgeMatch]:
@@ -61,6 +62,7 @@ class VectorStore(ABC):  # pylint: disable=too-few-public-methods
 
         Args:
             embeddings: Query embedding vectors.
+            source_name: Name of the source to search.
             limit: The maximum number of matches to return.
             threshold: The minimum similarity score to return.
 
@@ -98,6 +100,7 @@ class VectorStoreKnowledgeSource(KnowledgeSource):
         embeddings = [list(vector) for vector in embedding_result.embeddings]
         return await self.store.search(
             embeddings,
+            source_name=self.name,
             limit=self.max_matches,
             threshold=self.score_threshold,
         )

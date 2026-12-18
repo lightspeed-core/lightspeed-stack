@@ -18,11 +18,12 @@ def _apply_score_multipliers(
     """Scale each ranked match by the multiplier of the source that found it.
 
     A source whose multiplier is 1 leaves its matches unchanged. When every
-    source is 1, `ranked` itself is returned.
+    source is 1, `ranked` itself is returned. The source name is
+    ``KnowledgeMatch.source``, which each source sets on the matches it
+    returns. Metadata is left unchanged.
 
     Args:
         ranked: Matches already ordered by rerank or raw similarity score.
-            Each match's ``metadata['knowledge_source']`` is the source name.
         sources: Sources that produced `ranked`.
 
     Returns:
@@ -36,12 +37,8 @@ def _apply_score_multipliers(
     return [
         (
             match
-            if multipliers[str(match.metadata["knowledge_source"])] == 1.0
-            else replace(
-                match,
-                score=match.score
-                * multipliers[str(match.metadata["knowledge_source"])],
-            )
+            if (multiplier := multipliers.get(match.source or "", 1.0)) == 1.0
+            else replace(match, score=match.score * multiplier)
         )
         for match in ranked
     ]
@@ -56,12 +53,11 @@ async def search_sources(
 ) -> list[KnowledgeMatch]:
     """Search `sources` concurrently, rank the merge, then scale each score.
 
-    Each match is tagged with `metadata['knowledge_source']` so hits stay
-    attributable after the merge. Ranking uses the raw scores from
-    `source.search`: the cross-encoder score when `reranker` is set,
-    otherwise the similarity score. After that ordering, each score is
-    multiplied by the source's `score_multiplier`. `limit` keeps the first
-    matches in that ranked order.
+    Matches are merged as returned. Each source names itself on
+    ``KnowledgeMatch.source``, and that name selects `score_multiplier`
+    after ranking. Ranking uses the raw scores from `source.search`: the
+    cross-encoder score when `reranker` is set, otherwise the similarity
+    score. `limit` keeps the first matches in that ranked order.
 
     Args:
         sources: Knowledge sources to search together.
@@ -75,14 +71,7 @@ async def search_sources(
 
     """
     results = await asyncio.gather(*(source.search(prompt) for source in sources))
-    matches = [
-        replace(
-            match,
-            metadata={**match.metadata, "knowledge_source": source.name},
-        )
-        for source, source_matches in zip(sources, results)
-        for match in source_matches
-    ]
+    matches = [match for source_matches in results for match in source_matches]
     if reranker:
         ranked = await rerank(prompt, matches, reranker)
     else:

@@ -8,7 +8,12 @@ from pytest_mock import MockerFixture
 
 from knowledge.search import search_sources
 from knowledge.sources.base import KnowledgeSource
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeMatch,
+    KnowledgeReadiness,
+)
 
 
 def _match(
@@ -33,11 +38,15 @@ def _match(
 
     """
     return KnowledgeMatch(
-        content=content,
+        chunk=KnowledgeChunk(
+            content=content,
+            id=match_id,
+            source=source,
+            metadata=metadata or {},
+        ),
+        document=KnowledgeDocument(id=match_id, source=source),
         score=score,
         id=match_id,
-        source=source,
-        metadata=metadata or {},
     )
 
 
@@ -98,44 +107,27 @@ class TestSearchSources:
         assert source_b.received_prompts == ["how do I restart?"]
 
     @pytest.mark.asyncio
-    async def test_tags_matches_with_source_name(self) -> None:
-        """Each match is tagged with `metadata['knowledge_source']`."""
+    async def test_preserves_match_metadata(self) -> None:
+        """Search leaves each match's metadata as the source returned it."""
+        original = _match("alpha", 0.8, match_id="1", metadata={"k": "v"})
+        untouched = _match(
+            "beta",
+            0.4,
+            match_id="2",
+            metadata={"knowledge_source": "stale"},
+        )
         sources = _sources(
-            _FakeSource(
-                name="docs",
-                matches=[_match("alpha", 0.8, match_id="1", metadata={"k": "v"})],
-            ),
-            _FakeSource(
-                name="wiki",
-                matches=[_match("beta", 0.4, match_id="2")],
-            ),
+            _FakeSource(name="docs", matches=[original]),
+            _FakeSource(name="wiki", matches=[untouched]),
         )
 
         result = await search_sources(sources, "prompt")
 
         by_id = {match.id: match for match in result}
-        assert by_id["1"].metadata == {"k": "v", "knowledge_source": "docs"}
-        assert by_id["2"].metadata == {"knowledge_source": "wiki"}
-
-    @pytest.mark.asyncio
-    async def test_overwrites_existing_knowledge_source_metadata(self) -> None:
-        """The searching source's name wins over a pre-existing tag."""
-        sources = _sources(
-            _FakeSource(
-                name="docs",
-                matches=[
-                    _match(
-                        "alpha",
-                        0.5,
-                        metadata={"knowledge_source": "stale"},
-                    )
-                ],
-            )
-        )
-
-        result = await search_sources(sources, "prompt")
-
-        assert result[0].metadata == {"knowledge_source": "docs"}
+        assert by_id["1"] is original
+        assert by_id["1"].metadata == {"k": "v"}
+        assert by_id["2"] is untouched
+        assert by_id["2"].metadata == {"knowledge_source": "stale"}
 
     @pytest.mark.asyncio
     async def test_does_not_mutate_input_matches(self) -> None:
@@ -145,9 +137,9 @@ class TestSearchSources:
 
         result = await search_sources(sources, "prompt")
 
+        assert result[0] is original
         assert original.metadata == {"k": "v"}
         assert original.score == 0.5
-        assert result[0] is not original
 
     @pytest.mark.asyncio
     async def test_merges_matches_from_multiple_sources(self) -> None:
@@ -178,7 +170,7 @@ class TestSearchSources:
         result = await search_sources(sources, "prompt")
 
         assert [match.id for match in result] == ["1"]
-        assert result[0].metadata == {"knowledge_source": "docs"}
+        assert result[0].metadata == {}
 
     @pytest.mark.asyncio
     async def test_sorts_by_score_descending_without_reranker(self) -> None:
@@ -244,7 +236,7 @@ class TestSearchSources:
     @pytest.mark.asyncio
     async def test_multiplies_scores_after_ranking(self) -> None:
         """Source weights scale the ranked scores and leave search hits unchanged."""
-        original = _match("boosted", 0.4, match_id="boosted")
+        original = _match("boosted", 0.4, match_id="boosted", source="docs")
         sources = _sources(
             _FakeSource(
                 name="docs",
@@ -253,7 +245,7 @@ class TestSearchSources:
             ),
             _FakeSource(
                 name="wiki",
-                matches=[_match("plain", 0.9, match_id="plain")],
+                matches=[_match("plain", 0.9, match_id="plain", source="wiki")],
             ),
         )
 
@@ -270,18 +262,8 @@ class TestSearchSources:
     ) -> None:
         """Rerank order is kept; each returned score is then weighted."""
         reranked = [
-            _match(
-                "wiki",
-                0.2,
-                match_id="wiki",
-                metadata={"knowledge_source": "wiki"},
-            ),
-            _match(
-                "docs",
-                0.8,
-                match_id="docs",
-                metadata={"knowledge_source": "docs"},
-            ),
+            _match("wiki", 0.2, match_id="wiki", source="wiki"),
+            _match("docs", 0.8, match_id="docs", source="docs"),
         ]
         mocker.patch(
             "knowledge.search.rerank",
@@ -322,7 +304,7 @@ class TestSearchSources:
         mock_rerank.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_reranker_receives_tagged_matches_in_source_order(
+    async def test_reranker_receives_matches_in_source_order(
         self, mocker: MockerFixture
     ) -> None:
         """Rerank is called with source-order matches, not a pre-sorted list."""
@@ -356,10 +338,9 @@ class TestSearchSources:
         assert call_prompt == "prompt"
         assert call_reranker is reranker
         assert [match.id for match in call_matches] == ["low", "mid", "high"]
-        assert [match.metadata["knowledge_source"] for match in call_matches] == [
-            "docs",
-            "docs",
-            "wiki",
+        assert call_matches == [
+            *sources[0].matches,
+            *sources[1].matches,
         ]
 
     @pytest.mark.asyncio

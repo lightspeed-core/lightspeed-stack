@@ -5,7 +5,7 @@ import base64
 import io
 import json
 import sqlite3
-import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final, Literal, Optional, Self
 
@@ -15,7 +15,12 @@ from pydantic_ai.embeddings import Embedder, EmbeddingSettings
 
 from knowledge.sources.base import VectorStore, VectorStoreKnowledgeSource
 from knowledge.sources.utils import embedder_for_model, retrieval_mode
-from knowledge.types import KnowledgeChunk, KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeMatch,
+    KnowledgeReadiness,
+)
 from models.config import RagConfiguration, RagStore
 
 _KV_NAMESPACE: Final[str] = "vector_io::faiss"
@@ -56,6 +61,7 @@ class FaissVectorStore(VectorStore):  # pylint: disable=too-few-public-methods
     async def search(  # pylint: disable=too-many-locals
         self,
         embeddings: list[list[float]],
+        source_name: str,
         limit: int = 5,
         threshold: float = 0.0,
     ) -> list[KnowledgeMatch]:
@@ -91,11 +97,14 @@ class FaissVectorStore(VectorStore):  # pylint: disable=too-few-public-methods
             chunk = self._chunks[idx]
             matches.append(
                 KnowledgeMatch(
-                    content=chunk.content,
+                    chunk=replace(chunk, source=source_name),
+                    document=KnowledgeDocument(
+                        url=None,
+                        title=chunk.metadata["filename"],
+                        id=chunk.metadata["document_id"],
+                        source=source_name,
+                    ),
                     score=score,
-                    id=chunk.id,
-                    source=chunk.source,
-                    metadata=chunk.metadata,
                 )
             )
         return matches
@@ -116,12 +125,10 @@ def _deserialize_index(payload: str) -> faiss.Index:
 def _chunk_from_stored(chunk_data: dict[str, Any]) -> KnowledgeChunk:
     """Map a sqlite-faiss ``chunk_by_index`` payload onto a :class:`KnowledgeChunk`."""
     metadata = chunk_data.get("metadata") or {}
-    stored_id = chunk_data.get("chunk_id")
     return KnowledgeChunk(
         content=chunk_data["content"],
-        source=stored_id,
         metadata=metadata,
-        id=stored_id or str(uuid.uuid4()),
+        id=chunk_data["chunk_id"],
     )
 
 

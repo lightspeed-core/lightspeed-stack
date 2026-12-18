@@ -23,7 +23,12 @@ from mcp.types import CallToolResult
 from constants import OKP_RAG_ID, RH_SERVER_OKP_DEFAULT_URL
 from knowledge.sources.base import KnowledgeSource
 from knowledge.sources.utils import retrieval_mode
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeMatch,
+    KnowledgeReadiness,
+)
 from log import get_logger
 from models.config import RagConfiguration
 from utils.mcp.mcp_headers import ensure_bearer_prefix
@@ -277,25 +282,31 @@ class OkpKnowledgeSource(KnowledgeSource):
             for key in (
                 "category",
                 "content_type",
-                "doc_id",
                 "headings",
-                "id",
                 "online_source_url",
                 "originalScore()",
                 "product",
                 "product_version",
                 "source_path",
-                "title",
             )
             if doc.get(key) is not None
         }
 
         return KnowledgeMatch(
-            content=chunk,
+            chunk=KnowledgeChunk(
+                content=chunk,
+                id=str(doc["id"]),
+                source="okp",
+                metadata=metadata,
+            ),
+            document=KnowledgeDocument(
+                url=citation,
+                title=doc["title"],
+                id=str(doc["doc_id"]),
+                source="okp",
+                metadata=metadata,
+            ),
             score=float(doc["score"]),
-            id=str(doc["id"]),
-            source=citation,
-            metadata=metadata,
         )
 
     def _citation(self, doc: dict[str, Any]) -> str | None:
