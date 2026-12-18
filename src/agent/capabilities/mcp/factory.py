@@ -17,6 +17,7 @@ from agent.types.errors.mcp import (
 )
 from agent.types.settings import MCPSettings
 from log import get_logger
+from utils.mcp.mcp_headers import ensure_bearer_prefix
 
 logger = get_logger(__name__)
 
@@ -32,9 +33,10 @@ def _process_headers(
         headers: HTTP headers configured for the MCP server.
 
     Returns:
-        The Authorization header value and the remaining headers. The value is
-        ``None`` when no Authorization header is present. Remaining headers are
-        ``None`` when none are left.
+        The Authorization header value (with a Bearer scheme when present)
+        and the remaining headers. The value is ``None`` when no
+        Authorization header is present. Remaining headers are ``None``
+        when none are left.
 
     """
     if not headers:
@@ -45,7 +47,7 @@ def _process_headers(
 
     for name, value in headers.items():
         if name.lower() == _AUTHORIZATION_HEADER.lower():
-            authorization_token = value
+            authorization_token = ensure_bearer_prefix(value)
         else:
             remaining_headers[name] = value
 
