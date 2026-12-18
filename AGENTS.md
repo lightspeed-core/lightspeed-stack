@@ -60,7 +60,7 @@ src/
 │   │   ├── mcp_servers.py                        # Handler for REST API calls to dynamically manage MCP servers
 │   │   ├── metrics.py                            # Handler for REST API call to provide metrics
 │   │   ├── models.py                             # Handler for REST API call to list available models
-│   │   ├── prompts.py                            # Handler for REST API calls to manage OGX stored prompt templates
+│   │   ├── local_prompts.py                      # Handler for REST API calls to manage locally stored prompt templates
 │   │   ├── providers.py                          # Handler for REST API calls to list and retrieve available providers
 │   │   ├── query.py                              # Handler for REST API call to provide answer to query using Response API
 │   │   ├── rags.py                               # Handler for REST API calls to list and retrieve available RAGs
