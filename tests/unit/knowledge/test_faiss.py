@@ -1,3 +1,4 @@
+# pylint: disable=too-many-lines
 """Unit tests for knowledge.sources.faiss."""
 
 import base64
@@ -21,8 +22,9 @@ from pydantic_ai.embeddings import (
 from pydantic_ai.embeddings.result import EmbedInputType
 
 import constants
+from knowledge.errors import VectorStoreReadOnlyError
 from knowledge.sources.faiss import FaissKnowledgeSource, FaissVectorStore
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from models.config import (
     ByokConfiguration,
     RagConfiguration,
@@ -877,3 +879,322 @@ class TestFaissKnowledgeSourceFromRagConfiguration:
 
         with pytest.raises(ValueError, match="db_path"):
             FaissKnowledgeSource.from_rag_configuration(rag, store)
+
+
+def _chunks_unless_blank(document: KnowledgeDocument) -> list[KnowledgeChunk]:
+    """Return one chunk, or nothing when `document` is blank.
+
+    Args:
+        document: Document being added.
+
+    Returns:
+        No chunks when the content is whitespace. Otherwise one chunk.
+
+    """
+    if not document.content.strip():
+        return []
+    return _single_chunk(document)
+
+
+def _single_chunk(document: KnowledgeDocument) -> list[KnowledgeChunk]:
+    """Return one chunk for `document` without running Docling.
+
+    Args:
+        document: Document being added.
+
+    Returns:
+        A single chunk whose text is the document content.
+
+    """
+    return [
+        KnowledgeChunk(
+            content=document.content,
+            id=f"{document.id}-chunk",
+            source=document.source,
+            metadata={"document_id": document.id},
+        )
+    ]
+
+
+def _two_chunks(document: KnowledgeDocument) -> list[KnowledgeChunk]:
+    """Return two chunks for `document` without running Docling.
+
+    Args:
+        document: Document being added.
+
+    Returns:
+        Two chunks that share `document`'s source.
+
+    """
+    return [
+        KnowledgeChunk(
+            content="part-one",
+            id=f"{document.id}-1",
+            source=document.source,
+            metadata={"document_id": document.id},
+        ),
+        KnowledgeChunk(
+            content="part-two",
+            id=f"{document.id}-2",
+            source=document.source,
+            metadata={"document_id": document.id},
+        ),
+    ]
+
+
+def _read_payload(path: Path, vector_store_id: str) -> dict[str, Any]:
+    """Return the JSON object stored for one Faiss vector store.
+
+    Args:
+        path: sqlite-faiss file.
+        vector_store_id: Store id whose v3 row to read.
+
+    Returns:
+        The decoded kvstore value.
+
+    """
+    connection = sqlite3.connect(path)
+    try:
+        row = connection.execute(
+            "SELECT value FROM kvstore WHERE key = ?",
+            (_faiss_key(vector_store_id),),
+        ).fetchone()
+    finally:
+        connection.close()
+    assert row is not None
+    payload = json.loads(row[0])
+    assert isinstance(payload, dict)
+    return payload
+
+
+def _document() -> KnowledgeDocument:
+    """Build one document for write tests.
+
+    Returns:
+        A document with a stable id, source, and metadata.
+
+    """
+    return KnowledgeDocument(
+        content="# Notes\n\nBody",
+        source="notes.md",
+        id="file-1",
+        metadata={"kind": "upload"},
+    )
+
+
+class TestFaissVectorStoreDocuments:
+    """Tests for adding and removing documents in a Faiss store."""
+
+    @pytest.mark.asyncio
+    async def test_add_document_is_searchable_and_reloads(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An added document is searchable in this process and after reload."""
+        path = tmp_path / "docs.db"
+        _write_store(path, _STORE_ID, [], {}, dimension=2)
+        monkeypatch.setattr("knowledge.sources.faiss.chunk_document", _single_chunk)
+        embedder, model = _embedder()
+        store = FaissVectorStore(path, _STORE_ID, embedder=embedder)
+        document = _document()
+
+        await store.add_document(document)
+
+        assert model.inputs == ["# Notes\n\nBody"]
+        matches = await store.search([[1.0, 1.0]], limit=1)
+        assert matches == [
+            KnowledgeMatch(
+                content="# Notes\n\nBody",
+                score=pytest.approx(1.0),
+                id="file-1-chunk",
+                source="notes.md",
+                metadata={"document_id": "file-1"},
+            )
+        ]
+
+        reloaded = FaissVectorStore(path, _STORE_ID)
+        reloaded_matches = await reloaded.search([[1.0, 1.0]], limit=1)
+        assert reloaded_matches == matches
+
+        stored = json.loads(_read_payload(path, _STORE_ID)["chunk_by_index"]["0"])
+        assert stored["chunk_id"] == "file-1-chunk"
+        assert stored["source"] == "notes.md"
+        assert stored["content"] == "# Notes\n\nBody"
+        assert stored["metadata"] == {"document_id": "file-1"}
+
+    @pytest.mark.asyncio
+    async def test_remove_document_drops_its_chunks_and_keeps_neighbors(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Removing a document deletes every chunk of it and renumbers the rest."""
+        path = tmp_path / "neighbors.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[0.0, 0.0]],
+            {
+                0: {
+                    "content": "stay",
+                    "chunk_id": "stay",
+                    "metadata": {"document_id": "stay-doc"},
+                }
+            },
+        )
+        monkeypatch.setattr("knowledge.sources.faiss.chunk_document", _two_chunks)
+        store = FaissVectorStore(path, _STORE_ID, embedder=_embedder()[0])
+
+        await store.add_document(_document())
+
+        original = json.loads(_read_payload(path, _STORE_ID)["chunk_by_index"]["0"])
+        assert original["chunk_id"] == "stay"
+        assert original["metadata"]["document_id"] == "stay-doc"
+
+        removed = await store.remove_document("file-1")
+        missing = await store.remove_document("file-1")
+
+        assert removed
+        assert not missing
+        matches = await store.search([[1.0, 1.0], [0.0, 0.0]], limit=3)
+        assert [match.id for match in matches] == ["stay"]
+        kept = json.loads(_read_payload(path, _STORE_ID)["chunk_by_index"]["0"])
+        assert kept["chunk_id"] == "stay"
+        assert kept["metadata"]["document_id"] == "stay-doc"
+
+        assert await store.remove_document("stay-doc")
+        assert await store.search([[0.0, 0.0]], limit=3) == []
+        assert _read_payload(path, _STORE_ID)["chunk_by_index"] == {}
+        reloaded = FaissVectorStore(path, _STORE_ID)
+        assert await reloaded.search([[1.0, 1.0]], limit=3) == []
+
+    @pytest.mark.asyncio
+    async def test_remove_renumbers_chunks_that_follow_the_deleted_row(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A chunk that sat after a deleted row is still returned after reload."""
+        path = tmp_path / "renumber.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[0.0, 0.0]],
+            {
+                0: {
+                    "content": "stay",
+                    "chunk_id": "stay",
+                    "metadata": {"document_id": "stay-doc"},
+                }
+            },
+        )
+        monkeypatch.setattr("knowledge.sources.faiss.chunk_document", _single_chunk)
+        store = FaissVectorStore(path, _STORE_ID, embedder=_embedder()[0])
+        await store.add_document(_document())
+
+        assert await store.remove_document("stay-doc")
+
+        matches = await store.search([[1.0, 1.0]], limit=2)
+        assert [match.id for match in matches] == ["file-1-chunk"]
+        reloaded = FaissVectorStore(path, _STORE_ID)
+        reloaded_matches = await reloaded.search([[1.0, 1.0]], limit=2)
+        assert [match.id for match in reloaded_matches] == ["file-1-chunk"]
+        assert reloaded_matches[0].source == "notes.md"
+
+    @pytest.mark.asyncio
+    async def test_blank_document_does_not_embed_or_write(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Whitespace content does not call the embedder or rewrite the index."""
+        path = tmp_path / "blank.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[1.0, 0.0]],
+            {0: {"content": "stay", "chunk_id": "stay"}},
+        )
+        before = _read_payload(path, _STORE_ID)
+        monkeypatch.setattr(
+            "knowledge.sources.faiss.chunk_document", _chunks_unless_blank
+        )
+        embedder, model = _embedder()
+        store = FaissVectorStore(path, _STORE_ID, embedder=embedder)
+
+        await store.add_document(KnowledgeDocument(content="  \n", id="blank"))
+
+        assert not model.inputs
+        assert _read_payload(path, _STORE_ID) == before
+        matches = await store.search([[1.0, 0.0]], limit=1)
+        assert [match.id for match in matches] == ["stay"]
+
+    @pytest.mark.asyncio
+    async def test_add_without_embedder_raises(self, tmp_path: Path) -> None:
+        """A store built for search does not accept documents."""
+        path = tmp_path / "readonly.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[1.0, 0.0]],
+            {0: {"content": "stay", "chunk_id": "stay"}},
+        )
+        before = _read_payload(path, _STORE_ID)
+        store = FaissVectorStore(path, _STORE_ID)
+
+        with pytest.raises(VectorStoreReadOnlyError, match="FaissVectorStore") as exc:
+            await store.add_document(_document())
+
+        assert exc.value.store == "FaissVectorStore"
+        assert _read_payload(path, _STORE_ID) == before
+
+    @pytest.mark.asyncio
+    async def test_failed_write_keeps_the_previous_index(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A sqlite write failure leaves the in-memory index and the file unchanged."""
+        path = tmp_path / "failed.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[1.0, 0.0]],
+            {0: {"content": "stay", "chunk_id": "stay"}},
+        )
+        before = _read_payload(path, _STORE_ID)
+        monkeypatch.setattr("knowledge.sources.faiss.chunk_document", _single_chunk)
+
+        def _fail_save(*_args: object, **_kwargs: object) -> None:
+            """Refuse to rewrite the kvstore row."""
+            raise OSError("disk full")
+
+        monkeypatch.setattr("knowledge.sources.faiss._save_store", _fail_save)
+        store = FaissVectorStore(path, _STORE_ID, embedder=_embedder()[0])
+
+        with pytest.raises(OSError, match="disk full"):
+            await store.add_document(_document())
+
+        assert _read_payload(path, _STORE_ID) == before
+        matches = await store.search([[1.0, 0.0]], limit=2)
+        assert [match.id for match in matches] == ["stay"]
+
+    @pytest.mark.asyncio
+    async def test_source_add_and_remove_document(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The knowledge source writes and deletes through its Faiss store."""
+        path = tmp_path / "source.db"
+        _write_store(
+            path,
+            _STORE_ID,
+            [[1.0, 1.0], [0.0, 0.0]],
+            {
+                0: {"content": "near", "chunk_id": "near-id"},
+                1: {"content": "far", "chunk_id": "far-id"},
+            },
+        )
+        monkeypatch.setattr("knowledge.sources.faiss.chunk_document", _single_chunk)
+        embedder, model = _embedder()
+        source = FaissKnowledgeSource("docs", path, _STORE_ID, embedder)
+
+        await source.add_document(_document())
+        added = await source.search("where is the note?")
+        assert model.inputs[0] == "# Notes\n\nBody"
+        assert "file-1-chunk" in {match.id for match in added}
+
+        assert await source.remove_document("file-1")
+        assert not await source.remove_document("file-1")
+        remaining = await source.search("where is the note?")
+        assert {match.id for match in remaining} == {"near-id", "far-id"}
