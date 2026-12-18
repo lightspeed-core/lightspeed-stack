@@ -5,6 +5,7 @@ from typing import Any, Optional
 
 from fastapi import BackgroundTasks, Request
 from opentelemetry import trace
+from pydantic_ai import CancellationToken
 from pydantic_ai.messages import TextContent
 
 from agent.types.settings import AgentSettings
@@ -33,6 +34,7 @@ from utils.otel_tracing import (
 from utils.query import validate_model_provider_override
 from utils.quota_utils import check_tokens_available
 from utils.rh_identity import get_rh_identity_context
+from utils.stream_interrupts import register_stream
 
 _USER_AGENT_MAX_LENGTH = 128
 
@@ -130,7 +132,7 @@ def want_topic_summary(responses_request: ResponsesRequest) -> bool:
     )
 
 
-async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     request: Request,
     responses_request: ResponsesRequest,
     auth: AuthTuple,
@@ -189,6 +191,18 @@ async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional
         ),
     )
 
+    # A streaming run can be interrupted through the interrupt endpoint under
+    # its response id (LCORE-4767): register it before the first event goes
+    # out, so an interrupt sent as soon as the client sees response.created
+    # finds it. The token cancels the pydantic-ai run only; the stream still
+    # ends with response.incomplete.
+    cancellation_token: Optional[CancellationToken] = None
+    if responses_request.stream:
+        cancellation_token = CancellationToken()
+        register_stream(
+            resolved.run_id, user_id, cancellation_token, resolved.conversation_id
+        )
+
     settings_request = responses_request.model_copy(deep=True)
     if resolved.conversation_id is not None:
         settings_request.conversation = resolved.conversation_id
@@ -210,6 +224,7 @@ async def prepare_run(  # pylint: disable=too-many-arguments,too-many-positional
         background_tasks=background_tasks,
         rh_identity_context=get_rh_identity_context(request),
         user_agent=user_agent(request),
+        cancellation_token=cancellation_token,
         input_text=query_text,
         root_span=root_span,
         rendered_prompt=render_prompt(settings_request.prompt),

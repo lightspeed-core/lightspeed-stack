@@ -18,6 +18,7 @@ from responses.handler.finalize import finalize_run
 from responses.handler.outcome import on_run_error, on_run_success
 from responses.handler.types import PreparedResponsesRun, ResponsesAgentRun
 from responses.models import ResponseObject
+from utils.stream_interrupts import deregister_stream
 
 _DONE_CHUNK = "data: [DONE]\n\n"
 
@@ -42,6 +43,9 @@ def stream_kwargs(
         "deps": run.accumulator.deps,
         "usage_limits": prepared.settings.model_settings.to_usage_limits(),
         "instructions": prepared.rendered_prompt,
+        # The interrupt endpoint cancels this token (LCORE-4767); None for
+        # stream: false, which is also the pydantic-ai default.
+        "cancellation_token": prepared.cancellation_token,
     }
 
 
@@ -64,6 +68,35 @@ def native_events(
     )
 
 
+async def observe_streaming_turn(
+    prepared: PreparedResponsesRun,
+    run: ResponsesAgentRun,
+    events: AsyncIterator[NativeEvent],
+) -> AsyncIterator[NativeEvent]:
+    """Observe the turn as ``observe_turn`` does, and deregister the run at the end.
+
+    A streaming run is registered in the interrupt registry under its
+    response id by ``prepare_run``. The entry goes when the native iterator
+    finishes, whatever the way: success, cancellation or error (LCORE-4767).
+    A later interrupt for the same id then finds nothing, as it should.
+
+    Args:
+        prepared: Resolved state for the run.
+        run: In-flight agent run whose accumulator is filled.
+        events: Native run_stream_events iterator.
+
+    Yields:
+        The same native events, unchanged.
+
+    """
+    try:
+        async for event in observe_turn(prepared, run, events):
+            yield event
+    finally:
+        if prepared.cancellation_token is not None:
+            deregister_stream(prepared.resolved.run_id)
+
+
 async def stream_trailer(
     _prepared: PreparedResponsesRun, _run: ResponsesAgentRun
 ) -> AsyncIterator[str]:
@@ -82,7 +115,7 @@ async def stream_response(prepared: PreparedResponsesRun) -> StreamingResponse:
         prepared,
         start=start_run,
         native_events=native_events,
-        observe=observe_turn,
+        observe=observe_streaming_turn,
         finalize=finalize_run,
         trailer=stream_trailer,
         on_error=on_run_error,
