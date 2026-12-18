@@ -49,21 +49,17 @@ class AgentRunDeps(BaseModel):
 
 def public_context_status(
     pre_agent: ContextStatus, run: AgentRunContextStatus
-) -> ContextStatus:
-    """Combine the pre-agent and the agent-run compaction outcomes for the API.
+) -> AgentRunContextStatus:
+    """Combine pre-agent and in-run compaction for the query wire field.
 
-    While both compaction paths exist, a turn is ``"summarized"`` when the
-    pre-agent compaction served it in compacted mode or when the agent run's
-    compaction changed the history (LCORE-4694); otherwise ``"full"``.
-
-    Parameters:
-        pre_agent: The status the pre-agent compaction reported for the turn.
-        run: The status the agent run's deps hold after the run.
+    Args:
+        pre_agent: Status reported by pre-agent conversation compaction.
+        run: Status recorded on the agent run after inference.
 
     Returns:
-        The value of the public ``context_status`` field.
+        full when neither path compacted history; compacted when either did.
 
     """
     if pre_agent == "summarized" or run == "compacted":
-        return "summarized"
+        return "compacted"
     return "full"

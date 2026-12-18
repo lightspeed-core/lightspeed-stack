@@ -188,8 +188,8 @@ class TestQueryEndpointHandler:
         ("compacted", "run_status", "expected_status"),
         [
             (False, "full", "full"),
-            (True, "full", "summarized"),
-            (False, "compacted", "summarized"),
+            (True, "full", "compacted"),
+            (False, "compacted", "compacted"),
         ],
     )
     async def test_query_reports_context_status(  # pylint: disable=too-many-arguments,too-many-positional-arguments

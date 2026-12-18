@@ -7,11 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from models.api.responses.error import AbstractErrorResponse
 from models.common import (
-    ContextStatus,
     ReferencedDocument,
     ToolCallSummary,
     ToolResultSummary,
 )
+from models.common.agents.run_deps import AgentRunContextStatus
 
 
 class StreamPayloadBase(BaseModel):
@@ -61,7 +61,7 @@ class EndEventData(BaseModel):
 
     referenced_documents: list[ReferencedDocument]
     truncated: Optional[bool]
-    context_status: ContextStatus = "full"
+    context_status: AgentRunContextStatus = "full"
     input_tokens: int
     output_tokens: int
 
@@ -191,7 +191,7 @@ class EndStreamPayload(StreamPayloadBase):
         cls,
         *,
         referenced_documents: list[ReferencedDocument],
-        context_status: ContextStatus,
+        context_status: AgentRunContextStatus,
         input_tokens: int,
         output_tokens: int,
         available_quotas: dict[str, int],

@@ -450,12 +450,12 @@ async def generate_agent_response(  # pylint: disable=too-many-statements
     )
     # The agent run's own compaction (LCORE-4694) counts as much as the
     # pre-agent one; the stream has ended, so the artifacts hold the run's deps.
-    context_status = public_context_status(
+    wire_context_status = public_context_status(
         context_status, artifacts.run_context_status()
     )
     end_payload = EndStreamPayload.create(
         referenced_documents=turn_summary.referenced_documents,
-        context_status=context_status,
+        context_status=wire_context_status,
         input_tokens=reported_usage.input_tokens,
         output_tokens=reported_usage.output_tokens,
         available_quotas=available_quotas,
@@ -483,7 +483,7 @@ async def generate_agent_response(  # pylint: disable=too-many-statements
         root_span_turn_attributes(
             turn_summary,
             context.conversation_id,
-            context_status == "summarized",
+            wire_context_status == "compacted",
         ),
     )
     add_span_event(root_span, SpanEvents.LLM_RESPONSE_COMPLETED)

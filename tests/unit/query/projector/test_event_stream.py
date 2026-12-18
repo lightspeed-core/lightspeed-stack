@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from typing import Any, Optional
 
 import pytest
+from fastapi import HTTPException
 from pydantic_ai import AgentRunError, AgentRunResultEvent
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import (
@@ -499,7 +500,7 @@ async def test_success_end_carries_context_quotas_and_usage(
     end_event = _events_named(events, "end")[0]
     assert end_event["available_quotas"] == {"daily": 3}
     end_body = end_event["data"]
-    assert end_body["context_status"] == "summarized"
+    assert end_body["context_status"] == "compacted"
     assert end_body["input_tokens"] == 3
     assert end_body["output_tokens"] == 2
 
@@ -699,46 +700,48 @@ async def test_consume_without_run_result_keeps_partial_text_and_no_usage() -> N
 
 @pytest.mark.usefixtures("patch_usage")
 @pytest.mark.asyncio
-async def test_consume_non_success_finish_skips_usage_on_summary(
+async def test_consume_non_success_finish_raises_http_exception(
     mocker: MockerFixture,
 ) -> None:
-    """Non-stop finishes through consume do not attach success usage."""
-    summary = await _stream().consume(
-        _events(
-            [
-                AgentRunResultEvent(
-                    result=_run_result(
-                        mocker, content="", finish_reason="content_filter"
+    """Buffered consume fails like legacy /query on non-success finish reasons."""
+    with pytest.raises(HTTPException) as exc_info:
+        await _stream().consume(
+            _events(
+                [
+                    AgentRunResultEvent(
+                        result=_run_result(
+                            mocker, content="", finish_reason="content_filter"
+                        )
                     )
-                )
-            ]
+                ]
+            )
         )
-    )
-    assert summary.token_usage.input_tokens == 0
-    assert summary.token_usage.output_tokens == 0
+    assert exc_info.value.status_code == 500
 
 
 @pytest.mark.usefixtures("patch_usage")
 @pytest.mark.asyncio
-async def test_consume_content_filter_sets_refusal_on_summary(
+async def test_consume_content_filter_raises_after_turn_summary_built(
     mocker: MockerFixture,
 ) -> None:
-    """Wire llm_response matches turn_complete refusal text for content filters."""
-    summary = await _stream().consume(
-        _events(
-            [
-                AgentRunResultEvent(
-                    result=_run_result(
-                        mocker,
-                        content="",
-                        finish_reason="content_filter",
-                        provider_details={"refusal_response": "Policy block."},
+    """Refusal text is on the summary, but buffered consume still raises HTTP error."""
+    stream = _stream()
+    with pytest.raises(HTTPException):
+        await stream.consume(
+            _events(
+                [
+                    AgentRunResultEvent(
+                        result=_run_result(
+                            mocker,
+                            content="",
+                            finish_reason="content_filter",
+                            provider_details={"refusal_response": "Policy block."},
+                        )
                     )
-                )
-            ]
+                ]
+            )
         )
-    )
-    assert summary.llm_response == "Policy block."
+    assert stream.summary.llm_response == "Policy block."
 
 
 @pytest.mark.usefixtures("patch_usage")

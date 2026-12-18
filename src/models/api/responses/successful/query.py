@@ -8,8 +8,8 @@ from pydantic_core import SchemaError
 from constants import MEDIA_TYPE_EVENT_STREAM
 from models.api.responses.constants import SUCCESSFUL_RESPONSE_DESCRIPTION
 from models.api.responses.successful.bases import AbstractSuccessfulResponse
+from models.common.agents import AgentRunContextStatus
 from models.common.turn_summary import (
-    ContextStatus,
     RAGChunk,
     ReferencedDocument,
     ToolCallSummary,
@@ -29,8 +29,8 @@ class QueryResponse(AbstractSuccessfulResponse):
         tool_calls: List of tool calls made during response generation.
         tool_results: List of tool results.
         truncated: Whether conversation history was truncated.
-        context_status: Whether the conversation context was sent in full
-            ("full") or older turns were replaced by a summary ("summarized").
+        context_status: Whether agent message history for this run was full or
+            compacted before inference.
         input_tokens: Number of tokens sent to LLM.
         output_tokens: Number of tokens received from LLM.
         available_quotas: Quota available as measured by all configured quota limiters.
@@ -75,11 +75,13 @@ class QueryResponse(AbstractSuccessfulResponse):
         examples=[False, True],
     )
 
-    context_status: ContextStatus = Field(
+    context_status: AgentRunContextStatus = Field(
         "full",
-        description='Context status: "full" (no compaction) or '
-        '"summarized" (older turns replaced by a summary)',
-        examples=["full", "summarized"],
+        description=(
+            "Whether agent history for this run was sent in full or compacted "
+            "into a summary of older turns."
+        ),
+        examples=["full", "compacted"],
     )
 
     input_tokens: int = Field(

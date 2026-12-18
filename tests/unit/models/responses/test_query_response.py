@@ -39,16 +39,16 @@ class TestQueryResponse:
         qr = QueryResponse(response="LLM answer")  # type: ignore[call-arg]
         assert qr.context_status == "full"
 
-    def test_context_status_summarized(self) -> None:
-        """Test that context_status accepts the "summarized" value."""
+    def test_context_status_compacted(self) -> None:
+        """Test that context_status accepts the compacted value."""
         qr = QueryResponse(  # type: ignore[call-arg]
             response="LLM answer",
-            context_status="summarized",
+            context_status="compacted",
         )
-        assert qr.context_status == "summarized"
+        assert qr.context_status == "compacted"
 
     def test_context_status_rejects_unknown_value(self) -> None:
-        """Test that context_status rejects values outside full/summarized."""
+        """Test that context_status rejects values outside full and compacted."""
         with pytest.raises(ValidationError):
             QueryResponse(  # type: ignore[call-arg]
                 response="LLM answer",
