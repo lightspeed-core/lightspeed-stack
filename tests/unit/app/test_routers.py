@@ -18,14 +18,14 @@ from app.endpoints import (
     feedback,
     health,
     info,
+    local_prompts,
     mcp_auth,
     mcp_servers,
     metrics,
     models_registry,
-    prompts,
     query,
     rags_v1,
-    responses,
+    responses_loop,
     rlsapi_v1,
     root,
     saved_prompts,
@@ -137,7 +137,7 @@ def test_include_routers() -> None:
     assert mcp_servers.router in app.get_routers()
     assert shields.router in app.get_routers()
     assert skills.router in app.get_routers()
-    assert prompts.router in app.get_routers()
+    assert local_prompts.router in app.get_routers()
     assert rags_v1.router in app.get_routers()
     assert saved_prompts.router in app.get_routers()
     assert query.router in app.get_routers()
@@ -153,7 +153,7 @@ def test_include_routers() -> None:
     assert rlsapi_v1.router in app.get_routers()
     assert a2a.router in app.get_routers()
     assert stream_interrupt.router in app.get_routers()
-    assert responses.router in app.get_routers()
+    assert responses_loop.router in app.get_routers()
     assert vector_stores.router in app.get_routers()
 
 
@@ -180,7 +180,7 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(mcp_servers.router) == "/v1"
     assert app.get_router_prefix(shields.router) == "/v1"
     assert app.get_router_prefix(skills.router) == "/v1"
-    assert app.get_router_prefix(prompts.router) == "/v1"
+    assert app.get_router_prefix(local_prompts.router) == "/v1"
     assert app.get_router_prefix(saved_prompts.router) == "/v1"
     assert app.get_router_prefix(rags_v1.router) == "/v1"
     assert app.get_router_prefix(query.router) == "/v1"
@@ -196,5 +196,5 @@ def test_check_prefixes() -> None:
     assert app.get_router_prefix(rlsapi_v1.router) == "/v1"
     assert app.get_router_prefix(a2a.router) == ""
     assert app.get_router_prefix(stream_interrupt.router) == "/v1"
-    assert app.get_router_prefix(responses.router) == "/v1"
+    assert app.get_router_prefix(responses_loop.router) == "/v1"
     assert app.get_router_prefix(vector_stores.router) == "/v1"

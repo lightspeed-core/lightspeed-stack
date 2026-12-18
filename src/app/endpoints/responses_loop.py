@@ -43,7 +43,7 @@ responses_route_responses: Responses = {
         examples=["endpoint", "conversation read", "model override"]
     ),
     404: NotFoundResponse.openapi_response(
-        examples=["model", "conversation", "provider", "prompt", "response"]
+        examples=["model", "conversation", "provider", "prompt", "response", "rag"]
     ),
     409: ConflictResponse.openapi_response(
         examples=["mcp tool conflict", "file search conflict"]
@@ -75,7 +75,6 @@ async def responses_loop_endpoint_handler(
 
     Processes a POST request through a per-request agent and OpenResponses
     projector. Streaming and non-streaming share the same agent execution flow.
-    This router is not mounted in the application yet.
 
     Returns:
         ResponseObject: Completed OpenResponses body (non-streaming).

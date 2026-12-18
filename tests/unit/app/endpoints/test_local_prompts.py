@@ -1,4 +1,4 @@
-"""Unit tests for the local_prompts REST API handlers (not mounted yet)."""
+"""Unit tests for the local_prompts REST API handlers."""
 
 from typing import Any
 

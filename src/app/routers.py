@@ -12,15 +12,15 @@ from app.endpoints import (
     feedback,
     health,
     info,
+    local_prompts,
     mcp_auth,
     mcp_servers,
     metrics,
     models_registry,
-    prompts,
     # Query endpoints for Response API support
     query,
     rags_v1,
-    responses,
+    responses_loop,
     # RHEL Lightspeed rlsapi v1 compatibility
     rlsapi_v1,
     root,
@@ -58,8 +58,8 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(mcp_servers.router, prefix="/v1")
     app.include_router(shields.router, prefix="/v1")
     app.include_router(skills.router, prefix="/v1")
-    app.include_router(prompts.router, prefix="/v1")
     app.include_router(rags_v1.router, prefix="/v1")
+    app.include_router(local_prompts.router, prefix="/v1")
     app.include_router(vector_stores.router, prefix="/v1")
     # Query endpoints
     app.include_router(query.router, prefix="/v1")
@@ -70,7 +70,7 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(feedback.router, prefix="/v1")
     app.include_router(conversations_v2.router, prefix="/v2")
     app.include_router(conversations_v3.router, prefix="/v3")
-    app.include_router(responses.router, prefix="/v1")
+    app.include_router(responses_loop.router, prefix="/v1")
     # RHEL Lightspeed rlsapi v1 compatibility - stateless CLA (Command Line Assistant) endpoint
     app.include_router(rlsapi_v1.router, prefix="/v1")
 
