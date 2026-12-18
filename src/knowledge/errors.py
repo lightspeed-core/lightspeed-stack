@@ -5,7 +5,7 @@ class KnowledgeError(Exception):
     """Base class for knowledge errors translated at the HTTP boundary."""
 
 
-class DuplicateKnowledgeSourceError(Exception):
+class DuplicateKnowledgeSourceError(KnowledgeError):
     """Raised when a knowledge source name is already registered."""
 
     def __init__(self, name: str) -> None:
@@ -30,4 +30,18 @@ class KnowledgeSourceNotFoundError(KnowledgeError):
 
         """
         super().__init__(f"Knowledge source {name!r} is not registered")
+        self.name = name
+
+
+class KnowledgeSourceNotDynamicError(KnowledgeError):
+    """Raised when register or unregister is used on a static knowledge source."""
+
+    def __init__(self, name: str) -> None:
+        """Initialize with the static source name.
+
+        Args:
+            name: Knowledge source name that is not dynamic.
+
+        """
+        super().__init__(f"Knowledge source {name!r} is not dynamic")
         self.name = name
