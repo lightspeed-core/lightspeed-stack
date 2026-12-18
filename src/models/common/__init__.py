@@ -1,5 +1,6 @@
 """Shared Pydantic models and types used across API layers."""
 
+from models.common.a2a import A2AEvidence, A2AEvidenceDocument
 from models.common.conversation import (
     ConversationData,
     ConversationDetails,
@@ -41,6 +42,8 @@ from models.common.turn_summary import (
 )
 
 __all__ = [
+    "A2AEvidence",
+    "A2AEvidenceDocument",
     "Attachment",
     "CatalogModel",
     "CatalogShield",
