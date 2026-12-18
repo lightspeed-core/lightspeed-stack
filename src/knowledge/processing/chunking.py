@@ -24,7 +24,8 @@ def chunk_document(
     ``document.content`` is treated as Markdown. Each returned chunk's
     ``content`` is the context-enriched text from
     :meth:`~docling_core.transforms.chunker.base.BaseChunker.contextualize`,
-    which is what should be embedded. ``source`` is the document URL.
+    which is what should be embedded. ``source`` is the document source.
+    ``metadata`` records the document id and the document's metadata.
 
     Args:
         document: Source document whose content is Markdown.
@@ -55,8 +56,12 @@ def chunk_document(
         chunks.append(
             KnowledgeChunk(
                 content=active_chunker.contextualize(chunk),
-                source=document.url,
+                source=document.source,
                 id=str(uuid.uuid4()),
+                metadata={
+                    "document_id": document.id,
+                    "document_metadata": document.metadata,
+                },
             )
         )
     return chunks

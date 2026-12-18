@@ -74,11 +74,29 @@ class _FakeEmbedder:  # pylint: disable=too-few-public-methods
         return _Result()
 
 
+def test_knowledge_document_carries_source_and_metadata() -> None:
+    """A document cites an optional source and keeps its own metadata."""
+    document = KnowledgeDocument(
+        content="body",
+        source="notes.md",
+        id="file-1",
+        metadata={"kind": "upload"},
+    )
+    assert document.source == "notes.md"
+    assert document.metadata == {"kind": "upload"}
+
+    first = KnowledgeDocument(content="one")
+    second = KnowledgeDocument(content="two")
+    assert first.source is None
+    assert first.metadata == {}
+    assert first.metadata is not second.metadata
+
+
 def test_blank_document_returns_no_chunks() -> None:
     """Whitespace-only content does not call the converter."""
     converter = _FakeConverter()
     chunks = chunk_document(
-        KnowledgeDocument(content="  \n", url="notes.md", id="file-1"),
+        KnowledgeDocument(content="  \n", source="notes.md", id="file-1"),
         converter=converter,  # type: ignore[arg-type]
         chunker=_FakeChunker(),  # type: ignore[arg-type]
     )
@@ -87,16 +105,31 @@ def test_blank_document_returns_no_chunks() -> None:
 
 
 def test_chunk_document_uses_contextualized_markdown() -> None:
-    """Chunk text is the contextualized form and cites the document URL."""
+    """Chunk text is contextualized and keeps the document source and metadata."""
     converter = _FakeConverter()
     chunks = chunk_document(
-        KnowledgeDocument(content="# Title\n\nBody", url="notes.md", id="file-1"),
+        KnowledgeDocument(
+            content="# Title\n\nBody",
+            source="notes.md",
+            id="file-1",
+            metadata={"kind": "upload"},
+        ),
         converter=converter,  # type: ignore[arg-type]
         chunker=_FakeChunker(),  # type: ignore[arg-type]
     )
     assert converter.calls == [("# Title\n\nBody", "file-1")]
     assert [chunk.content for chunk in chunks] == ["context: one", "context: two"]
     assert [chunk.source for chunk in chunks] == ["notes.md", "notes.md"]
+    assert [chunk.metadata for chunk in chunks] == [
+        {
+            "document_id": "file-1",
+            "document_metadata": {"kind": "upload"},
+        },
+        {
+            "document_id": "file-1",
+            "document_metadata": {"kind": "upload"},
+        },
+    ]
     assert chunks[0].id != chunks[1].id
 
 

@@ -45,3 +45,17 @@ class KnowledgeSourceNotDynamicError(KnowledgeError):
         """
         super().__init__(f"Knowledge source {name!r} is not dynamic")
         self.name = name
+
+
+class VectorStoreReadOnlyError(KnowledgeError):
+    """Raised when a vector store does not accept document writes."""
+
+    def __init__(self, store: str) -> None:
+        """Initialize with the store that refused the write.
+
+        Args:
+            store: Store type or id that is read-only.
+
+        """
+        super().__init__(f"{store} does not accept document writes")
+        self.store = store

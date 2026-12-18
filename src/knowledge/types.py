@@ -51,11 +51,14 @@ class KnowledgeDocument:
     content: str
     """Document text, treated as Markdown."""
 
-    url: str
-    """Citation string, usually the upload filename."""
+    source: Optional[str] = None
+    """The document's source."""
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     """Unique identifier for this document."""
+
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+    """Optional backend-specific metadata carried alongside the document."""
 
 
 @dataclass(frozen=True)

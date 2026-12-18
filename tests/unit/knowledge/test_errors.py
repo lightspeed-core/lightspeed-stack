@@ -1,10 +1,11 @@
-"""Unit tests for knowledge registry errors."""
+"""Unit tests for knowledge errors."""
 
 from knowledge.errors import (
     DuplicateKnowledgeSourceError,
     KnowledgeError,
     KnowledgeSourceNotDynamicError,
     KnowledgeSourceNotFoundError,
+    VectorStoreReadOnlyError,
 )
 
 
@@ -21,6 +22,17 @@ def test_knowledge_source_not_dynamic_inherits_knowledge_error() -> None:
     assert "docs-rag" in str(error)
 
 
-def test_duplicate_source_error_is_not_a_knowledge_error() -> None:
-    """Startup registration collisions stay outside HTTP-mapped errors."""
-    assert not issubclass(DuplicateKnowledgeSourceError, KnowledgeError)
+def test_vector_store_read_only_error_inherits_knowledge_error() -> None:
+    """A write against a read-only store is a knowledge error."""
+    error = VectorStoreReadOnlyError("FaissVectorStore")
+    assert isinstance(error, KnowledgeError)
+    assert error.store == "FaissVectorStore"
+    assert str(error) == "FaissVectorStore does not accept document writes"
+
+
+def test_duplicate_source_error_inherits_knowledge_error() -> None:
+    """A repeated source name is a knowledge error."""
+    error = DuplicateKnowledgeSourceError("docs-rag")
+    assert isinstance(error, KnowledgeError)
+    assert error.name == "docs-rag"
+    assert "docs-rag" in str(error)
