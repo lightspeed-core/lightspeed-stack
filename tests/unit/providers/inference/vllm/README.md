@@ -4,6 +4,10 @@
 
 Unit tests for the vLLM inference provider.
 
+## [test_auth.py](test_auth.py)
+
+Unit tests for the vLLM OAuth2 auth layer.
+
 ## [test_provider.py](test_provider.py)
 
 Unit tests for the vLLM inference provider.

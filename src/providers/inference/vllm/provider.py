@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx2
 from openai import APIError
 from pydantic_ai.embeddings import EmbeddingModel
 from pydantic_ai.embeddings.openai import OpenAIEmbeddingModel
@@ -19,6 +20,7 @@ from providers.inference.model_type_inference import (
     infer_model_type_from_pai_known_names,
 )
 from providers.inference.types import ModelType
+from providers.inference.vllm.auth import OAuthClientCredentialsAuth
 
 
 class VllmInferenceProvider(
@@ -29,12 +31,24 @@ class VllmInferenceProvider(
     def _build_provider(self) -> VLLMProvider:
         """Build the Pydantic AI vLLM provider from configuration.
 
+        With OAuth2 configured, the provider gets an HTTP client with the
+        OAuth2 auth layer attached, which fetches and refreshes bearer
+        tokens without a pod restart. Without OAuth2, the provider sends
+        the optional API key directly.
+
         Returns:
             A Pydantic AI vLLM provider using the configured base URL and
-            optional API key.
+            either OAuth2 or the optional API key.
 
         """
         config = self._entry.config
+        if config.oauth is not None:
+            return VLLMProvider(
+                base_url=config.base_url,
+                http_client=httpx2.AsyncClient(
+                    auth=OAuthClientCredentialsAuth(self.provider_id, config.oauth)
+                ),
+            )
         api_key = (
             config.api_key.get_secret_value() if config.api_key is not None else None
         )
@@ -47,7 +61,8 @@ class VllmInferenceProvider(
             Discovered models with inferred types, before allow-list filtering.
 
         Raises:
-            ModelDiscoveryError: If the vLLM models API fails.
+            ModelDiscoveryError: If the vLLM models API fails. With
+                OAuth2, this includes a failed token request.
 
         """
         try:

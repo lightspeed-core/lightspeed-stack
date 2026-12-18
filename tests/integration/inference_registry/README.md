@@ -16,3 +16,7 @@ Fixtures for inference registry startup integration tests.
 
 Integration tests for inference provider registry startup.
 
+## [test_vllm_oauth.py](test_vllm_oauth.py)
+
+Integration tests for the vLLM OAuth2 provider through the registry.
+

@@ -17,6 +17,11 @@ from providers.inference.errors import ModelDiscoveryError, ModelTypeNotSupporte
 from providers.inference.vllm.provider import VllmInferenceProvider
 
 BASE_URL = "https://example.test/v1"
+OAUTH_BLOCK: dict[str, Any] = {
+    "token_url": "https://idp.example.test/token",
+    "client_id": "test-client-id",
+    "client_secret": "test-client-secret",
+}
 
 
 def _entry(**config: Any) -> VllmInferenceProviderEntry:
@@ -56,6 +61,22 @@ def test_build_provider_allows_missing_api_key() -> None:
     assert isinstance(pai_provider, VLLMProvider)
     assert str(pai_provider.client.base_url).rstrip("/") == BASE_URL
     assert pai_provider.client.api_key == "api-key-not-set"
+
+
+def test_build_provider_uses_vllm_base_url_env_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """OAuth2 without a base_url falls back to the VLLM_BASE_URL variable."""
+    monkeypatch.setenv("VLLM_BASE_URL", "https://env.example.test/v1")
+    entry = VllmInferenceProviderEntry.model_validate(
+        {"type": "vllm", "id": "vllm", "config": {"oauth": OAUTH_BLOCK}}
+    )
+
+    pai_provider = VllmInferenceProvider(entry)._build_provider()
+
+    assert (
+        str(pai_provider.client.base_url).rstrip("/") == "https://env.example.test/v1"
+    )
 
 
 @pytest.mark.asyncio
