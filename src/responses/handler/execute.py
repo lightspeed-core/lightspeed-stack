@@ -32,7 +32,7 @@ def stream_kwargs(
         Merged history, run ids, deps, limits, and optional catalog instructions.
 
     """
-    kwargs: AgentStreamKwargs = {
+    return {
         "message_history": [
             *prepared.resolved.message_history,
             *prepared.run_input.message_history,
@@ -43,11 +43,10 @@ def stream_kwargs(
         "deps": run.accumulator.deps,
         "usage_limits": prepared.settings.model_settings.to_usage_limits(),
         "instructions": prepared.rendered_prompt,
+        # The interrupt endpoint cancels this token (LCORE-4767); None for
+        # stream: false, which is also the pydantic-ai default.
+        "cancellation_token": prepared.cancellation_token,
     }
-    if prepared.cancellation_token is not None:
-        # The interrupt endpoint cancels this token (LCORE-4767).
-        kwargs["cancellation_token"] = prepared.cancellation_token
-    return kwargs
 
 
 async def start_run(

@@ -135,15 +135,18 @@ async def test_stream_returns_sse_response(mocker: MockerFixture) -> None:
 async def test_stream_kwargs_carry_the_cancellation_token_when_set(
     mocker: MockerFixture,
 ) -> None:
-    """A streaming run passes its token to run_stream_events; stream: false passes none."""
+    """A streaming run passes its token to run_stream_events; stream: false passes None."""
     token = CancellationToken()
     with_token = make_prepared(stream=True, cancellation_token=token)
     without = make_prepared()
     run = make_projected_run(mocker, with_token)
 
     assert stream_kwargs(with_token, run)["cancellation_token"] is token
-    assert "cancellation_token" not in stream_kwargs(
-        without, make_projected_run(mocker, without)
+    assert (
+        stream_kwargs(without, make_projected_run(mocker, without))[
+            "cancellation_token"
+        ]
+        is None
     )
 
 
