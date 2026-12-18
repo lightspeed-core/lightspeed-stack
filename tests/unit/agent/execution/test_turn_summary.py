@@ -14,8 +14,9 @@ from agent.execution.turn_summary import (
     enabled_knowledge_source_ids,
 )
 from constants import DEFAULT_RAG_TOOL
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from models.common.agents import AgentRunDeps
+from models.common.turn_summary import RAGChunk, ReferencedDocument
 from tests.unit.agent.execution.helpers import make_agent_run_outcome, make_prepared
 from utils.token_counter import TokenCounter
 
@@ -66,13 +67,16 @@ def test_build_turn_summary_text_and_function_tool(mocker: MockerFixture) -> Non
 
 
 def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:
-    """search_knowledge returns become file-search calls, chunks, and citations."""
+    """search_knowledge returns become file-search calls.
+
+    RAG chunks and citations are the ones recorded on the run. The tool
+    return is not parsed into a second copy of those chunks.
+    """
     _patch_usage(mocker)
     match = KnowledgeMatch(
-        content="chunk",
+        chunk=KnowledgeChunk(content="chunk", id="chunk-1"),
+        document=KnowledgeDocument(id="doc-1", title="Doc"),
         score=0.9,
-        source="https://example.com/doc",
-        metadata={"title": "Doc"},
     )
     call = ToolCallPart(
         tool_name="search_knowledge",
@@ -88,7 +92,10 @@ def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:
         make_agent_run_outcome(
             mocker, [ModelResponse(parts=[call]), ModelRequest(parts=[result])]
         ),
-        AgentRunDeps(),
+        AgentRunDeps(
+            rag_chunks=[RAGChunk(content="chunk", source="docs", score=0.9)],
+            referenced_documents=[ReferencedDocument(doc_title="Doc")],
+        ),
         model_id="openai/gpt-test",
         endpoint_path="/v1/query",
         vector_store_ids=["alpha"],
@@ -98,7 +105,26 @@ def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:
     assert [call.name for call in summary.tool_calls] == [DEFAULT_RAG_TOOL]
     assert [item.type for item in summary.tool_results] == ["file_search_call"]
     assert [chunk.content for chunk in summary.rag_chunks] == ["chunk"]
+    assert summary.rag_chunks[0].source == "docs"
     assert [doc.doc_title for doc in summary.referenced_documents] == ["Doc"]
+
+
+def test_build_turn_summary_copies_auto_rag_chunks(mocker: MockerFixture) -> None:
+    """Auto-mode chunks recorded on the run are copied with no tool return."""
+    _patch_usage(mocker)
+    summary = build_turn_summary(
+        make_agent_run_outcome(mocker, [ModelResponse(parts=[TextPart("hello")])]),
+        AgentRunDeps(
+            rag_chunks=[RAGChunk(content="auto chunk", source="docs", score=0.4)]
+        ),
+        model_id="openai/gpt-test",
+        endpoint_path="/v1/query",
+        vector_store_ids=["alpha"],
+        rag_id_mapping={},
+    )
+
+    assert [chunk.content for chunk in summary.rag_chunks] == ["auto chunk"]
+    assert summary.rag_chunks[0].source == "docs"
 
 
 def test_build_turn_summary_skips_denied_tool_result(mocker: MockerFixture) -> None:

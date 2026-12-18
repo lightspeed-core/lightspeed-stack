@@ -19,11 +19,10 @@ from models.common.agents.run_deps import AgentRunDeps
 class KnowledgeToolset(FunctionToolset[AgentDepsT]):
     """A `search_knowledge` tool that searches every tool-mode source at once.
 
-    All sources are searched concurrently per call; results are merged,
-    tagged with the originating source's name (via
-    `metadata['knowledge_source']`) so matches stay attributable, and
+    All sources are searched concurrently per call; results are merged and
     returned ranked highest-score-first -- by cross-encoder score if
     `reranker` is set, otherwise by each source's raw similarity score.
+    Each source names itself on ``KnowledgeMatch.source``.
     Those ranked scores are then scaled by each source's `score_multiplier`,
     and the list is truncated to `max_matches` when that cap is set.
     """

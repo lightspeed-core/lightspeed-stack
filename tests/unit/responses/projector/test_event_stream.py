@@ -27,7 +27,7 @@ from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.tools import DeferredToolRequests
 from pydantic_ai.ui import NativeEvent
 
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from responses.models.content import OutputTextPart, RefusalPart
 from responses.models.events import (
     ResponseCompletedEvent,
@@ -673,10 +673,14 @@ class TestBasicSequences:
             tool_call_id="call_rag",
         )
         match = KnowledgeMatch(
-            content="A pod is the smallest deployable unit.",
+            chunk=KnowledgeChunk(
+                content="A pod is the smallest deployable unit.",
+                id="chunk-1",
+                metadata={"title": "Pods"},
+            ),
+            document=KnowledgeDocument(id="chunk-1"),
             score=0.91,
             id="chunk-1",
-            metadata={"title": "Pods"},
         )
         _, events = await _project(
             [

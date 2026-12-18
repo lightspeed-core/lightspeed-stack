@@ -18,7 +18,7 @@ from app.endpoints import (
     metrics,
     models_registry,
     # Query endpoints for Response API support
-    query,
+    query_loop,
     rags_v1,
     responses_loop,
     # RHEL Lightspeed rlsapi v1 compatibility
@@ -28,7 +28,7 @@ from app.endpoints import (
     shields,
     skills,
     stream_interrupt,
-    streaming_query,
+    streaming_query_loop,
     tools,
     vector_stores,
 )
@@ -62,8 +62,8 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(local_prompts.router, prefix="/v1")
     app.include_router(vector_stores.router, prefix="/v1")
     # Query endpoints
-    app.include_router(query.router, prefix="/v1")
-    app.include_router(streaming_query.router, prefix="/v1")
+    app.include_router(query_loop.router, prefix="/v1")
+    app.include_router(streaming_query_loop.router, prefix="/v1")
     app.include_router(stream_interrupt.router, prefix="/v1")
     app.include_router(config.router, prefix="/v1")
     app.include_router(saved_prompts.router, prefix="/v1")

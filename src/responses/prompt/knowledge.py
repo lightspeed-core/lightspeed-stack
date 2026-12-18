@@ -1,8 +1,9 @@
 """Map OpenResponses file search results into agent knowledge tool returns."""
 
 from collections.abc import Sequence
+import uuid
 
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from responses.models.items import FileSearchToolCallResult
 
 
@@ -29,17 +30,20 @@ def knowledge_matches_from_file_search_results(
             metadata["title"] = result.filename
         content = result.text or ""
         score = result.score if result.score is not None else 0.0
-        if result.file_id:
-            matches.append(
-                KnowledgeMatch(
+        matches.append(
+            KnowledgeMatch(
+                chunk=KnowledgeChunk(
                     content=content,
-                    score=score,
-                    id=result.file_id,
+                    id=result.file_id or str(uuid.uuid4()),
                     metadata=metadata,
-                )
+                ),
+                document=KnowledgeDocument(
+                    id=result.file_id or str(uuid.uuid4()),
+                    title=result.filename,
+                    metadata=metadata,
+                ),
+                score=score,
+                id=result.file_id or str(uuid.uuid4()),
             )
-        else:
-            matches.append(
-                KnowledgeMatch(content=content, score=score, metadata=metadata)
-            )
+        )
     return matches

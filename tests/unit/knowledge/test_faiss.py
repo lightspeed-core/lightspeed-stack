@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import shutil
 import sqlite3
 import uuid
 from collections.abc import Sequence
@@ -22,7 +23,6 @@ from pydantic_ai.embeddings.result import EmbedInputType
 
 import constants
 from knowledge.sources.faiss import FaissKnowledgeSource, FaissVectorStore
-from knowledge.types import KnowledgeMatch
 from models.config import (
     ByokConfiguration,
     RagConfiguration,
@@ -32,6 +32,7 @@ from models.config import (
 )
 
 _STORE_ID = "vs-standard"
+_SOURCE_NAME = "docs"
 _PDF_DB = Path(__file__).resolve().parents[2] / "e2e" / "rag" / "pdf_kv_store.db"
 _PDF_STORE_ID = "vs_4a27375c-b8da-4134-96fc-b8198d111015"
 _PDF_CHUNK_ID = "3ad87ee0-3c26-4cfe-8e96-7150ade6235f"
@@ -108,7 +109,8 @@ def _store_payload(
     body = {
         "faiss_index": _encode_index(_build_index(vectors, dimension)),
         "chunk_by_index": {
-            str(idx): json.dumps(chunk) for idx, chunk in chunks.items()
+            str(idx): json.dumps(_searchable_chunk(chunk))
+            for idx, chunk in chunks.items()
         },
     }
     return json.dumps(body)
@@ -161,6 +163,27 @@ def _write_store(
         _faiss_key(vector_store_id),
         _store_payload(vectors, chunks, dimension=dimension),
     )
+
+
+def _searchable_chunk(chunk: dict[str, Any]) -> dict[str, Any]:
+    """Add the metadata keys search reads, leaving an explicit null unchanged.
+
+    Args:
+        chunk: Stored chunk payload.
+
+    Returns:
+        `chunk` with ``filename`` and ``document_id`` when metadata is a mapping.
+
+    """
+    if chunk.get("metadata", {}) is None:
+        return chunk
+    updated = dict(chunk)
+    metadata = dict(updated.get("metadata") or {})
+    label = str(updated.get("chunk_id") or "chunk")
+    metadata.setdefault("filename", f"{label}.txt")
+    metadata.setdefault("document_id", f"doc-{label}")
+    updated["metadata"] = metadata
+    return updated
 
 
 def _score(distance: float) -> float:
@@ -263,29 +286,27 @@ class TestFaissVectorStoreLoading:
     async def test_loads_chunk_text_id_source_and_metadata(
         self, standard_db: Path
     ) -> None:
-        """An exact hit returns the stored chunk, using `chunk_id` as id and source."""
+        """An exact hit returns the stored chunk, named with the search source."""
         store = FaissVectorStore(standard_db, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=1)
 
-        assert matches == [
-            KnowledgeMatch(
-                content="alpha",
-                score=1.0,
-                id="chunk-alpha",
-                source="chunk-alpha",
-                metadata={"ord": 0},
-            )
-        ]
+        assert matches[0].content == "alpha"
+        assert matches[0].score == 1.0
+        assert matches[0].chunk.id == "chunk-alpha"
+        assert matches[0].source == _SOURCE_NAME
+        assert matches[0].document.title == "chunk-alpha.txt"
+        assert matches[0].document.id == "doc-chunk-alpha"
+        assert matches[0].metadata["ord"] == 0
 
     @pytest.mark.asyncio
     async def test_accepts_a_string_path(self, standard_db: Path) -> None:
         """`db_path` may be a string or a `Path`."""
         store = FaissVectorStore(str(standard_db), _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=1)
 
-        assert [match.id for match in matches] == ["chunk-alpha"]
+        assert [match.chunk.id for match in matches] == ["chunk-alpha"]
 
     @pytest.mark.asyncio
     async def test_loads_only_the_requested_store(self, tmp_path: Path) -> None:
@@ -299,11 +320,11 @@ class TestFaissVectorStoreLoading:
         )
         store = FaissVectorStore(path, "two")
 
-        matches = await store.search([[0.0, 1.0]], limit=1)
+        matches = await store.search([[0.0, 1.0]], _SOURCE_NAME, limit=1)
 
         assert matches[0].content == "two"
-        assert matches[0].id == "id-two"
-        assert matches[0].source == "id-two"
+        assert matches[0].chunk.id == "id-two"
+        assert matches[0].source == _SOURCE_NAME
 
     def test_missing_store_raises_key_error(self, standard_db: Path) -> None:
         """A store id that is not in the file raises `KeyError`."""
@@ -407,9 +428,9 @@ class TestFaissVectorStoreSearch:
         """Squared L2 distance becomes ``1 / (1 + distance)``, highest score first."""
         store = FaissVectorStore(standard_db, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=3)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=3)
 
-        assert [(match.id, match.score) for match in matches] == [
+        assert [(match.chunk.id, match.score) for match in matches] == [
             ("chunk-alpha", pytest.approx(_score(0.0))),
             ("chunk-gamma", pytest.approx(_score(1.0))),
             ("chunk-beta", pytest.approx(_score(2.0))),
@@ -420,9 +441,9 @@ class TestFaissVectorStoreSearch:
         """`limit` keeps the nearest rows after they are ranked."""
         store = FaissVectorStore(standard_db, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=1)
 
-        assert [match.id for match in matches] == ["chunk-alpha"]
+        assert [match.chunk.id for match in matches] == ["chunk-alpha"]
 
     @pytest.mark.asyncio
     async def test_threshold_drops_lower_scores_and_keeps_equal(
@@ -431,13 +452,15 @@ class TestFaissVectorStoreSearch:
         """Scores below `threshold` are dropped; a score equal to it is kept."""
         store = FaissVectorStore(standard_db, _STORE_ID)
 
-        kept = await store.search([[1.0, 0.0]], limit=3, threshold=_score(1.0))
+        kept = await store.search(
+            [[1.0, 0.0]], _SOURCE_NAME, limit=3, threshold=_score(1.0)
+        )
         dropped = await store.search(
-            [[1.0, 0.0]], limit=3, threshold=_score(1.0) + 0.01
+            [[1.0, 0.0]], _SOURCE_NAME, limit=3, threshold=_score(1.0) + 0.01
         )
 
-        assert [match.id for match in kept] == ["chunk-alpha", "chunk-gamma"]
-        assert [match.id for match in dropped] == ["chunk-alpha"]
+        assert [match.chunk.id for match in kept] == ["chunk-alpha", "chunk-gamma"]
+        assert [match.chunk.id for match in dropped] == ["chunk-alpha"]
 
     @pytest.mark.asyncio
     async def test_threshold_above_every_score_returns_nothing(
@@ -447,7 +470,10 @@ class TestFaissVectorStoreSearch:
         store = FaissVectorStore(standard_db, _STORE_ID)
 
         matches = await store.search(
-            [[1.0, 0.0]], limit=3, threshold=_score(0.0) + 0.01
+            [[1.0, 0.0]],
+            _SOURCE_NAME,
+            limit=3,
+            threshold=_score(0.0) + 0.01,
         )
 
         assert matches == []
@@ -471,9 +497,9 @@ class TestFaissVectorStoreSearch:
 
         # [0, 0] scores origin at 1 and right at 0.2.
         # [2, 1] scores right at 0.5 and origin at 1/6.
-        matches = await store.search([[0.0, 0.0], [2.0, 1.0]], limit=2)
+        matches = await store.search([[0.0, 0.0], [2.0, 1.0]], _SOURCE_NAME, limit=2)
 
-        assert [(match.id, match.score) for match in matches] == [
+        assert [(match.chunk.id, match.score) for match in matches] == [
             ("origin", pytest.approx(_score(0.0))),
             ("right", pytest.approx(_score(1.0))),
         ]
@@ -493,9 +519,9 @@ class TestFaissVectorStoreSearch:
         )
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[0.0, 0.0], [2.0, 1.0]], limit=1)
+        matches = await store.search([[0.0, 0.0], [2.0, 1.0]], _SOURCE_NAME, limit=1)
 
-        assert [match.id for match in matches] == ["origin"]
+        assert [match.chunk.id for match in matches] == ["origin"]
 
     @pytest.mark.asyncio
     async def test_skips_faiss_padding_when_limit_exceeds_rows(
@@ -508,9 +534,9 @@ class TestFaissVectorStoreSearch:
         )
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=5)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=5)
 
-        assert [match.id for match in matches] == ["only"]
+        assert [match.chunk.id for match in matches] == ["only"]
         assert matches[0].score == pytest.approx(1.0)
 
     @pytest.mark.asyncio
@@ -525,9 +551,9 @@ class TestFaissVectorStoreSearch:
         )
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=2)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=2)
 
-        assert [match.id for match in matches] == ["kept"]
+        assert [match.chunk.id for match in matches] == ["kept"]
         assert matches[0].score == pytest.approx(_score(1.0))
 
     @pytest.mark.asyncio
@@ -537,13 +563,12 @@ class TestFaissVectorStoreSearch:
         _write_store(path, _STORE_ID, [], {}, dimension=2)
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=3)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=3)
 
         assert matches == []
 
-    @pytest.mark.asyncio
-    async def test_missing_chunk_id_gets_a_generated_id(self, tmp_path: Path) -> None:
-        """Chunks without ``chunk_id`` get a UUID id and no source."""
+    def test_missing_chunk_id_raises(self, tmp_path: Path) -> None:
+        """A stored chunk without ``chunk_id`` cannot be loaded."""
         path = tmp_path / "no-id.db"
         _write_store(
             path,
@@ -554,68 +579,73 @@ class TestFaissVectorStoreSearch:
                 1: {"content": "second", "metadata": {"k": "v"}},
             },
         )
-        store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[0.0, 0.0]], limit=2)
-        by_content = {match.content: match for match in matches}
-
-        assert uuid.UUID(by_content["first"].id).version == 4
-        assert uuid.UUID(by_content["second"].id).version == 4
-        assert by_content["first"].id != by_content["second"].id
-        assert by_content["first"].source is None
-        assert by_content["second"].source is None
-        assert by_content["second"].metadata == {"k": "v"}
+        with pytest.raises(KeyError, match="chunk_id"):
+            FaissVectorStore(path, _STORE_ID)
 
     @pytest.mark.asyncio
-    async def test_blank_chunk_id_is_replaced_but_kept_as_source(
-        self, tmp_path: Path
-    ) -> None:
-        """An empty ``chunk_id`` is not a usable id, and is still stored as the source."""
+    async def test_blank_chunk_id_is_kept(self, tmp_path: Path) -> None:
+        """An empty ``chunk_id`` is stored as the chunk id. The match id is generated."""
         path = tmp_path / "blank-id.db"
         _write_store(
             path, _STORE_ID, [[1.0, 0.0]], {0: {"content": "blank", "chunk_id": ""}}
         )
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=1)
 
+        assert matches[0].chunk.id == ""
+        assert matches[0].source == _SOURCE_NAME
         assert uuid.UUID(matches[0].id).version == 4
-        assert matches[0].source == ""
 
     @pytest.mark.asyncio
-    async def test_missing_or_null_metadata_defaults_to_empty(
-        self, tmp_path: Path
-    ) -> None:
-        """Omitted and null ``metadata`` both become an empty mapping."""
+    async def test_null_metadata_has_no_filename(self, tmp_path: Path) -> None:
+        """Null metadata loads as an empty mapping, which search cannot title."""
         path = tmp_path / "metadata.db"
         _write_store(
             path,
             _STORE_ID,
-            [[0.0, 0.0], [1.0, 0.0]],
-            {
-                0: {"content": "omitted", "chunk_id": "omitted"},
-                1: {"content": "null", "chunk_id": "null", "metadata": None},
-            },
+            [[1.0, 0.0]],
+            {0: {"content": "null", "chunk_id": "null", "metadata": None}},
         )
         store = FaissVectorStore(path, _STORE_ID)
 
-        matches = await store.search([[0.0, 0.0]], limit=2)
-        by_id = {match.id: match for match in matches}
-
-        assert by_id["omitted"].metadata == {}
-        assert by_id["null"].metadata == {}
+        with pytest.raises(KeyError, match="filename"):
+            await store.search([[1.0, 0.0]], _SOURCE_NAME, limit=1)
 
     @pytest.mark.asyncio
-    async def test_reads_rag_content_sqlite_faiss_file(self) -> None:
-        """A store written by rag-content deserializes to its stored chunk."""
-        store = FaissVectorStore(_PDF_DB, _PDF_STORE_ID)
+    async def test_reads_rag_content_sqlite_faiss_file(self, tmp_path: Path) -> None:
+        """A rag-content store deserializes once metadata includes ``filename``."""
+        db_path = tmp_path / "pdf.db"
+        shutil.copy(_PDF_DB, db_path)
+        connection = sqlite3.connect(db_path)
+        try:
+            key, value = connection.execute(
+                "SELECT key, value FROM kvstore WHERE key LIKE '%faiss_index%'"
+            ).fetchone()
+            payload = json.loads(value)
+            chunks = payload["chunk_by_index"]
+            for index, raw in chunks.items():
+                chunk = json.loads(raw)
+                chunk["metadata"]["filename"] = chunk["metadata"]["file_name"]
+                chunks[index] = json.dumps(chunk)
+            connection.execute(
+                "UPDATE kvstore SET value = ? WHERE key = ?",
+                (json.dumps(payload), key),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        store = FaissVectorStore(db_path, _PDF_STORE_ID)
 
-        matches = await store.search([[0.0] * 768], limit=1)
+        matches = await store.search([[0.0] * 768], _SOURCE_NAME, limit=1)
 
         assert len(matches) == 1
         assert "purple penguin named Zephyr" in matches[0].content
-        assert matches[0].id == _PDF_CHUNK_ID
-        assert matches[0].source == _PDF_CHUNK_ID
+        assert matches[0].chunk.id == _PDF_CHUNK_ID
+        assert matches[0].source == _SOURCE_NAME
+        assert matches[0].document.title == "lightspeed-field-notes.pdf"
+        assert matches[0].document.id == "file-a9d1885bd4da450d9efb4e7485eda88d"
         assert matches[0].metadata["file_name"] == "lightspeed-field-notes.pdf"
         assert 0.0 < matches[0].score <= 1.0
 
@@ -731,11 +761,13 @@ class TestFaissKnowledgeSource:
         matches = await source.search("where is the near document?")
 
         assert model.inputs == ["where is the near document?"]
-        assert [(match.id, match.score) for match in matches] == [
+        assert [(match.chunk.id, match.score) for match in matches] == [
             ("near-id", pytest.approx(_score(0.0))),
             ("far-id", pytest.approx(_score(2.0))),
         ]
-        assert matches[0].metadata == {"k": "near"}
+        assert matches[0].metadata["k"] == "near"
+        assert matches[0].document.title == "near-id.txt"
+        assert matches[0].source == "docs"
 
     @pytest.mark.asyncio
     async def test_search_applies_max_matches_and_score_threshold(
@@ -753,7 +785,7 @@ class TestFaissKnowledgeSource:
 
         matches = await source.search("query")
 
-        assert [match.id for match in matches] == ["near-id"]
+        assert [match.chunk.id for match in matches] == ["near-id"]
 
     @pytest.mark.asyncio
     async def test_forwards_embedding_settings(self, embedded_db: Path) -> None:
@@ -772,7 +804,7 @@ class TestFaissKnowledgeSource:
         matches = await source.search("query")
 
         assert model.last_settings == {"dimensions": 2}
-        assert [match.id for match in matches] == ["near-id"]
+        assert [match.chunk.id for match in matches] == ["near-id"]
 
     @pytest.mark.asyncio
     async def test_readiness_reports_ready_after_load(self, embedded_db: Path) -> None:
@@ -830,7 +862,12 @@ class TestFaissKnowledgeSourceFromRagConfiguration:
     def test_prefixes_a_local_embedding_model(self, tmp_path: Path) -> None:
         """A model id without a provider prefix is a sentence-transformers model."""
         db_path = tmp_path / "ocp.db"
-        _write_store(db_path, "vs_ocp", [[1.0, 0.0]], {0: {"content": "chunk"}})
+        _write_store(
+            db_path,
+            "vs_ocp",
+            [[1.0, 0.0]],
+            {0: {"content": "chunk", "chunk_id": "chunk-1"}},
+        )
         store = RagStore(
             rag_id="ocp-docs",
             vector_db_id="vs_ocp",

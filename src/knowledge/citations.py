@@ -1,9 +1,6 @@
 """Citations and RAG chunks recorded from knowledge matches onto an agent run."""
 
-from typing import Optional
-from urllib.parse import urlparse
-
-from pydantic import AnyUrl, ValidationError
+from pydantic import AnyUrl
 
 from knowledge.types import KnowledgeMatch
 from models.common.agents.run_deps import AgentRunDeps
@@ -28,31 +25,12 @@ def record_referenced_documents(
     """
     documents: list[ReferencedDocument] = []
     for match in matches:
-        if not match.content:
-            continue
-        metadata = match.metadata
-        raw_title = metadata.get("title")
-        title = raw_title if isinstance(raw_title, str) and raw_title else None
-        doc_url = _citation_url(match.source)
-        if title is None and doc_url is None:
-            continue
-
-        raw_source = metadata.get("knowledge_source")
-        raw_document_id = metadata.get("document_id")
-        if not isinstance(raw_document_id, str) or not raw_document_id:
-            raw_document_id = metadata.get("doc_id")
         documents.append(
             ReferencedDocument(
-                doc_title=title,
-                doc_url=doc_url,
-                source=(
-                    raw_source if isinstance(raw_source, str) and raw_source else None
-                ),
-                document_id=(
-                    raw_document_id
-                    if isinstance(raw_document_id, str) and raw_document_id
-                    else None
-                ),
+                doc_title=match.document.title,
+                doc_url=AnyUrl(match.document.url) if match.document.url else None,
+                source=match.source,
+                document_id=match.document.id,
             )
         )
 
@@ -75,40 +53,13 @@ def record_rag_chunks(deps: AgentRunDeps, matches: list[KnowledgeMatch]) -> None
     """
     chunks: list[RAGChunk] = []
     for match in matches:
-        if not match.content:
-            continue
-        metadata = match.metadata
-        raw_source = metadata.get("knowledge_source")
         chunks.append(
             RAGChunk(
-                content=match.content,
-                source=(
-                    raw_source if isinstance(raw_source, str) and raw_source else None
-                ),
+                content=match.chunk.content,
+                source=match.source,
                 score=match.score,
-                attributes=dict(metadata) or None,
+                attributes=dict(match.metadata) or None,
             )
         )
 
     deps.rag_chunks = [*deps.rag_chunks, *chunks]
-
-
-def _citation_url(value: Optional[str]) -> Optional[AnyUrl]:
-    """Return ``value`` when it is an absolute URI.
-
-    Parameters:
-        value: Candidate citation URL from ``KnowledgeMatch.source``.
-
-    Returns:
-        Parsed URI, or ``None`` when the value is missing or not a URL.
-
-    """
-    if not value:
-        return None
-    parsed = urlparse(value)
-    if not parsed.scheme or not parsed.netloc:
-        return None
-    try:
-        return AnyUrl(value)
-    except ValidationError:
-        return None

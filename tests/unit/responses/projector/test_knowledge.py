@@ -1,6 +1,6 @@
 """Tests for knowledge-search result mapping."""
 
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from responses.models.items import FileSearchToolCallResult
 from responses.projector.knowledge import (
     file_search_queries,
@@ -18,7 +18,11 @@ def test_file_search_queries() -> None:
 
 def test_knowledge_matches_from_return() -> None:
     """Normalize tool return payloads into knowledge match lists."""
-    match = KnowledgeMatch(content="hit", score=1.0)
+    match = KnowledgeMatch(
+        chunk=KnowledgeChunk(content="hit", id="hit"),
+        document=KnowledgeDocument(id="hit"),
+        score=1.0,
+    )
     assert knowledge_matches_from_return([match]) == [match]
     assert not knowledge_matches_from_return("not a list")
 
@@ -26,10 +30,14 @@ def test_knowledge_matches_from_return() -> None:
 def test_file_search_results_from_matches() -> None:
     """Map knowledge matches to OpenResponses file-search result rows."""
     match = KnowledgeMatch(
-        content="Cluster networking.",
+        chunk=KnowledgeChunk(
+            content="Cluster networking.",
+            id="chunk-1",
+            metadata={"title": "Networking"},
+        ),
+        document=KnowledgeDocument(id="chunk-1"),
         score=0.8,
         id="chunk-1",
-        metadata={"title": "Networking"},
     )
     row = file_search_results_from_matches([match])[0]
     assert row.file_id == "chunk-1"
@@ -67,10 +75,14 @@ def test_knowledge_matches_from_file_search_results_without_file_id() -> None:
 def test_file_search_results_round_trip() -> None:
     """Result rows survive a match conversion in both directions."""
     original = KnowledgeMatch(
-        content="hit",
+        chunk=KnowledgeChunk(
+            content="hit",
+            id="id-1",
+            metadata={"title": "Doc", "extra": "kept"},
+        ),
+        document=KnowledgeDocument(id="id-1"),
         score=0.5,
         id="id-1",
-        metadata={"title": "Doc", "extra": "kept"},
     )
     rows = file_search_results_from_matches([original])
     restored = knowledge_matches_from_file_search_results(rows)[0]
