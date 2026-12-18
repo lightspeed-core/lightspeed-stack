@@ -208,6 +208,7 @@ async def test_prepare_run_assembles_state(mocker: MockerFixture) -> None:
     set_span_attributes = mocker.patch("responses.handler.prepare.set_span_attributes")
     mocker.patch("responses.handler.prepare.add_span_event")
     mocker.patch("responses.handler.prepare.anonymize_value", return_value="anon")
+    register_stream = mocker.patch("responses.handler.prepare.register_stream")
 
     request = http_request({"User-Agent": "pytest", "X-LCS-Merge-Server-Tools": "true"})
     responses_request = ResponsesRequest(
@@ -238,9 +239,62 @@ async def test_prepare_run_assembles_state(mocker: MockerFixture) -> None:
     assert prepared.input_text == "hello"
     assert prepared.rendered_prompt == "rendered"
     assert prepared.run_input.prompt == "hello"
+    # stream: false: no interrupt registration, no token (LCORE-4767)
+    assert prepared.cancellation_token is None
+    register_stream.assert_not_called()
     render.assert_called_once_with(prompt)
     span_attributes = set_span_attributes.call_args.args[1]
     assert span_attributes[SpanAttributes.INPUT] == "hello"
     assert span_attributes[SpanAttributes.REQUEST_ATTACHMENTS_COUNT] == 0
     assert span_attributes[SpanAttributes.SAFETY_IDENTIFIER] == "safe-1"
     assert span_attributes[SpanAttributes.USER_ID] == "anon"
+
+
+@pytest.mark.asyncio
+async def test_prepare_run_registers_a_streaming_run_for_interrupts(
+    mocker: MockerFixture,
+) -> None:
+    """A streaming request is registered under its response id with a token (LCORE-4767).
+
+    The registry key is the run id, which ``response.created`` carries as
+    ``response.id``; the client passes it to the interrupt endpoint.
+    """
+    mocker.patch("responses.handler.prepare.check_configuration_loaded")
+    mocker.patch("responses.handler.prepare.check_mcp_auth", new=mocker.AsyncMock())
+    mocker.patch("responses.handler.prepare.check_tokens_available")
+    mocker.patch("responses.handler.prepare.validate_model_provider_override")
+    mocker.patch(
+        "responses.handler.prepare.AgentHistoryService",
+        return_value=SimpleNamespace(store=object()),
+    )
+    resolved = ResolvedAgentRun(
+        run_id="resp_stream_1", conversation_id="conv_abc", message_history=[]
+    )
+    mocker.patch(
+        "responses.handler.prepare.resolve_run_context",
+        new=mocker.AsyncMock(return_value=resolved),
+    )
+    mocker.patch(
+        "responses.handler.prepare.AgentSettings.from_responses_request",
+        return_value=SimpleNamespace(instructions=None),
+    )
+    mocker.patch(
+        "responses.handler.prepare.get_rh_identity_context", return_value=("o", "u")
+    )
+    mocker.patch("responses.handler.prepare.set_span_attributes")
+    mocker.patch("responses.handler.prepare.add_span_event")
+    register_stream = mocker.patch("responses.handler.prepare.register_stream")
+
+    prepared = await prepare_run(
+        http_request({}),
+        ResponsesRequest(input="hello", store=True, stream=True),
+        MOCK_AUTH,
+        {},
+        mocker.Mock(),
+        mocker.Mock(),
+    )
+
+    assert prepared.cancellation_token is not None
+    register_stream.assert_called_once_with(
+        "resp_stream_1", MOCK_AUTH[0], prepared.cancellation_token, "conv_abc"
+    )

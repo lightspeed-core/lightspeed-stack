@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import BackgroundTasks
+from pydantic_ai import CancellationToken
 
 from agent.execution.prepared import AgentRun, PreparedRun
 from models.api.requests.responses import ResponsesRequest
@@ -27,6 +28,9 @@ class PreparedResponsesRun(PreparedRun):  # pylint: disable=too-many-instance-at
         input_text: Concatenated user-visible text from input.
         rendered_prompt: Rendered catalog prompt passed as stream instructions,
             separate from request instructions on settings.
+        cancellation_token: Token the interrupt endpoint cancels, set for a
+            streaming request; the run is registered under its response id
+            (LCORE-4767). ``None`` for ``stream: false``.
 
     """
 
@@ -38,3 +42,4 @@ class PreparedResponsesRun(PreparedRun):  # pylint: disable=too-many-instance-at
     user_agent: Optional[str]
     input_text: str
     rendered_prompt: Optional[str] = None
+    cancellation_token: Optional[CancellationToken] = None

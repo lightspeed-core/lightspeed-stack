@@ -5,6 +5,7 @@ from typing import Any, Optional
 
 from fastapi import BackgroundTasks
 from opentelemetry import trace
+from pydantic_ai import CancellationToken
 from pytest_mock import MockerFixture
 from starlette.requests import Request
 
@@ -48,6 +49,7 @@ def make_prepared(  # pylint: disable=too-many-arguments
     input_text: str = "hello",
     user_agent: Optional[str] = "pytest",
     root_span: Any = None,
+    cancellation_token: Optional[CancellationToken] = None,
 ) -> PreparedResponsesRun:
     """Build prepared run state with stable defaults for handler tests."""
     request = ResponsesRequest(
@@ -91,6 +93,7 @@ def make_prepared(  # pylint: disable=too-many-arguments
         root_span=root_span if root_span is not None else trace.INVALID_SPAN,
         rendered_prompt=None,
         available_quotas={},
+        cancellation_token=cancellation_token,
     )
 
 
