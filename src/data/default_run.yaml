@@ -35,11 +35,8 @@ external_providers_dir: ${env.EXTERNAL_PROVIDERS_DIR:=~/.llama/providers.d}
 
 providers:
   inference:
-  - provider_id: ${env.OPENAI_API_KEY:+openai}
-    provider_type: remote::openai
-    config:
-      api_key: ${env.OPENAI_API_KEY:=}
-      allowed_models: ["${env.E2E_OPENAI_MODEL:=gpt-5.6-luna}"]
+  # No LLM provider is built in since 0.8 (LCORE-3721): declare yours under
+  # inference.providers in lightspeed-stack.yaml.
   - provider_id: sentence-transformers
     provider_type: inline::sentence-transformers
   files:

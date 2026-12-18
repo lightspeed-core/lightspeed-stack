@@ -3306,12 +3306,7 @@ sections (inference, &#x2026;) live at the configuration root, not here. This
 block holds only the OGX-specific synthesis controls: which baseline to
 start from, an optional profile file, and a raw native_override escape
 hatch.</p>
-    <p>Attributes: baseline: Synthesis starting point. &#x201C;default&#x201D; begins from
-LCORE&#x2019;s built-in baseline (src/data/default_run.yaml) including the
-conditional OpenAI inference provider. &#x201C;byo-llm&#x201D; begins from the same
-file with that OpenAI row removed. &#x201C;empty&#x201D; begins from an empty dict
-(used by the migration tool for an exact round-trip). Ignored when
-<code>profile</code> is set. profile: Optional path to a user-authored
+    <p>Attributes: baseline: Synthesis starting point. &#x201C;default&#x201D; begins from LCORE&#x2019;s built-in baseline (src/data/default_run.yaml), which ships no LLM provider since 0.8; declare yours under <code>inference.providers</code>. &#x201C;byo-llm&#x201D; is the same baseline, kept as an alias for 0.7 configurations. &#x201C;empty&#x201D; begins from an empty dict (used by the migration tool for an exact round-trip). Ignored when <code>profile</code> is set. profile: Optional path to a user-authored
 run.yaml-shaped file used as the synthesis baseline. Relative paths
 resolve against the directory of the loaded lightspeed-stack.yaml.
 native_override: Raw OGX schema deep-merged last (maps merge
@@ -3338,10 +3333,7 @@ auto-registered from
         <tr>
           <td>baseline</td>
           <td>string</td>
-          <td>Synthesis starting point: &#x2018;default&#x2019; uses LCORE&#x2019;s built-in baseline
-including the conditional OpenAI provider, &#x2018;byo-llm&#x2019; uses the same
-baseline without that OpenAI row, &#x2018;empty&#x2019; starts from {}. Ignored when
-&#x2018;profile&#x2019; is set.</td>
+          <td>Synthesis starting point: &#x2018;default&#x2019; uses LCORE&#x2019;s built-in baseline, which ships no LLM provider since 0.8 (declare yours under inference.providers); &#x2018;byo-llm&#x2019; is the same baseline, kept as an alias for 0.7 configurations; &#x2018;empty&#x2019; starts from {}. Ignored when &#x2018;profile&#x2019; is set.</td>
         </tr>
         <tr>
           <td>profile</td>

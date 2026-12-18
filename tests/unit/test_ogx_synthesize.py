@@ -167,52 +167,31 @@ def test_load_default_baseline_includes_file_processors() -> None:
     )
 
 
-def test_load_default_baseline_openai_is_conditional_on_api_key() -> None:
-    """OpenAI is present only when OPENAI_API_KEY is set (LCORE-3607)."""
+def test_load_default_baseline_ships_no_llm_provider() -> None:
+    """The shipped baseline has the embedder and no OpenAI row (LCORE-3721).
+
+    Through 0.7 it carried an OpenAI row conditional on OPENAI_API_KEY
+    (LCORE-3607); 0.8 removed it after its deprecation.
+    """
     baseline = load_default_baseline()
-    openai_entries = _openai_inference_entries(baseline)
-    assert openai_entries == [
-        {
-            "provider_id": OPENAI_CONDITIONAL_PROVIDER_ID,
-            "provider_type": "remote::openai",
-            "config": {
-                "api_key": OPENAI_CONDITIONAL_API_KEY,
-                "allowed_models": ["${env.E2E_OPENAI_MODEL:=gpt-5.6-luna}"],
-            },
-        }
-    ]
+    assert _openai_inference_entries(baseline) == []
     ids = [entry["provider_id"] for entry in _inference_entries(baseline)]
-    assert "sentence-transformers" in ids
+    assert ids == ["sentence-transformers"]
 
 
-@pytest.mark.parametrize("openai_api_key", [None, ""])
-def test_default_baseline_resolves_when_openai_api_key_missing(
+@pytest.mark.parametrize("openai_api_key", [None, "", "sk-test-key"])
+def test_default_baseline_resolves_regardless_of_openai_api_key(
     monkeypatch: pytest.MonkeyPatch, openai_api_key: Optional[str]
 ) -> None:
-    """Unset or empty OPENAI_API_KEY disables openai without EnvVarError."""
+    """OPENAI_API_KEY no longer selects anything: the baseline resolves the same way."""
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     if openai_api_key is not None:
         monkeypatch.setenv("OPENAI_API_KEY", openai_api_key)
 
     resolved = replace_env_vars(load_default_baseline())
-    openai_entries = _openai_inference_entries(resolved)
-    assert len(openai_entries) == 1
-    assert openai_entries[0]["provider_id"] is None
+    assert _openai_inference_entries(resolved) == []
     ids = [entry["provider_id"] for entry in _inference_entries(resolved)]
-    assert "sentence-transformers" in ids
-
-
-def test_default_baseline_resolves_when_openai_api_key_set(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A set OPENAI_API_KEY resolves to the same openai provider as before."""
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
-    resolved = replace_env_vars(load_default_baseline())
-    openai_entries = _openai_inference_entries(resolved)
-    assert len(openai_entries) == 1
-    openai = openai_entries[0]
-    assert openai["provider_id"] == "openai"
-    assert openai["config"]["api_key"] == "sk-test-key"
+    assert ids == ["sentence-transformers"]
 
 
 # ---------------------------------------------------------------------------
@@ -957,10 +936,10 @@ def test_synthesize_from_default_baseline_applies_inference_and_override() -> No
     assert result["safety"]["default_shield_id"] == "custom"
 
 
-def test_synthesize_vllm_appends_and_keeps_conditional_openai(
+def test_synthesize_vllm_appends_without_a_built_in_openai(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """High-level vLLM appends; baseline openai stays conditional and disables."""
+    """High-level vLLM appends; the baseline ships no OpenAI row to keep (LCORE-3721)."""
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("VLLM_API_KEY", "vllm-test-key")
     lcs = {
@@ -976,27 +955,24 @@ def test_synthesize_vllm_appends_and_keeps_conditional_openai(
         },
     }
     result = synthesize_configuration(lcs)
-    openai_entries = _openai_inference_entries(result)
-    assert len(openai_entries) == 1
-    assert openai_entries[0]["provider_id"] == OPENAI_CONDITIONAL_PROVIDER_ID
+    assert _openai_inference_entries(result) == []
     vllm = next(
         entry for entry in _inference_entries(result) if entry["provider_id"] == "vllm"
     )
     assert vllm["provider_type"] == "remote::vllm"
 
     resolved = replace_env_vars(result)
-    resolved_openai = _openai_inference_entries(resolved)
-    assert len(resolved_openai) == 1
-    assert resolved_openai[0]["provider_id"] is None
+    assert _openai_inference_entries(resolved) == []
     assert any(entry["provider_id"] == "vllm" for entry in _inference_entries(resolved))
 
 
-def _byo_llm_deprecation_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
-    """Return WARN records that name the byo-llm baseline replacement."""
+def _no_llm_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Return WARN records that say no LLM inference provider is configured."""
     return [
         record.getMessage()
         for record in caplog.records
-        if record.levelno == logging.WARNING and "byo-llm" in record.getMessage()
+        if record.levelno == logging.WARNING
+        and "No LLM inference provider is configured" in record.getMessage()
     ]
 
 
@@ -1008,32 +984,31 @@ def _byo_llm_deprecation_warnings(caplog: pytest.LogCaptureFixture) -> list[str]
         {},
     ],
 )
-def test_synthesize_default_path_keeps_conditional_openai(
+def test_synthesize_default_path_ships_no_llm_and_says_so(
     lcs: dict[str, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """default or omitted baseline keeps the OpenAI row and warns naming byo-llm."""
+    """default or omitted baseline has no OpenAI row; one WARN says no LLM is configured.
+
+    Through 0.7 the row was there with a deprecation WARN; 0.8 removed it
+    (LCORE-3721). A configuration that relied on it must not start silently
+    with no model.
+    """
     with caplog.at_level("WARNING", logger="lightspeed_stack.ogx_configuration"):
         result = synthesize_configuration(lcs)
-    warnings = _byo_llm_deprecation_warnings(caplog)
+    warnings = _no_llm_warnings(caplog)
     assert len(warnings) == 1
-    assert "removed in release 0.8" in warnings[0]
-    openai_entries = _openai_inference_entries(result)
-    assert len(openai_entries) == 1
-    assert openai_entries[0]["provider_id"] == OPENAI_CONDITIONAL_PROVIDER_ID
-    ids = [entry["provider_id"] for entry in _inference_entries(result)]
-    assert "sentence-transformers" in ids
-
-
-def test_synthesize_byo_llm_strips_openai(caplog: pytest.LogCaptureFixture) -> None:
-    """byo-llm drops the OpenAI row, keeps the embedder, and does not warn."""
-    lcs = {"ogx": {"config": {"baseline": "byo-llm"}}}
-    with caplog.at_level("WARNING", logger="lightspeed_stack.ogx_configuration"):
-        result = synthesize_configuration(lcs)
-    assert _byo_llm_deprecation_warnings(caplog) == []
+    assert "removed in 0.8" in warnings[0]
+    assert "inference.providers" in warnings[0]
     assert _openai_inference_entries(result) == []
     ids = [entry["provider_id"] for entry in _inference_entries(result)]
     assert ids == ["sentence-transformers"]
-    assert "model-context-protocol" in _tool_runtime_ids(result)
+
+
+def test_synthesize_byo_llm_is_the_default_baseline() -> None:
+    """byo-llm stays accepted and selects the same baseline as default (LCORE-3721)."""
+    assert synthesize_configuration(
+        {"ogx": {"config": {"baseline": "byo-llm"}}}
+    ) == synthesize_configuration({"ogx": {"config": {"baseline": "default"}}})
 
 
 def test_synthesize_byo_llm_with_vllm_appends_without_openai() -> None:
@@ -1076,10 +1051,10 @@ def test_synthesize_byo_llm_with_openai_appends_one_row() -> None:
     assert openai_entries[0]["config"]["api_key"] == "${env.OPENAI_API_KEY}"
 
 
-def test_synthesize_empty_baseline_does_not_strip_openai(
+def test_synthesize_empty_baseline_is_unchanged(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """baseline: empty is unchanged: no OpenAI strip and no deprecation WARN."""
+    """baseline: empty is unchanged and gets no no-LLM WARN: it is not the shipped file."""
     lcs = {
         "ogx": {
             "config": {
@@ -1090,14 +1065,14 @@ def test_synthesize_empty_baseline_does_not_strip_openai(
     }
     with caplog.at_level("WARNING", logger="lightspeed_stack.ogx_configuration"):
         result = synthesize_configuration(lcs)
-    assert _byo_llm_deprecation_warnings(caplog) == []
+    assert _no_llm_warnings(caplog) == []
     assert result == {"version": 2, "apis": ["inference"]}
 
 
 def test_synthesize_profile_ignores_byo_llm(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """profile: wins over baseline: byo-llm; no OpenAI strip and no WARN."""
+    """profile: wins over baseline: byo-llm; the profile is used as is, no WARN."""
     profile = {
         "version": 2,
         "apis": ["inference"],
@@ -1123,7 +1098,7 @@ def test_synthesize_profile_ignores_byo_llm(
     }
     with caplog.at_level("WARNING", logger="lightspeed_stack.ogx_configuration"):
         result = synthesize_configuration(lcs, config_file_dir=str(tmp_path))
-    assert _byo_llm_deprecation_warnings(caplog) == []
+    assert _no_llm_warnings(caplog) == []
     assert result["marker"] == "from-profile"
     openai_entries = _openai_inference_entries(result)
     assert len(openai_entries) == 1

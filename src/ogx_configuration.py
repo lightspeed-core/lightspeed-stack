@@ -85,12 +85,15 @@ EMBEDDING_PROVIDER_TYPES: frozenset[str] = frozenset({"sentence_transformers"})
 
 # Package-relative path to the built-in default baseline run.yaml shipped with
 # LCORE, used when unified mode selects baseline "default" or "byo-llm" without
-# a profile. "byo-llm" loads this file then strips the conditional OpenAI row.
+# a profile. Since 0.8 the two select the same file: the built-in OpenAI row
+# that "byo-llm" used to strip is gone (LCORE-3721), and "byo-llm" stays as an
+# alias so 0.7 configurations load unchanged.
 DEFAULT_BASELINE_RESOURCE: Path = Path(__file__).parent / "data" / "default_run.yaml"
 
-# Unevaluated provider_id of the built-in OpenAI row in default_run.yaml
-# (LCORE-3607). Matched as "openai" during high-level replace, and stripped
-# when baseline is byo-llm (LCORE-3654).
+# Unevaluated provider_id of the OpenAI row the default baseline shipped
+# through 0.7 (LCORE-3607). A profile authored from that baseline may still
+# carry it, so a high-level ``{type: openai}`` keeps replacing the row instead
+# of appending a second one.
 CONDITIONAL_OPENAI_PROVIDER_ID: Final[str] = "${env.OPENAI_API_KEY:+openai}"
 
 VECTOR_IO_TEMPLATES: dict[str, dict[str, Any]] = {
@@ -1079,9 +1082,10 @@ def deep_merge_list_replace(
 def _matchable_provider_id(provider_id: Any) -> Any:
     """Return the provider_id used for high-level replace matching.
 
-    The default baseline ships openai as ``${env.OPENAI_API_KEY:+openai}``
-    (R6: left unevaluated). Treat that literal as ``openai`` so a high-level
-    ``{type: openai}`` replaces the baseline row instead of appending.
+    The default baseline shipped openai as ``${env.OPENAI_API_KEY:+openai}``
+    through 0.7 (R6: left unevaluated), and a profile written from it may
+    still carry the row. Treat that literal as ``openai`` so a high-level
+    ``{type: openai}`` replaces the row instead of appending.
 
     Parameters:
         provider_id: The raw ``provider_id`` from a baseline or emitted entry.
@@ -1094,33 +1098,6 @@ def _matchable_provider_id(provider_id: Any) -> Any:
     if provider_id == CONDITIONAL_OPENAI_PROVIDER_ID:
         return "openai"
     return provider_id
-
-
-def _strip_default_openai_inference(ogx_config: dict[str, Any]) -> None:
-    """Remove the OpenAI inference provider from the default baseline.
-
-    Parameters:
-        ogx_config: The OGX configuration being synthesized (modified
-            in place).
-
-    Returns:
-        None: ``ogx_config`` is modified in place.
-
-    """
-    providers = ogx_config.get("providers")
-    if not isinstance(providers, dict):
-        return
-    inference = providers.get("inference")
-    if not isinstance(inference, list):
-        return
-    providers["inference"] = [
-        entry
-        for entry in inference
-        if not (
-            isinstance(entry, dict)
-            and entry.get("provider_id") == CONDITIONAL_OPENAI_PROVIDER_ID
-        )
-    ]
 
 
 def _replace_or_append_inference_provider(
@@ -1462,6 +1439,34 @@ def _resolve_profile_path(profile: str, config_file_dir: Optional[str]) -> Path:
     return path
 
 
+def _llm_inference_entries(ogx_config: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the inference providers that are not embedding providers.
+
+    Parameters:
+        ogx_config: The synthesized OGX configuration.
+
+    Returns:
+        The inference provider entries whose type is not an embedding
+        provider type, in their order.
+
+    """
+    providers = ogx_config.get("providers")
+    if not isinstance(providers, dict):
+        return []
+    inference = providers.get("inference")
+    if not isinstance(inference, list):
+        return []
+    return [
+        entry
+        for entry in inference
+        if isinstance(entry, dict)
+        and str(entry.get("provider_type", ""))
+        .rsplit("::", maxsplit=1)[-1]
+        .replace("-", "_")
+        not in EMBEDDING_PROVIDER_TYPES
+    ]
+
+
 def synthesize_configuration(  # pylint: disable=too-many-locals
     lcs_config: dict[str, Any],
     config_file_dir: Optional[str] = None,
@@ -1514,26 +1519,9 @@ def synthesize_configuration(  # pylint: disable=too-many-locals
 
     ogx_config: dict[str, Any] = copy.deepcopy(baseline)
 
-    # Profile and empty are unchanged. The shipped file either keeps OpenAI
-    # (default/omitted, with a deprecation WARN) or drops it (byo-llm).
-    #
-    # Deprecation schedule (confirmed by @sbunciak 2026-08-25): the built-in
-    # OpenAI row in baseline "default" is deprecated in 0.7 with this single
-    # startup WARN and removed in 0.8. "default" shipped in 0.6.0 GA, so the
-    # Engineering Support Agreement's one-minor deprecation phase applies.
-    if loaded_shipped_baseline:
-        if unified and unified.get("baseline") == "byo-llm":
-            _strip_default_openai_inference(ogx_config)
-        else:
-            logger.warning(
-                "DEPRECATED: the built-in OpenAI inference provider in "
-                "ogx.config.baseline 'default' is deprecated and will "
-                "be removed in release 0.8. Set baseline to 'byo-llm' and "
-                "declare your LLM providers under inference.providers: "
-                "https://lightspeed-core.github.io/lightspeed-stack/design"
-                "/ogx-config-merge/ogx-config-merge.html"
-                "#configuration"
-            )
+    # The shipped baseline carries no LLM provider since 0.8 (LCORE-3721):
+    # "default" and "byo-llm" are the same file, the OpenAI row that 0.6 and
+    # 0.7 shipped under "default" is gone after its deprecation in 0.7.
 
     # 3. Normalize duplicated vector_io providers in the baseline.
     dedupe_providers_vector_io(ogx_config)
@@ -1575,7 +1563,19 @@ def synthesize_configuration(  # pylint: disable=too-many-locals
     enrich_solr(ogx_config, rag_config_for_solr, okp_config)
     enrich_vector_store(ogx_config, lcs_config.get("vector_store"))
 
-    # 8. Dedupe again in case native_override or enrichment reintroduced dupes.
+    # 8. A configuration that relied on the OpenAI row the baseline shipped
+    #    through 0.7 now synthesizes without any LLM provider; say so instead
+    #    of starting a service that cannot answer (LCORE-3721).
+    if loaded_shipped_baseline and not _llm_inference_entries(ogx_config):
+        logger.warning(
+            "No LLM inference provider is configured: the built-in OpenAI "
+            "provider of ogx.config.baseline 'default' was removed in 0.8. "
+            "Declare your providers under inference.providers: "
+            "https://lightspeed-core.github.io/lightspeed-stack/migrations"
+            "/v0.8.0.html#built-in-openai-provider-removed"
+        )
+
+    # 9. Dedupe again in case native_override or enrichment reintroduced dupes.
     dedupe_providers_vector_io(ogx_config)
 
     return ogx_config
