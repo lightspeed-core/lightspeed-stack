@@ -67,6 +67,22 @@ Feature: HTTP 401 Unauthorized
     }
     """
 
+  @cfg_authorized
+  Scenario: Check if streaming_query interrupt fails when not authenticated
+    Given The service uses the lightspeed-stack-authorized.yaml configuration
+    And The service is restarted
+    When I interrupt streaming query with request_id "00000000-0000-0000-0000-000000000099" without authorization
+    Then The status code of the response is 401
+    And The body of the response is the following
+    """
+    {
+      "detail": {
+        "response": "Missing or invalid credentials provided by client",
+        "cause": "No Authorization header found"
+      }
+    }
+    """
+
   # --- conversations ---
 
 
