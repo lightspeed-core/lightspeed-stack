@@ -34,6 +34,10 @@ from models.config import (
     SQLiteDatabaseConfiguration,
 )
 
+# Faiss and Docling each link a copy of libomp. The next Faiss search aborts
+# unless this is set before either library is imported.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
 type AgentFixtures = Generator[
     tuple[
         AsyncMockType,

@@ -7,12 +7,15 @@ from pytest_mock import MockerFixture
 
 from knowledge.errors import (
     DuplicateKnowledgeSourceError,
+    KnowledgeSourceNotDynamicError,
     KnowledgeSourceNotFoundError,
 )
 from knowledge.registry import KnowledgeSourceRegistry
+from knowledge.sources.base import KnowledgeSource
 from knowledge.sources.faiss import FaissKnowledgeSource
 from knowledge.sources.okp import OkpKnowledgeSource
 from knowledge.sources.pgvector import PgVectorKnowledgeSource
+from knowledge.types import KnowledgeMatch, KnowledgeReadiness
 from models.config import (
     ByokConfiguration,
     OkpConfiguration,
@@ -22,6 +25,29 @@ from models.config import (
     RetrievalStrategyConfiguration,
 )
 from utils.types import Singleton
+
+
+class _NamedSource(KnowledgeSource):
+    """Minimal dynamic source used to exercise register and unregister."""
+
+    def __init__(self, name: str, *, dynamic: bool = True) -> None:
+        """Build a named source.
+
+        Args:
+            name: Source name.
+            dynamic: Whether register and unregister may change this source.
+
+        """
+        super().__init__(name=name, dynamic=dynamic)
+
+    async def search(self, prompt: str) -> list[KnowledgeMatch]:
+        """Return no matches."""
+        del prompt
+        return []
+
+    async def readiness(self) -> KnowledgeReadiness:
+        """Report the source ready."""
+        return KnowledgeReadiness(status="ready")
 
 
 def _pg_store(rag_id: str, **overrides: object) -> RagStore:
@@ -221,3 +247,73 @@ class TestKnowledgeSourceRegistry:
         await registry.initialize(RagConfiguration())
 
         assert registry.list_sources() == []
+
+    def test_register_appends_a_source(self) -> None:
+        """register adds a source without replacing sources already present."""
+        registry = KnowledgeSourceRegistry()
+        first = _NamedSource("alpha")
+        second = _NamedSource("beta")
+
+        registry.register(first)
+        registry.register(second)
+
+        assert registry.list_sources() == [first, second]
+        assert registry.get_source("beta") is second
+
+    def test_register_rejects_a_static_source(self) -> None:
+        """register refuses a source that is not dynamic."""
+        registry = KnowledgeSourceRegistry()
+        registry.register(_NamedSource("alpha"))
+
+        with pytest.raises(KnowledgeSourceNotDynamicError, match="beta") as error:
+            registry.register(_NamedSource("beta", dynamic=False))
+
+        assert error.value.name == "beta"
+        assert [source.name for source in registry.list_sources()] == ["alpha"]
+
+    def test_register_rejects_a_duplicate_name(self) -> None:
+        """A second source with the same name is rejected and the first stays."""
+        registry = KnowledgeSourceRegistry()
+        original = _NamedSource("alpha")
+        registry.register(original)
+
+        with pytest.raises(DuplicateKnowledgeSourceError, match="alpha") as error:
+            registry.register(_NamedSource("alpha"))
+
+        assert error.value.name == "alpha"
+        assert registry.list_sources() == [original]
+
+    def test_unregister_removes_one_source(self) -> None:
+        """unregister drops the named source and returns it."""
+        registry = KnowledgeSourceRegistry()
+        source = _NamedSource("alpha")
+        registry.register(source)
+        registry.register(_NamedSource("beta"))
+
+        removed = registry.unregister("alpha")
+
+        assert removed is source
+        assert [item.name for item in registry.list_sources()] == ["beta"]
+
+    @pytest.mark.asyncio
+    async def test_unregister_rejects_a_static_source(self) -> None:
+        """A source loaded from configuration cannot be unregistered."""
+        registry = KnowledgeSourceRegistry()
+        await registry.initialize(_rag(_pg_store("rh-docs"), tool=["rh-docs"]))
+
+        with pytest.raises(KnowledgeSourceNotDynamicError, match="rh-docs") as error:
+            registry.unregister("rh-docs")
+
+        assert error.value.name == "rh-docs"
+        assert [source.name for source in registry.list_sources()] == ["rh-docs"]
+
+    def test_unregister_missing_name_is_rejected(self) -> None:
+        """unregister of an unknown name leaves the registry unchanged."""
+        registry = KnowledgeSourceRegistry()
+        registry.register(_NamedSource("alpha"))
+
+        with pytest.raises(KnowledgeSourceNotFoundError, match="missing") as error:
+            registry.unregister("missing")
+
+        assert error.value.name == "missing"
+        assert [source.name for source in registry.list_sources()] == ["alpha"]
