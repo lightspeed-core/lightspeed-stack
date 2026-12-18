@@ -4,6 +4,7 @@ from fastapi import Request
 
 from agent.types.errors.mcp import MCPError
 from agent.types.errors.output import AgentOutputError
+from agui.errors import AGUIError
 from conversations.display_history.errors import ConversationHistoryError
 from knowledge.errors import KnowledgeError
 from prompts.exceptions import PromptError
@@ -56,6 +57,14 @@ class UnmappedAgentOutputError(AgentOutputError):
 
 
 class UnmappedPromptError(PromptError):
+    """Test-only prompt domain error with no HTTP mapping."""
+
+    def __init__(self, message: str = "secret-internal-detail") -> None:
+        """Initialize with a message used to verify sanitization in handler tests."""
+        super().__init__(message)
+
+
+class UnmappedAGUIError(AGUIError):
     """Test-only prompt domain error with no HTTP mapping."""
 
     def __init__(self, message: str = "secret-internal-detail") -> None:
