@@ -9,11 +9,13 @@ import pytest
 from fastapi import HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
-from pydantic_ai import CancellationToken
-from pydantic_ai.messages import PartStartEvent, TextPart
-from pytest_mock import AsyncMockType
+from pydantic_ai import CancellationToken, RunCancelled
+from pydantic_ai.messages import ModelResponse, PartStartEvent, TextPart
+from pydantic_ai.usage import RunUsage
+from pytest_mock import AsyncMockType, MockerFixture
 from sqlalchemy.orm import Session
 
+import utils.agents.streaming as streaming_agent_utils
 from app.endpoints.stream_interrupt import stream_interrupt_endpoint_handler
 from app.endpoints.streaming_query import streaming_query_endpoint_handler
 from authentication.interface import AuthTuple
@@ -54,7 +56,9 @@ async def test_stream_interrupt_full_round_trip(
         auth=(OWNER_USER_ID, "mock_username", False, "mock_token"),
         registry=registry,
     )
+    assert response.request_id == TEST_REQUEST_ID
     assert response.interrupted is True
+    assert response.message == "Streaming request interrupted"
     assert token.cancelled is True
 
     completed_response = await stream_interrupt_endpoint_handler(
@@ -62,7 +66,12 @@ async def test_stream_interrupt_full_round_trip(
         auth=(OWNER_USER_ID, "mock_username", False, "mock_token"),
         registry=registry,
     )
+    assert completed_response.request_id == TEST_REQUEST_ID
     assert completed_response.interrupted is False
+    assert (
+        completed_response.message
+        == "Streaming request already completed; nothing to interrupt"
+    )
 
     registry.deregister_stream(TEST_REQUEST_ID)
     assert registry.get_stream(TEST_REQUEST_ID) is None
@@ -88,25 +97,6 @@ def test_stream_interrupt_nonexistent_request_returns_404(
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
-def _stream_that_stalls(release: asyncio.Event) -> Any:
-    """Build an agent stream that sends one token and then waits to be released."""
-
-    async def _events() -> AsyncIterator[Any]:
-        yield PartStartEvent(index=0, part=TextPart(content="Partial"))
-        await release.wait()
-
-    class _RunStreamCtx:
-        """Async context manager matching ``agent.run_stream_events``."""
-
-        async def __aenter__(self) -> AsyncIterator[Any]:
-            return _events()
-
-        async def __aexit__(self, *_args: object) -> None:
-            return None
-
-    return _RunStreamCtx()
-
-
 @pytest.mark.asyncio
 async def test_running_stream_is_registered_and_its_token_cancelled_by_the_endpoint(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     test_config: AppConfig,
@@ -115,15 +105,35 @@ async def test_running_stream_is_registered_and_its_token_cancelled_by_the_endpo
     test_request: Request,
     test_auth: AuthTuple,
     patch_db_session: Session,
+    mocker: MockerFixture,
 ) -> None:
-    """A live /v1/streaming_query run is in the registry under the id its start event
-    carries, the interrupt endpoint cancels its token, and the entry is gone once the
-    stream ends (LCORE-4733)."""
+    """Live streaming_query run: registry, interrupt, token charge (LCORE-4733/4738)."""
     _ = (test_config, mock_ogx_client, patch_db_session)
-    release = asyncio.Event()
-    mock_streaming_query_agent.run_stream_events.return_value = _stream_that_stalls(
-        release
-    )
+    consume = mocker.spy(streaming_agent_utils, "consume_query_tokens")
+
+    def _run_stream(
+        _prompt: Any, cancellation_token: CancellationToken, **_kwargs: Any
+    ) -> Any:
+        async def _events() -> AsyncIterator[Any]:
+            yield PartStartEvent(index=0, part=TextPart(content="Partial"))
+            while not cancellation_token.cancelled:
+                await asyncio.sleep(0.01)
+            raise RunCancelled(
+                "The agent run was cancelled.",
+                messages=[ModelResponse(parts=[TextPart("Partial")])],
+                usage=RunUsage(requests=1, input_tokens=5, output_tokens=3),
+            )
+
+        class _Ctx:
+            async def __aenter__(self) -> AsyncIterator[Any]:
+                return _events()
+
+            async def __aexit__(self, *_args: object) -> None:
+                return None
+
+        return _Ctx()
+
+    mock_streaming_query_agent.run_stream_events.side_effect = _run_stream
 
     response = await streaming_query_endpoint_handler(
         request=test_request,
@@ -144,30 +154,29 @@ async def test_running_stream_is_registered_and_its_token_cancelled_by_the_endpo
                 first_token.set()
 
     consumer = asyncio.create_task(_consume())
-    try:
-        await asyncio.wait_for(first_token.wait(), timeout=5)
-        request_id = json.loads(chunks[0].removeprefix("data: "))["data"]["request_id"]
-        registry = StreamInterruptRegistry()
-        active = registry.get_stream(request_id)
-        assert active is not None
-        assert active.user_id == test_auth[0]
-        assert active.token.cancelled is False
+    await asyncio.wait_for(first_token.wait(), timeout=5)
+    request_id = json.loads(chunks[0].removeprefix("data: "))["data"]["request_id"]
+    registry = StreamInterruptRegistry()
+    active = registry.get_stream(request_id)
+    assert active is not None
+    assert active.user_id == test_auth[0]
+    assert active.token.cancelled is False
 
-        interrupt = await stream_interrupt_endpoint_handler(
-            interrupt_request=StreamingInterruptRequest(request_id=request_id),
-            auth=test_auth,
-            registry=registry,
-        )
+    interrupt = await stream_interrupt_endpoint_handler(
+        interrupt_request=StreamingInterruptRequest(request_id=request_id),
+        auth=test_auth,
+        registry=registry,
+    )
+    assert interrupt.interrupted is True
+    assert active.token.cancelled is True
+    passed = mock_streaming_query_agent.run_stream_events.call_args.kwargs[
+        "cancellation_token"
+    ]
+    assert passed is active.token
 
-        assert interrupt.interrupted is True
-        assert active.token.cancelled is True
-        # The run is passed the same token, so a real agent would stop here.
-        passed = mock_streaming_query_agent.run_stream_events.call_args.kwargs[
-            "cancellation_token"
-        ]
-        assert passed is active.token
-    finally:
-        release.set()
-        await asyncio.wait_for(consumer, timeout=5)
+    await asyncio.wait_for(consumer, timeout=5)
 
     assert registry.get_stream(request_id) is None
+    consume.assert_called_once()
+    usage = consume.call_args.kwargs["token_usage"]
+    assert (usage.input_tokens, usage.output_tokens) == (5, 3)
