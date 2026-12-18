@@ -131,7 +131,7 @@ Scenario: Check if LLM responds for query request with error for missing query
     {"query": "Say hello", "model": "{MODEL}", "provider":"unknown"}
     """
      Then The status code of the response is 404
-      And The body of the response contains Model with ID {MODEL} does not exist
+      And The body of the response contains Provider with ID unknown does not exist
 
   @vllm-matrix
   Scenario: Check if LLM responds properly when XML and JSON attachments are sent
