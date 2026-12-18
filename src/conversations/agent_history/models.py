@@ -53,10 +53,22 @@ class ResolvedAgentRun:
         *,
         conversation_id: str,
         message_history: list[ModelMessage],
+        run_id: Optional[str] = None,
     ) -> ResolvedAgentRun:
-        """Keep the same conversation and start a new response."""
+        """Keep the same conversation and start a new response.
+
+        Args:
+            conversation_id: Conversation to continue (prefix optional).
+            message_history: Prior messages for the agent run.
+            run_id: Caller-chosen id for the new run; a new one is generated
+                when omitted.
+
+        Returns:
+            Resolved run with the prefixed conversation id.
+
+        """
         return cls(
-            run_id=new_id("run"),
+            run_id=run_id or new_id("run"),
             conversation_id=conversation_id,
             message_history=message_history,
         )

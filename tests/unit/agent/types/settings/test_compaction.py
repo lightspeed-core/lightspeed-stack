@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from pytest_mock import MockerFixture, MockType
 
 from agent.types.settings.compaction import CompactionSettings
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from models.config import CompactionConfiguration, InferenceConfiguration
 
@@ -150,4 +150,40 @@ def test_omitted_responses_model_uses_conversation_last_used(
         provider="openai",
         model="conv-chat",
         enabled=True,
+    )
+
+
+def test_agui_provider_and_model_are_used(mocker: MockerFixture) -> None:
+    """An explicit AG-UI provider and model select the summarizer."""
+    registry = _install(mocker, enabled=True)
+
+    settings = CompactionSettings.from_agui_request(
+        AGUIForwardedProps.model_construct(provider="watsonx", model="granite")
+    )
+
+    registry.resolve_catalog_model_ids.assert_called_once_with(
+        "llm", "watsonx", "granite"
+    )
+
+    assert settings == CompactionSettings(
+        provider="watsonx",
+        model="granite",
+        enabled=True,
+    )
+
+
+def test_agui_omitted_provider_and_model_resolve_to_default(
+    mocker: MockerFixture,
+) -> None:
+    """Omitted or blank AG-UI values become None; the registry resolves them later."""
+    registry = _install(mocker, enabled=False)
+
+    settings = CompactionSettings.from_agui_request(
+        AGUIForwardedProps.model_construct(provider=None, model=None)
+    )
+
+    registry.resolve_catalog_model_ids.assert_called_once_with("llm", None, None)
+
+    assert settings == CompactionSettings(
+        provider="openai", model="default-model", enabled=False
     )
