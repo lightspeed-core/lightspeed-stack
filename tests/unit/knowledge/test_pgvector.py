@@ -21,7 +21,6 @@ from knowledge.sources.pgvector import (
     PgVectorKnowledgeSource,
     PgVectorVectorStore,
 )
-from knowledge.types import KnowledgeMatch
 from models.config import (
     ByokConfiguration,
     RagConfiguration,
@@ -310,7 +309,7 @@ class TestPgVectorVectorStore:
         pool, connection = _pool([[_row(0.5)]])
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=3)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=3)
 
         query, args = connection.calls[0]
         assert query == (
@@ -321,15 +320,13 @@ class TestPgVectorVectorStore:
             "LIMIT $2"
         )
         assert args == ("[1,0]", 3)
-        assert matches == [
-            KnowledgeMatch(
-                content="alpha",
-                score=2.0,
-                id="chunk-alpha",
-                source="https://example.com/alpha",
-                metadata={"file_name": "alpha.txt"},
-            )
-        ]
+        assert matches[0].content == "alpha"
+        assert matches[0].score == 2.0
+        assert matches[0].chunk.id == "chunk-alpha"
+        assert matches[0].document.id == "chunk-alpha"
+        assert matches[0].source == "docs"
+        assert matches[0].document.title is None
+        assert matches[0].metadata == {"file_name": "alpha.txt"}
 
     def test_rejects_an_empty_vector_store_id(self) -> None:
         """An empty identifier cannot name an OGX table."""
@@ -342,7 +339,7 @@ class TestPgVectorVectorStore:
         pool, connection = _pool()
         store = _store(pool, 'bad"; drop')
 
-        await store.search([[1.0]], limit=1)
+        await store.search([[1.0]], "docs", limit=1)
 
         query, _args = connection.calls[0]
         assert 'FROM "vs_bad___drop"' in query
@@ -357,9 +354,9 @@ class TestPgVectorVectorStore:
         )
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=1)
 
-        assert matches[0].id == "from-json"
+        assert matches[0].chunk.id == "from-json"
         assert matches[0].content == "from json"
         assert matches[0].score == 1.0
 
@@ -378,15 +375,15 @@ class TestPgVectorVectorStore:
         pool, _connection = _pool([[_row(0.25, document=document, content_text=None)]])
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=1)
 
         assert matches[0].content == "hello <image>"
-        assert matches[0].source is None
+        assert matches[0].source == "docs"
         assert matches[0].score == 4.0
 
     @pytest.mark.asyncio
     async def test_null_metadata_becomes_an_empty_mapping(self) -> None:
-        """Missing and null metadata both become an empty mapping."""
+        """An empty metadata object stays empty. A null one is not a mapping."""
         pool, _connection = _pool(
             [
                 [
@@ -401,9 +398,11 @@ class TestPgVectorVectorStore:
         )
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=2)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=2)
 
-        assert [match.metadata for match in matches] == [{}, {}]
+        assert matches[0].metadata == {}
+        with pytest.raises(TypeError):
+            _ = matches[1].metadata
 
     @pytest.mark.asyncio
     async def test_uses_the_row_id_when_the_document_has_no_chunk_id(self) -> None:
@@ -413,9 +412,9 @@ class TestPgVectorVectorStore:
         pool, _connection = _pool([[_row(1.0, row_id="row-id", document=document)]])
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=1)
 
-        assert matches[0].id == "row-id"
+        assert matches[0].chunk.id == "row-id"
 
     @pytest.mark.asyncio
     async def test_zero_distance_scores_as_infinity(self) -> None:
@@ -423,7 +422,7 @@ class TestPgVectorVectorStore:
         pool, _connection = _pool([[_row(0.0)]])
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=1)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=1)
 
         assert matches[0].score == float("inf")
 
@@ -444,9 +443,9 @@ class TestPgVectorVectorStore:
         )
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0]], limit=2, threshold=3.0)
+        matches = await store.search([[1.0, 0.0]], "docs", limit=2, threshold=3.0)
 
-        assert [match.id for match in matches] == ["near"]
+        assert [match.chunk.id for match in matches] == ["near"]
 
     @pytest.mark.asyncio
     async def test_merges_query_vectors_keeping_the_best_score(self) -> None:
@@ -457,10 +456,10 @@ class TestPgVectorVectorStore:
         pool, connection = _pool([[shared, other], [best]])
         store = _store(pool)
 
-        matches = await store.search([[1.0, 0.0], [0.0, 1.0]], limit=2)
+        matches = await store.search([[1.0, 0.0], [0.0, 1.0]], "docs", limit=2)
 
         assert len(connection.calls) == 2
-        assert [(match.id, match.score) for match in matches] == [
+        assert [(match.chunk.id, match.score) for match in matches] == [
             ("other", 4.0),
             ("shared", 2.0),
         ]
@@ -471,7 +470,7 @@ class TestPgVectorVectorStore:
         pool, connection = _pool()
         store = _store(pool)
 
-        assert await store.search([]) == []
+        assert await store.search([], "docs") == []
         assert not connection.calls
         assert pool.acquires == 0
 
@@ -482,7 +481,7 @@ class TestPgVectorVectorStore:
         store = _store(pool)
 
         with pytest.raises(ValueError, match="JSON object"):
-            await store.search([[1.0, 0.0]], limit=1)
+            await store.search([[1.0, 0.0]], "docs", limit=1)
 
     @pytest.mark.asyncio
     async def test_table_exists_probes_the_quoted_name(self) -> None:
@@ -518,8 +517,8 @@ class TestPgVectorVectorStore:
             password=SecretStr("s3cret"),
         )
 
-        await store.search([[1.0, 0.0]], limit=1)
-        await store.search([[1.0, 0.0]], limit=1)
+        await store.search([[1.0, 0.0]], "docs", limit=1)
+        await store.search([[1.0, 0.0]], "docs", limit=1)
 
         create_pool.assert_awaited_once_with(
             host="db.internal",
@@ -646,7 +645,9 @@ class TestPgVectorKnowledgeSource:
         matches = await source.search("where is alpha?")
 
         assert model.inputs == ["where is alpha?"]
-        assert [(match.id, match.score) for match in matches] == [("chunk-alpha", 2.0)]
+        assert [(match.chunk.id, match.score) for match in matches] == [
+            ("chunk-alpha", 2.0)
+        ]
 
     @pytest.mark.asyncio
     async def test_search_applies_max_matches_and_score_threshold(self) -> None:
@@ -671,7 +672,7 @@ class TestPgVectorKnowledgeSource:
         matches = await source.search("query")
 
         assert connection.calls[0][1][1] == 1
-        assert [match.id for match in matches] == ["chunk-alpha"]
+        assert [match.chunk.id for match in matches] == ["chunk-alpha"]
 
     @pytest.mark.asyncio
     async def test_forwards_embedding_settings(self) -> None:
@@ -691,7 +692,7 @@ class TestPgVectorKnowledgeSource:
         matches = await source.search("query")
 
         assert model.last_settings == {"dimensions": 2}
-        assert [match.id for match in matches] == ["chunk-alpha"]
+        assert [match.chunk.id for match in matches] == ["chunk-alpha"]
 
     @pytest.mark.asyncio
     async def test_readiness_reports_ready_when_the_table_exists(self) -> None:

@@ -18,7 +18,7 @@ from pydantic_ai.usage import RunUsage
 from conversations.display_history.agentic.models.turn_items import MessageTurnItem
 from conversations.display_history.agentic.models.types import AgentTurnStatus
 from conversations.display_history.agentic.projection import project_agent_turn_summary
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from models.common.agents import AgentRunDeps
 from models.common.turn_summary import ReferencedDocument
 
@@ -92,11 +92,32 @@ def test_project_cancelled_run_is_interrupted() -> None:
     assert summary.output_tokens == 2
 
 
+def _match(
+    content: str,
+    score: float,
+    *,
+    source: str | None = None,
+    metadata: dict[str, object] | None = None,
+) -> KnowledgeMatch:
+    """Build a knowledge match for turn-summary citation tests."""
+    stored = dict(metadata or {})
+    return KnowledgeMatch(
+        chunk=KnowledgeChunk(
+            content=content,
+            id="match",
+            source=source,
+            metadata=stored,
+        ),
+        document=KnowledgeDocument(id="match", source=source),
+        score=score,
+    )
+
+
 def test_project_applies_deps_and_run_citations() -> None:
     """Deps compaction and citations are merged with knowledge-search documents."""
-    match = KnowledgeMatch(
-        content="Kept.",
-        score=1.0,
+    match = _match(
+        "Kept.",
+        1.0,
         source="https://docs.example/kept",
         metadata={"title": "Kept"},
     )
@@ -153,9 +174,9 @@ def test_project_maps_finish_reason(
 
 def test_project_deduplicates_citations_across_deps_and_knowledge() -> None:
     """The same document from inline RAG and search_knowledge appears once."""
-    match = KnowledgeMatch(
-        content="Kept.",
-        score=1.0,
+    match = _match(
+        "Kept.",
+        1.0,
         source="https://docs.example/kept",
         metadata={"title": "Kept"},
     )

@@ -7,7 +7,7 @@ import pytest
 from pytest_mock import MockerFixture, MockType
 
 from knowledge.reranker import rerank
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 
 
 def _match(
@@ -30,11 +30,15 @@ def _match(
 
     """
     return KnowledgeMatch(
-        content=content,
+        chunk=KnowledgeChunk(
+            content=content,
+            id=match_id,
+            source=source,
+            metadata={"origin": content},
+        ),
+        document=KnowledgeDocument(id=match_id, source=source),
         score=score,
         id=match_id,
-        source=source,
-        metadata={"origin": content},
     )
 
 

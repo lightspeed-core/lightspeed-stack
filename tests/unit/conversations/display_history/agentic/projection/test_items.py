@@ -35,7 +35,7 @@ from conversations.display_history.agentic.models.turn_items import (
 from conversations.display_history.agentic.projection.items import (
     turn_items_from_messages,
 )
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 
 
 def _request(*parts: ModelRequestPart) -> ModelRequest:
@@ -210,14 +210,35 @@ class TestToolClassification:
         assert input_items[0].content == {"temp": 12}
 
 
+def _match(
+    content: str,
+    score: float,
+    *,
+    source: str | None = None,
+    metadata: dict[str, object] | None = None,
+) -> KnowledgeMatch:
+    """Build a knowledge match for display-history citation tests."""
+    stored = dict(metadata or {})
+    return KnowledgeMatch(
+        chunk=KnowledgeChunk(
+            content=content,
+            id="match",
+            source=source,
+            metadata=stored,
+        ),
+        document=KnowledgeDocument(id="match", source=source),
+        score=score,
+    )
+
+
 class TestKnowledgeCitations:
     """Knowledge search tool returns produce turn citations."""
 
     def test_matches_become_tool_result_and_documents(self) -> None:
         """Search matches appear on the tool result and as cited documents."""
-        match = KnowledgeMatch(
-            content="Cluster networking.",
-            score=0.8,
+        match = _match(
+            "Cluster networking.",
+            0.8,
             source="https://docs.example/network",
             metadata={"title": "Networking", "knowledge_source": "byok"},
         )
@@ -241,7 +262,7 @@ class TestKnowledgeCitations:
         assert isinstance(result, ToolResultTurnItem)
         assert result.toolset.type == "file_search"
         assert isinstance(result.content, list)
-        assert result.content[0]["content"] == "Cluster networking."
+        assert result.content[0]["chunk"]["content"] == "Cluster networking."
         assert documents[0].doc_title == "Networking"
         assert documents[0].source == "byok"
         assert str(documents[0].doc_url) == "https://docs.example/network"
@@ -253,16 +274,16 @@ class TestKnowledgeCitations:
                 ToolReturnPart(
                     tool_name="search_knowledge",
                     content=[
-                        KnowledgeMatch(
-                            content="",
-                            score=1.0,
+                        _match(
+                            "",
+                            1.0,
                             source="https://docs.example/empty",
                             metadata={"title": "Empty"},
                         ),
-                        KnowledgeMatch(content="No citation metadata.", score=0.1),
-                        KnowledgeMatch(
-                            content="Kept.",
-                            score=0.5,
+                        _match("No citation metadata.", 0.1),
+                        _match(
+                            "Kept.",
+                            0.5,
                             source="https://docs.example/kept",
                             metadata={"title": "Kept"},
                         ),
@@ -281,9 +302,9 @@ class TestKnowledgeCitations:
                 ToolReturnPart(
                     tool_name="search_knowledge",
                     content=[
-                        KnowledgeMatch(
-                            content="Kept.",
-                            score=1.0,
+                        _match(
+                            "Kept.",
+                            1.0,
                             source="byok",
                             metadata={
                                 "title": "Kept",
@@ -299,9 +320,9 @@ class TestKnowledgeCitations:
 
     def test_duplicate_citations_are_dropped(self) -> None:
         """The same title and URL appear once."""
-        match = KnowledgeMatch(
-            content="a",
-            score=1.0,
+        match = _match(
+            "a",
+            1.0,
             source="https://docs.example/a",
             metadata={"title": "Doc A"},
         )
@@ -323,9 +344,9 @@ class TestKnowledgeCitations:
                 ToolReturnPart(
                     tool_name="not_search_knowledge",
                     content=[
-                        KnowledgeMatch(
-                            content="Chunk",
-                            score=1.0,
+                        _match(
+                            "Chunk",
+                            1.0,
                             source="https://docs.example/a",
                             metadata={"title": "Doc A"},
                         )

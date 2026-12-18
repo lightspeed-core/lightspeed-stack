@@ -13,7 +13,12 @@ from pytest_mock import MockerFixture, MockType
 
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeMatch,
+    KnowledgeReadiness,
+)
 from models.common.agents.run_deps import AgentRunDeps
 from models.common.turn_summary import RAGChunk, ReferencedDocument
 
@@ -35,7 +40,61 @@ def _match(
         A `KnowledgeMatch` with the given fields.
 
     """
-    return KnowledgeMatch(content=content, score=score, id=match_id)
+    return KnowledgeMatch(
+        chunk=KnowledgeChunk(content=content, id=match_id),
+        document=KnowledgeDocument(id=match_id),
+        score=score,
+        id=match_id,
+    )
+
+
+def _cited(
+    content: str,
+    score: float,
+    match_id: str,
+    source: str,
+    metadata: dict[str, object] | None = None,
+) -> KnowledgeMatch:
+    """Build a match whose document carries citation fields.
+
+    Args:
+        content: Match text.
+        score: Similarity score.
+        match_id: Stable identifier.
+        source: Citation or source name stored on the match.
+        metadata: Optional metadata. ``title`` and ``document_id`` are copied
+            onto the document when present.
+
+    Returns:
+        A `KnowledgeMatch` for citation recording tests.
+
+    """
+    stored = dict(metadata or {})
+    raw_title = stored.get("title")
+    title = raw_title if isinstance(raw_title, str) and raw_title else None
+    raw_document_id = stored.get("document_id")
+    document_id = (
+        raw_document_id
+        if isinstance(raw_document_id, str) and raw_document_id
+        else match_id
+    )
+    url = source if source.startswith("https://") else None
+    return KnowledgeMatch(
+        chunk=KnowledgeChunk(
+            content=content,
+            id=match_id,
+            source=source,
+            metadata=stored,
+        ),
+        document=KnowledgeDocument(
+            id=document_id,
+            url=url,
+            title=title,
+            source=source,
+        ),
+        score=score,
+        id=match_id,
+    )
 
 
 def _run_context(mocker: MockerFixture) -> RunContext[object]:
@@ -199,7 +258,7 @@ class TestKnowledgeToolset:
     async def test_search_queries_sources_and_returns_tagged_matches(
         self, mocker: MockerFixture
     ) -> None:
-        """The tool searches attached sources and tags matches with the source name."""
+        """The tool searches attached sources and returns their matches unchanged."""
         source = FakeKnowledgeSource(
             name="docs",
             matches=[_match("alpha", 0.8, match_id="1")],
@@ -213,7 +272,7 @@ class TestKnowledgeToolset:
         assert source.received_prompts == ["how do I restart?"]
         assert [match.id for match in result] == ["1"]
         assert result[0].content == "alpha"
-        assert result[0].metadata == {"knowledge_source": "docs"}
+        assert result[0].metadata == {}
 
     @pytest.mark.asyncio
     async def test_search_merges_matches_from_every_source(
@@ -237,10 +296,7 @@ class TestKnowledgeToolset:
         assert docs.received_prompts == ["query"]
         assert wiki.received_prompts == ["query"]
         assert [match.id for match in result] == ["wiki-1", "docs-1"]
-        assert [match.metadata["knowledge_source"] for match in result] == [
-            "wiki",
-            "docs",
-        ]
+        assert [match.metadata for match in result] == [{}, {}]
 
     @pytest.mark.asyncio
     async def test_search_records_citations_on_agent_run_deps(
@@ -250,25 +306,20 @@ class TestKnowledgeToolset:
         source = FakeKnowledgeSource(
             name="docs",
             matches=[
-                KnowledgeMatch(
-                    content="chunk",
-                    score=0.9,
-                    id="doc-match",
-                    source="https://example.com/doc",
-                    metadata={"title": "Doc", "document_id": "doc-1"},
+                _cited(
+                    "chunk",
+                    0.9,
+                    "doc-match",
+                    "https://example.com/doc",
+                    {"title": "Doc", "document_id": "doc-1"},
                 ),
-                KnowledgeMatch(
-                    content="plain",
-                    score=0.1,
-                    id="plain",
-                    source="chunk-2",
-                ),
-                KnowledgeMatch(
-                    content="",
-                    score=0.05,
-                    id="empty",
-                    source="https://example.com/empty",
-                    metadata={"title": "Empty"},
+                _cited("plain", 0.1, "plain", "chunk-2"),
+                _cited(
+                    "",
+                    0.05,
+                    "empty",
+                    "https://example.com/empty",
+                    {"title": "Empty"},
                 ),
             ],
         )
@@ -290,26 +341,35 @@ class TestKnowledgeToolset:
             ReferencedDocument(
                 doc_title="Doc",
                 doc_url=AnyUrl("https://example.com/doc"),
-                source="docs",
+                source="https://example.com/doc",
                 document_id="doc-1",
+            ),
+            ReferencedDocument(
+                doc_title=None,
+                doc_url=None,
+                source="chunk-2",
+                document_id="plain",
+            ),
+            ReferencedDocument(
+                doc_title="Empty",
+                doc_url=AnyUrl("https://example.com/empty"),
+                source="https://example.com/empty",
+                document_id="empty",
             ),
         ]
         assert deps.rag_chunks == [
             RAGChunk(content="earlier chunk", source="docs", score=0.2),
             RAGChunk(
                 content="chunk",
-                source="docs",
+                source="https://example.com/doc",
                 score=0.9,
-                attributes={
-                    "title": "Doc",
-                    "document_id": "doc-1",
-                    "knowledge_source": "docs",
-                },
+                attributes={"title": "Doc", "document_id": "doc-1"},
             ),
+            RAGChunk(content="plain", source="chunk-2", score=0.1, attributes=None),
             RAGChunk(
-                content="plain",
-                source="docs",
-                score=0.1,
-                attributes={"knowledge_source": "docs"},
+                content="",
+                source="https://example.com/empty",
+                score=0.05,
+                attributes={"title": "Empty"},
             ),
         ]

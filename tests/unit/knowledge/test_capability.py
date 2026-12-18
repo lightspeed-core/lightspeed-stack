@@ -23,7 +23,12 @@ import constants
 from knowledge.capability import Knowledge
 from knowledge.sources.base import KnowledgeSource
 from knowledge.toolset import KnowledgeToolset
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeMatch,
+    KnowledgeReadiness,
+)
 from models.common.agents.run_deps import AgentRunDeps
 from models.common.turn_summary import RAGChunk, ReferencedDocument
 
@@ -82,12 +87,33 @@ def _match(
     metadata: dict[str, object] | None = None,
 ) -> KnowledgeMatch:
     """Build a knowledge match for auto-mode injection tests."""
+    stored = dict(metadata or {})
+    raw_title = stored.get("title")
+    title = raw_title if isinstance(raw_title, str) and raw_title else None
+    raw_document_id = stored.get("document_id")
+    if not isinstance(raw_document_id, str) or not raw_document_id:
+        raw_document_id = stored.get("doc_id")
+    document_id = (
+        raw_document_id
+        if isinstance(raw_document_id, str) and raw_document_id
+        else match_id
+    )
+    url = source if isinstance(source, str) and source.startswith("https://") else None
     return KnowledgeMatch(
-        content=content,
+        chunk=KnowledgeChunk(
+            content=content,
+            id=match_id,
+            source=source,
+            metadata=stored,
+        ),
+        document=KnowledgeDocument(
+            id=document_id,
+            url=url,
+            title=title,
+            source=source,
+        ),
         score=score,
         id=match_id,
-        source=source,
-        metadata=metadata or {},
     )
 
 
@@ -406,7 +432,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
         mocker: MockerFixture,
         search_sources: AsyncMockType,
     ) -> None:
-        """Auto-mode matches with a title or URL are stored on the run deps."""
+        """Auto-mode matches are stored from the document and the match source."""
         search_sources.return_value = [
             _match(
                 "chunk",
@@ -459,20 +485,32 @@ class TestKnowledgeBeforeModelRequestAutoMode:
             ReferencedDocument(
                 doc_title="Doc",
                 doc_url=AnyUrl("https://example.com/doc"),
-                source="docs",
+                source="https://example.com/doc",
                 document_id="doc-1",
             ),
             ReferencedDocument(
                 doc_title="Guide",
                 doc_url=AnyUrl("https://docs.example/guide"),
-                source="alpha",
+                source="https://docs.example/guide",
                 document_id="guide-1",
+            ),
+            ReferencedDocument(
+                doc_title="Empty",
+                doc_url=AnyUrl("https://example.com/empty"),
+                source="https://example.com/empty",
+                document_id="match-id",
+            ),
+            ReferencedDocument(
+                doc_title=None,
+                doc_url=None,
+                source="chunk-2",
+                document_id="match-id",
             ),
         ]
         assert deps.rag_chunks == [
             RAGChunk(
                 content="chunk",
-                source="docs",
+                source="https://example.com/doc",
                 score=0.9,
                 attributes={
                     "title": "Doc",
@@ -482,7 +520,7 @@ class TestKnowledgeBeforeModelRequestAutoMode:
             ),
             RAGChunk(
                 content="guide",
-                source="alpha",
+                source="https://docs.example/guide",
                 score=0.4,
                 attributes={
                     "title": "Guide",
@@ -492,13 +530,19 @@ class TestKnowledgeBeforeModelRequestAutoMode:
             ),
             RAGChunk(
                 content="again",
-                source="docs",
+                source="https://example.com/doc",
                 score=0.3,
                 attributes={"title": "Doc", "knowledge_source": "docs"},
             ),
             RAGChunk(
+                content="",
+                source="https://example.com/empty",
+                score=0.2,
+                attributes={"title": "Empty"},
+            ),
+            RAGChunk(
                 content="no citation",
-                source="docs",
+                source="chunk-2",
                 score=0.1,
                 attributes={
                     "knowledge_source": "docs",

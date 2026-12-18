@@ -1,6 +1,6 @@
 """Tests for file search result to knowledge match mapping (prompt direction)."""
 
-from knowledge.types import KnowledgeMatch
+from knowledge.types import KnowledgeChunk, KnowledgeDocument, KnowledgeMatch
 from responses.models.items import FileSearchToolCallResult
 from responses.projector.knowledge import file_search_results_from_matches
 from responses.prompt.knowledge import knowledge_matches_from_file_search_results
@@ -35,10 +35,14 @@ def test_knowledge_matches_from_file_search_results_without_file_id() -> None:
 def test_file_search_results_round_trip_with_projector() -> None:
     """Projector rows and prompt restore stay consistent in both directions."""
     original = KnowledgeMatch(
-        content="hit",
+        chunk=KnowledgeChunk(
+            content="hit",
+            id="id-1",
+            metadata={"title": "Doc", "extra": "kept"},
+        ),
+        document=KnowledgeDocument(id="id-1"),
         score=0.5,
         id="id-1",
-        metadata={"title": "Doc", "extra": "kept"},
     )
     rows = file_search_results_from_matches([original])
     restored = knowledge_matches_from_file_search_results(rows)[0]

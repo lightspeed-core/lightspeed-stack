@@ -27,7 +27,7 @@ from pytest_mock import MockerFixture, MockType
 
 import constants
 from knowledge.sources.okp import OkpKnowledgeSource, OkpProductFilter
-from knowledge.types import KnowledgeMatch, KnowledgeReadiness
+from knowledge.types import KnowledgeReadiness
 from models.config import (
     OkpConfiguration,
     OkpProductFilterConfiguration,
@@ -53,6 +53,21 @@ def _source(**overrides: Any) -> OkpKnowledgeSource:
     values: dict[str, Any] = {"name": "okp", "base_url": _BASE_URL}
     values.update(overrides)
     return OkpKnowledgeSource(**values)
+
+
+def _complete(document: dict[str, Any]) -> dict[str, Any]:
+    """Fill the Solr fields the mapper reads on every text chunk.
+
+    Args:
+        document: Partial Solr document. Explicit keys replace the defaults.
+
+    Returns:
+        A document with ``title``, ``doc_id``, and ``score``.
+
+    """
+    completed = {"title": "Install", "doc_id": "doc-1", "score": 1}
+    completed.update(document)
+    return completed
 
 
 def _tool(name: str) -> Tool:
@@ -337,27 +352,24 @@ class TestOkpKnowledgeSourceSearch:
         with caplog.at_level(logging.DEBUG, logger=_LOGGER_NAME):
             matches = await source.search("How do I upgrade nodes?")
 
-        assert matches == [
-            KnowledgeMatch(
-                content="Install the operator.",
-                score=1.5,
-                id="solr-1",
-                source="https://host.example/docs/install",
-                metadata={
-                    "category": "guide",
-                    "content_type": "assembly",
-                    "doc_id": "doc-1",
-                    "headings": ["Install"],
-                    "id": "solr-1",
-                    "online_source_url": "https://docs.example/install",
-                    "originalScore()": 0.25,
-                    "product": "openshift_container_platform",
-                    "product_version": "4.19",
-                    "source_path": "/docs/install",
-                    "title": "Install",
-                },
-            )
-        ]
+        match = matches[0]
+        assert match.content == "Install the operator."
+        assert match.score == 1.5
+        assert match.chunk.id == "solr-1"
+        assert match.document.id == "doc-1"
+        assert match.document.title == "Install"
+        assert match.document.url == "https://host.example/docs/install"
+        assert match.source == "okp"
+        assert match.metadata == {
+            "category": "guide",
+            "content_type": "assembly",
+            "headings": ["Install"],
+            "online_source_url": "https://docs.example/install",
+            "originalScore()": 0.25,
+            "product": "openshift_container_platform",
+            "product_version": "4.19",
+            "source_path": "/docs/install",
+        }
         mcp_transport.session.call_tool.assert_awaited_once_with(
             "search",
             arguments={"query": "How do I upgrade nodes?", "rows": 5},
@@ -434,17 +446,26 @@ class TestOkpKnowledgeSourceSearch:
     ) -> None:
         """Offline cites ``base_url`` plus ``source_path``. Online cites the URL."""
         mcp_transport.session.call_tool.return_value = _docs_result(
-            [{"chunk": "Install the operator.", "id": "solr-1", "score": 1, **fields}]
+            [
+                _complete(
+                    {
+                        "chunk": "Install the operator.",
+                        "id": "solr-1",
+                        "score": 1,
+                        **fields,
+                    }
+                )
+            ]
         )
 
         matches = await _source(offline=offline).search("install")
 
         match = matches[0]
-        assert match.source == expected
-        if "doc_id" in fields:
-            assert match.metadata["doc_id"] == fields["doc_id"]
-        else:
-            assert "doc_id" not in match.metadata
+        assert match.document.url == expected
+        assert match.source == "okp"
+        assert match.document.id == str(fields.get("doc_id", "doc-1"))
+        assert "doc_id" not in match.metadata
+        assert "title" not in match.metadata
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -473,19 +494,22 @@ class TestOkpKnowledgeSourceSearch:
         """Offline citations keep the service base and a single slash."""
         mcp_transport.session.call_tool.return_value = _docs_result(
             [
-                {
-                    "chunk": "Install the operator.",
-                    "id": "solr-1",
-                    "score": 1,
-                    "source_path": source_path,
-                    "online_source_url": "https://docs.example/on",
-                }
+                _complete(
+                    {
+                        "chunk": "Install the operator.",
+                        "id": "solr-1",
+                        "score": 1,
+                        "source_path": source_path,
+                        "online_source_url": "https://docs.example/on",
+                    }
+                )
             ]
         )
 
         matches = await _source(base_url=base_url, offline=True).search("install")
 
-        assert matches[0].source == expected
+        assert matches[0].document.url == expected
+        assert matches[0].source == "okp"
 
     @pytest.mark.asyncio
     async def test_metadata_keeps_known_fields_and_drops_unknown_ones(
@@ -494,16 +518,18 @@ class TestOkpKnowledgeSourceSearch:
         """Only populated allowlisted fields are copied onto the match."""
         mcp_transport.session.call_tool.return_value = _docs_result(
             [
-                {
-                    "chunk": "Install the operator.",
-                    "id": "solr-1",
-                    "score": 1,
-                    "title": None,
-                    "product": "rhel",
-                    "headings": [],
-                    "originalScore()": False,
-                    "secret": "drop-me",
-                }
+                _complete(
+                    {
+                        "chunk": "Install the operator.",
+                        "id": "solr-1",
+                        "score": 1,
+                        "title": None,
+                        "product": "rhel",
+                        "headings": [],
+                        "originalScore()": False,
+                        "secret": "drop-me",
+                    }
+                )
             ]
         )
 
@@ -511,17 +537,19 @@ class TestOkpKnowledgeSourceSearch:
 
         assert matches[0].metadata == {
             "headings": [],
-            "id": "solr-1",
             "originalScore()": False,
             "product": "rhel",
         }
-        assert matches[0].source is None
+        assert matches[0].source == "okp"
+        assert matches[0].document.title is None
+        assert matches[0].document.url is None
+        assert matches[0].document.id == "doc-1"
 
     @pytest.mark.asyncio
     async def test_uses_the_document_score(self, mcp_transport: _McpTransport) -> None:
         """The Solr score is stored as a float."""
         mcp_transport.session.call_tool.return_value = _docs_result(
-            [{"id": "numeric", "chunk": "a", "score": 2}]
+            [_complete({"id": "numeric", "chunk": "a", "score": 2})]
         )
 
         matches = await _source().search("scores")
@@ -536,17 +564,20 @@ class TestOkpKnowledgeSourceSearch:
         """The Solr ``id`` is stored as a string and is not replaced by ``doc_id``."""
         mcp_transport.session.call_tool.return_value = _docs_result(
             [
-                {"chunk": "a", "id": "solr-1", "doc_id": "doc-1", "score": 1},
-                {"chunk": "b", "id": 7, "doc_id": "doc-3", "score": 1},
+                _complete(
+                    {"chunk": "a", "id": "solr-1", "doc_id": "doc-1", "score": 1}
+                ),
+                _complete({"chunk": "b", "id": 7, "doc_id": "doc-3", "score": 1}),
             ]
         )
 
         matches = await _source().search("ids")
 
-        assert [match.id for match in matches] == ["solr-1", "7"]
-        assert matches[0].source is None
-        assert matches[0].metadata["doc_id"] == "doc-1"
-        assert matches[1].metadata["doc_id"] == "doc-3"
+        assert [match.chunk.id for match in matches] == ["solr-1", "7"]
+        assert [match.document.id for match in matches] == ["doc-1", "doc-3"]
+        assert matches[0].source == "okp"
+        assert "doc_id" not in matches[0].metadata
+        assert "doc_id" not in matches[1].metadata
 
     @pytest.mark.asyncio
     async def test_returns_at_most_rows_chunks_that_have_text(
@@ -559,9 +590,9 @@ class TestOkpKnowledgeSourceSearch:
             [
                 "not-a-document",
                 {"chunk": " \n", "id": "blank"},
-                {"chunk": "  kept  ", "id": "kept", "score": 1},
-                {"chunk": "second", "id": "second", "score": 2},
-                {"chunk": "third", "id": "third", "score": 3},
+                _complete({"chunk": "  kept  ", "id": "kept", "score": 1}),
+                _complete({"chunk": "second", "id": "second", "score": 2}),
+                _complete({"chunk": "third", "id": "third", "score": 3}),
             ],
             num_found=9,
         )
@@ -569,22 +600,13 @@ class TestOkpKnowledgeSourceSearch:
         with caplog.at_level(logging.DEBUG, logger=_LOGGER_NAME):
             matches = await _source(rows=2).search("limit")
 
-        assert matches == [
-            KnowledgeMatch(
-                content="  kept  ",
-                score=1.0,
-                id="kept",
-                source=None,
-                metadata={"id": "kept"},
-            ),
-            KnowledgeMatch(
-                content="second",
-                score=2.0,
-                id="second",
-                source=None,
-                metadata={"id": "second"},
-            ),
+        assert [(match.chunk.id, match.content, match.score) for match in matches] == [
+            ("kept", "  kept  ", 1.0),
+            ("second", "second", 2.0),
         ]
+        assert matches[0].source == "okp"
+        assert matches[0].metadata == {}
+        assert matches[0].document.url is None
         assert (
             mcp_transport.session.call_tool.await_args.kwargs["arguments"]["rows"] == 2
         )
@@ -736,12 +758,14 @@ class TestOkpKnowledgeSourceSearch:
             "response": {
                 "numFound": 7,
                 "docs": [
-                    {
-                        "chunk": "from text",
-                        "id": "text-1",
-                        "score": 1.25,
-                        "source_path": "/docs/text",
-                    }
+                    _complete(
+                        {
+                            "chunk": "from text",
+                            "id": "text-1",
+                            "score": 1.25,
+                            "source_path": "/docs/text",
+                        }
+                    )
                 ],
             }
         }
@@ -760,15 +784,12 @@ class TestOkpKnowledgeSourceSearch:
         with caplog.at_level(logging.DEBUG, logger=_LOGGER_NAME):
             matches = await _source().search("from text")
 
-        assert matches == [
-            KnowledgeMatch(
-                content="from text",
-                score=1.25,
-                id="text-1",
-                source="https://host.example/docs/text",
-                metadata={"id": "text-1", "source_path": "/docs/text"},
-            )
-        ]
+        assert matches[0].content == "from text"
+        assert matches[0].score == 1.25
+        assert matches[0].chunk.id == "text-1"
+        assert matches[0].source == "okp"
+        assert matches[0].document.url == "https://host.example/docs/text"
+        assert matches[0].metadata == {"source_path": "/docs/text"}
         assert "OKP MCP search numFound=7" in caplog.text
 
     @pytest.mark.asyncio
@@ -777,20 +798,26 @@ class TestOkpKnowledgeSourceSearch:
     ) -> None:
         """A structured document list is used even when text carries another one."""
         text_payload = {
-            "response": {"docs": [{"chunk": "from text", "id": "text-1", "score": 1}]}
+            "response": {
+                "docs": [_complete({"chunk": "from text", "id": "text-1", "score": 1})]
+            }
         }
         mcp_transport.session.call_tool.return_value = CallToolResult(
             content=[TextContent(type="text", text=json.dumps(text_payload))],
             structuredContent={
                 "response": {
-                    "docs": [{"chunk": "from structured", "id": "struct-1", "score": 1}]
+                    "docs": [
+                        _complete(
+                            {"chunk": "from structured", "id": "struct-1", "score": 1}
+                        )
+                    ]
                 }
             },
         )
 
         matches = await _source().search("prefer structured")
 
-        assert [(match.id, match.content) for match in matches] == [
+        assert [(match.chunk.id, match.content) for match in matches] == [
             ("struct-1", "from structured")
         ]
 
