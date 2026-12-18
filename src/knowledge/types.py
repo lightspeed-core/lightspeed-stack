@@ -45,6 +45,23 @@ class KnowledgeReadiness:
 
 
 @dataclass(frozen=True)
+class KnowledgeDocument:
+    """A document to chunk, embed, and store in a knowledge source."""
+
+    content: str
+    """Document text, treated as Markdown."""
+
+    source: Optional[str] = None
+    """The document's source."""
+
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    """Unique identifier for this document."""
+
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+    """Optional backend-specific metadata carried alongside the document."""
+
+
+@dataclass(frozen=True)
 class KnowledgeChunk:
     """A chunk of knowledge."""
 
