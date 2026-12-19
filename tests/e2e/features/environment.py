@@ -20,7 +20,7 @@ from tests.e2e.features.steps.common import (
     reset_active_lightspeed_stack_config_basename,
 )
 from tests.e2e.utils.prow_utils import (
-    ensure_okp_solr_ready,
+    ensure_in_cluster_okp_ready,
     run_e2e_ops,
 )
 from tests.e2e.utils.utils import (
@@ -259,7 +259,7 @@ def _dump_pod_logs_on_failure(
     feature = getattr(context, "feature", None)
     feat_tags = getattr(feature, "tags", []) if feature else []
     if "cfg_okp" in feat_tags:
-        pods = (*pods, "okp-solr-service")
+        pods = (*pods, "okp-service")
     print(f"--- scenario failed: {scenario.name!r} — pod logs ---", flush=True)
     for pod in pods:
         try:
@@ -304,26 +304,26 @@ def after_scenario(context: Context, scenario: Scenario) -> None:
     if getattr(context, "scenario_lightspeed_override_active", False):
         context.scenario_lightspeed_override_active = False
 
-    # Restore OKP Solr if it was stopped during the scenario (Konflux only).
+    # Restore in-cluster OKP if it was stopped during the scenario (Konflux only).
     if getattr(context, "okp_was_running", False) and is_konflux_environment():
-        from tests.e2e.utils.prow_utils import restore_okp_solr_pod
+        from tests.e2e.utils.prow_utils import restore_in_cluster_okp_pod
 
-        restore_okp_solr_pod()
+        restore_in_cluster_okp_pod()
 
 
-def _ensure_okp_solr_for_feature() -> None:
-    """Deploy OKP Solr for ``@cfg_okp`` features on Konflux only.
+def _ensure_in_cluster_okp_for_feature() -> None:
+    """Deploy in-cluster OKP for ``@cfg_okp`` features on Konflux only.
 
     Classic Prow and local Docker are no-ops. GitHub Actions / Prow skip the
     feature via ``@konflux-only`` before scenarios run.
 
-    ``ensure_okp_solr_ready`` prints the pulled image identity itself
+    ``ensure_in_cluster_okp_ready`` prints the pulled image identity itself
     (bypassing hook capture), so this wrapper stays silent on success and
     only surfaces output when the deploy actually fails.
     """
     if not is_konflux_environment():
         return
-    ensure_okp_solr_ready()
+    ensure_in_cluster_okp_ready()
 
 
 def before_feature(context: Context, feature: Feature) -> None:
@@ -342,8 +342,8 @@ def before_feature(context: Context, feature: Feature) -> None:
     ``_E2E_FLAKY_MAX_ATTEMPTS`` and can be overridden with the
     ``E2E_FLAKY_MAX_ATTEMPTS`` environment variable.
 
-    Features tagged ``@cfg_okp`` deploy OKP Solr on Konflux only (idempotent)
-    via ``e2e-ops deploy-okp-solr`` before scenarios run. Classic Prow and
+    Features tagged ``@cfg_okp`` deploy the in-cluster OKP service on Konflux (idempotent)
+    via ``e2e-ops deploy-okp`` before scenarios run. Classic Prow and
     local Docker are no-ops.
     """
     setattr(feature, _E2E_FEATURE_PERF_START_ATTR, time.perf_counter())
@@ -351,7 +351,7 @@ def before_feature(context: Context, feature: Feature) -> None:
     context.scenario_lightspeed_override_active = False
     context.active_lightspeed_stack_config_basename = None
     if "cfg_okp" in feature.tags:
-        _ensure_okp_solr_for_feature()
+        _ensure_in_cluster_okp_for_feature()
 
     try:
         max_flaky = int(os.getenv("E2E_FLAKY_MAX_ATTEMPTS", _E2E_FLAKY_MAX_ATTEMPTS))

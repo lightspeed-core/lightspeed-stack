@@ -204,8 +204,8 @@ oc wait pod/mock-jwks pod/mock-mcp pod/mock-guardian \
 }
 log "✅ Mock servers deployed"
 
-# OKP Solr is not part of cluster setup. okp_rag.feature (@cfg_okp) deploys it from
-# before_feature via e2e-ops deploy-okp-solr (7GB image, ~10-15 min first pull).
+# In-cluster OKP (RHOKP) is not part of cluster setup. okp_rag.feature (@cfg_okp) deploys it from
+# before_feature via e2e-ops deploy-okp (7GB image, ~10-15 min first pull).
 # No other e2e feature depends on OKP.
 
 #========================================
