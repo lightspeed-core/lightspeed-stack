@@ -24,6 +24,10 @@ Unit tests for QueryRequest model.
 
 Unit tests for ResponsesRequest validation.
 
+## [test_saved_prompts_update_request.py](test_saved_prompts_update_request.py)
+
+Unit tests for the saved prompt update request model.
+
 ## [test_vector_store_requests.py](test_vector_store_requests.py)
 
 Unit tests for Vector Store request models.
