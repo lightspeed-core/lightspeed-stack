@@ -349,10 +349,12 @@ def check_rag_chunk_product_allowlist(context: Context, allowed_products: str) -
     assert chunks, "No rag_chunks to check"
     for i, chunk in enumerate(chunks):
         product = _get_nested_field(chunk, "attributes.product")
-        assert product in allowlist, (
-            f"Expected rag_chunks[{i}].attributes.product in {sorted(allowlist)!r}, "
-            f"but found {product!r}"
-        )
+        slugs = product if isinstance(product, list) else [product]
+        for slug in slugs:
+            assert slug in allowlist, (
+                f"Expected rag_chunks[{i}].attributes.product in {sorted(allowlist)!r}, "
+                f"but found {slug!r}"
+            )
 
 
 @then('Each rag_chunk reference_url contains "{domain}"')
