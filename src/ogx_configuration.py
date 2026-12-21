@@ -1626,6 +1626,141 @@ def synthesize_to_file(
 # =============================================================================
 
 
+def migrate_legacy_config_dict(
+    lcs_config: dict[str, Any], run_yaml: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the unified form of a legacy two-file configuration, as dicts.
+
+    The lift-and-shift of ``migrate_config_dumb`` without the files: the
+    ``ogx`` section (or its deprecated ``llama_stack`` alias) loses
+    ``library_client_config_path`` and gains a ``config`` block that lifts
+    the whole ``run_yaml`` into ``native_override`` over an empty baseline;
+    everything else is kept. A ``config_format_version: legacy`` marker
+    becomes ``unified`` to agree with the new body.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml. Not modified.
+        run_yaml: Parsed external run.yaml the legacy path named.
+
+    Returns:
+        A new dict holding the unified configuration.
+
+    """
+    migrated = dict(lcs_config)
+    ogx_section = dict(ogx_config_section(migrated))
+    ogx_section.pop("library_client_config_path", None)
+    ogx_section["config"] = {
+        "baseline": "empty",
+        "native_override": run_yaml,
+    }
+    migrated.pop("llama_stack", None)
+    migrated["ogx"] = ogx_section
+    if migrated.get("config_format_version") == "legacy":
+        migrated["config_format_version"] = "unified"
+    return migrated
+
+
+def legacy_run_yaml_path(lcs_config: dict[str, Any]) -> Optional[str]:
+    """Return the external run.yaml path of a legacy two-file configuration.
+
+    A configuration is legacy when its OGX section names
+    ``library_client_config_path`` and the file carries no unified synthesis
+    input; one that mixes the two is not converted and is left to the
+    configuration model, which rejects the mix.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml.
+
+    Returns:
+        The path as written in the file, or None when the configuration is
+        not a legacy two-file one.
+
+    """
+    if not isinstance(lcs_config, dict):
+        return None
+    path = ogx_config_section(lcs_config).get("library_client_config_path")
+    if not isinstance(path, str) or not path or has_synthesis_input(lcs_config):
+        return None
+    return path
+
+
+MIGRATE_COMMAND: Final[str] = (
+    "lightspeed-stack --migrate-config --run-yaml {run_yaml} -c {config} "
+    "--migrate-output lightspeed-stack-unified.yaml"
+)
+
+
+def convert_legacy_config_at_load(
+    lcs_config: dict[str, Any], config_file: str
+) -> dict[str, Any]:
+    """Convert a legacy two-file configuration in memory when a file still uses it.
+
+    0.8 removed ``ogx.library_client_config_path`` from the configuration
+    model (LCORE-3695). A deployment that still carries it is not refused:
+    its configuration is converted at every start, the way
+    ``--migrate-config`` converts it on disk, and the service runs as it
+    did on 0.7, with one ERROR line naming the command that makes the
+    conversion permanent. The compatibility lasts until OGX is removed
+    from Lightspeed Core, 1.0 at the latest; from then on the field is
+    refused.
+
+    A configuration that mixes the legacy path with a unified synthesis
+    input, or whose run.yaml cannot be read, is returned unchanged; the
+    configuration model then rejects it with the message that names the
+    migration tool.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml, before environment
+            variables are resolved, so the lifted run.yaml stays raw.
+        config_file: Path of the loaded file, for the log line.
+
+    Returns:
+        The unified configuration dict, or ``lcs_config`` itself when there
+        is nothing to convert.
+
+    """
+    run_yaml_path = legacy_run_yaml_path(lcs_config)
+    if run_yaml_path is None:
+        return lcs_config
+    command = MIGRATE_COMMAND.format(run_yaml=run_yaml_path, config=config_file)
+    try:
+        with open(run_yaml_path, encoding="utf-8") as file:
+            run_yaml = yaml.safe_load(file)
+    except (OSError, yaml.YAMLError) as e:
+        logger.error(
+            "%s uses the legacy two-file configuration, but its run.yaml %s "
+            "cannot be read (%s); the configuration is left as it is. "
+            "Convert it with: %s",
+            config_file,
+            run_yaml_path,
+            e,
+            command,
+        )
+        return lcs_config
+    if not isinstance(run_yaml, dict):
+        logger.error(
+            "%s uses the legacy two-file configuration, but %s does not parse "
+            "to a mapping; the configuration is left as it is. Convert it with: %s",
+            config_file,
+            run_yaml_path,
+            command,
+        )
+        return lcs_config
+    logger.error(
+        "%s uses the legacy two-file configuration (library_client_config_path "
+        "-> %s), which 0.8 no longer accepts. It was converted in memory for "
+        "this start and the service runs as before. Make the conversion "
+        "permanent: %s , then start from lightspeed-stack-unified.yaml. This "
+        "compatibility ends when OGX is removed from Lightspeed Core, 1.0 at "
+        "the latest. See https://lightspeed-core.github.io/lightspeed-stack"
+        "/migrations/v0.8.0.html#two-file-configuration-converted-at-start-removed-with-ogx",
+        config_file,
+        run_yaml_path,
+        command,
+    )
+    return migrate_legacy_config_dict(lcs_config, run_yaml)
+
+
 def migrate_config_dumb(
     run_yaml_path: str,
     lightspeed_yaml_path: str,
@@ -1677,19 +1812,7 @@ def migrate_config_dumb(
     if not isinstance(run_yaml, dict):
         raise ValueError(f"{run_yaml_path} did not parse to a mapping; cannot migrate.")
 
-    # Preserve the whole lightspeed-stack.yaml; only rewrite the ogx section.
-    ogx_section = dict(ogx_config_section(lcs_config))
-    ogx_section.pop("library_client_config_path", None)
-    ogx_section["config"] = {
-        "baseline": "empty",
-        "native_override": run_yaml,
-    }
-    lcs_config.pop("llama_stack", None)
-    lcs_config["ogx"] = ogx_section
-    # The migrated body is unified-shaped; a legacy marker on it would be
-    # refused at load (the marker must agree with the body), so it follows.
-    if lcs_config.get("config_format_version") == "legacy":
-        lcs_config["config_format_version"] = "unified"
+    lcs_config = migrate_legacy_config_dict(lcs_config, run_yaml)
 
     logger.info(
         "Migrating legacy config (%s + %s) to unified %s",
