@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
 import lightspeed_stack
 from configuration import AppConfig
@@ -150,10 +149,12 @@ def run_main_with_config(
 def test_main_rejects_legacy_two_file_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A config that still names library_client_config_path fails at startup (LCORE-3695).
 
-    The two-file setup was removed in 0.8; the error names --migrate-config.
+    The two-file setup was removed in 0.8; startup ends with one ERROR block
+    that names --migrate-config, and exit 1.
     """
     run_yaml = tmp_path / "run.yaml"
     run_yaml.write_text("version: 2\n", encoding="utf-8")
@@ -162,8 +163,72 @@ ogx:
   use_as_library_client: true
   library_client_config_path: {run_yaml}
 """
-    with pytest.raises(ValidationError, match="lightspeed-stack --migrate-config"):
+    with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exc:
         run_main_with_config(config_yaml, tmp_path, monkeypatch)
+    assert exc.value.code == 1
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "lightspeed-stack --migrate-config" in errors[0]
+
+
+def test_main_reports_an_invalid_configuration_without_a_traceback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A configuration the model rejects ends in one readable ERROR block and exit 1."""
+    config_yaml = COMMON_CONFIG_SECTIONS + """
+ogx:
+  use_as_library_client: true
+  config:
+    baseline: default
+  no_such_field: 1
+"""
+    with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exc:
+        run_main_with_config(config_yaml, tmp_path, monkeypatch)
+    assert exc.value.code == 1
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "is invalid" in errors[0]
+    assert "no_such_field" in errors[0]
+
+
+def test_main_reports_a_missing_environment_variable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unset ${env.*} reference ends in one ERROR line naming it and exit 1."""
+    monkeypatch.delenv("LCS_TEST_UNSET_VAR", raising=False)
+    config_yaml = COMMON_CONFIG_SECTIONS + """
+ogx:
+  use_as_library_client: false
+  url: ${env.LCS_TEST_UNSET_VAR}
+"""
+    with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exc:
+        run_main_with_config(config_yaml, tmp_path, monkeypatch)
+    assert exc.value.code == 1
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "LCS_TEST_UNSET_VAR" in errors[0]
+
+
+def test_main_reports_a_missing_configuration_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A path that does not exist ends in one ERROR line and exit 1."""
+    monkeypatch.setattr(
+        "sys.argv", ["lightspeed-stack", "-c", str(tmp_path / "nope.yaml")]
+    )
+    monkeypatch.setattr(lightspeed_stack, "configuration", AppConfig())
+    with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "cannot be loaded" in errors[0]
 
 
 def test_main_does_not_warn_in_unified_mode(

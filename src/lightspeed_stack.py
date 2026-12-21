@@ -7,6 +7,10 @@ main() function.
 import os
 from argparse import ArgumentParser
 
+import yaml
+from ogx.core.stack import EnvVarError
+from pydantic import ValidationError
+
 import constants
 from configuration import configuration
 from constants import LIGHTSPEED_STACK_LOG_LEVEL_ENV_VAR
@@ -14,6 +18,7 @@ from log import get_logger, setup_logging
 from ogx_configuration import migrate_config_dumb
 from runners.quota_scheduler import start_quota_scheduler
 from runners.uvicorn import start_uvicorn
+from utils.checks import InvalidConfigurationError
 from utils.dumpers import config_dumper, models_dumper
 
 setup_logging()
@@ -184,7 +189,24 @@ def main() -> None:
             raise SystemExit(1) from e
         return
 
-    configuration.load_configuration(args.config_file)
+    try:
+        configuration.load_configuration(args.config_file)
+    except ValidationError as e:
+        # One readable block instead of a traceback: an operator reads the
+        # log of a container that did not start.
+        logger.error(
+            "Configuration %s is invalid:\n%s",
+            args.config_file,
+            "\n".join(
+                f"  {'.'.join(str(part) for part in err['loc']) or '<root>'}: "
+                f"{err['msg']}"
+                for err in e.errors()
+            ),
+        )
+        raise SystemExit(1) from e
+    except (OSError, yaml.YAMLError, InvalidConfigurationError, EnvVarError) as e:
+        logger.error("Configuration %s cannot be loaded: %s", args.config_file, e)
+        raise SystemExit(1) from e
     logger.info("Configuration: %s", configuration.configuration)
     logger.info("OGX configuration: %s", configuration.ogx_configuration)
 
