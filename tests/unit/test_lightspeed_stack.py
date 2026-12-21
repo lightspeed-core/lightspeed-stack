@@ -231,6 +231,25 @@ def test_main_reports_a_missing_configuration_file(
     assert "cannot be loaded" in errors[0]
 
 
+def test_main_reports_an_empty_configuration_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A file without a top-level mapping ends in one ERROR line and exit 1."""
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["lightspeed-stack", "-c", str(empty)])
+    monkeypatch.setattr(lightspeed_stack, "configuration", AppConfig())
+    with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "cannot be loaded" in errors[0]
+    assert "mapping at the top level" in errors[0]
+
+
 def test_main_does_not_warn_in_unified_mode(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
