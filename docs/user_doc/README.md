@@ -14,6 +14,8 @@ Stack.
 - [Agent skills](skills_guide.md), [safety shields](shields_guide.md), and
   [conversation compaction](conversation_compaction.md) - agent behavior and
   safety features.
+- [vLLM OAuth2](vllm_oauth_guide.md) - token fetch and refresh for vLLM
+  inference providers behind an OAuth2 gateway.
 - [Splunk](splunk.md), [OpenTelemetry](opentelemetry.md), [Sentry](sentry.md),
   and [user data collection](user_data_collection.md) - observability and data
   export features.

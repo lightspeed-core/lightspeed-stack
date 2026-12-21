@@ -857,6 +857,91 @@ class BedrockInferenceProviderConfig(ConfigurationBase):
     )
 
 
+class VllmOAuthConfiguration(ConfigurationBase):
+    """OAuth2 configuration for a vLLM inference provider."""
+
+    token_url: AnyHttpUrl = Field(
+        ...,
+        title="Token URL",
+        description="OAuth2 token endpoint that issues access tokens.",
+    )
+
+    @field_validator("token_url")
+    @classmethod
+    def validate_token_url(cls, value: AnyHttpUrl) -> AnyHttpUrl:
+        """Reject a token URL that embeds credentials.
+
+        httpx2 turns URL userinfo into a Basic Authorization header,
+        which would override the configured client authentication.
+
+        Parameters:
+            value: The token URL specified in the configuration.
+
+        Returns:
+            The validated token URL.
+
+        Raises:
+            ValueError: If the URL carries a username or a password.
+
+        """
+        if value.username or value.password:
+            raise ValueError(
+                "token_url must not contain credentials; "
+                "use client_id and client_secret"
+            )
+        return value
+
+    client_id: SecretStr = Field(
+        ...,
+        title="Client ID",
+        description="OAuth2 client ID used to authenticate at the token endpoint.",
+    )
+    client_secret: SecretStr = Field(
+        ...,
+        title="Client secret",
+        description="OAuth2 client secret used to authenticate at the token "
+        "endpoint.",
+    )
+    scope: Optional[str] = Field(
+        default=None,
+        title="Scope",
+        description="Permissions to request, as a space-separated list. Sent "
+        "only when set. Examples: 'inference' (a Keycloak or Okta custom "
+        "scope), 'api://<app-id>/.default' (Microsoft Entra ID v2), "
+        "'vllm/invoke' (an AWS Cognito resource-server scope).",
+    )
+    audience: Optional[str] = Field(
+        default=None,
+        title="Audience",
+        description="The API the token is for, sent as the 'audience' "
+        "parameter only when set. Auth0 requires it for client credentials. "
+        "Example: 'https://vllm.example.com'. Any string; not validated as a "
+        "URL.",
+    )
+    resource: Optional[str] = Field(
+        default=None,
+        title="Resource",
+        description="The API the token is for, sent as the RFC 8707 "
+        "'resource' parameter only when set. Microsoft Entra ID v1 and ADFS "
+        "use it instead of 'audience'. Examples: 'https://vllm.example.com', "
+        "or an application ID GUID. Any string; not validated as a URL.",
+    )
+    grant_type: Literal["client_credentials"] = Field(
+        "client_credentials",
+        title="Grant type",
+        description="OAuth2 grant type for the token request. Supported: "
+        "'client_credentials'.",
+    )
+    client_auth_method: Literal["post_body", "basic_auth"] = Field(
+        "post_body",
+        title="Client authentication method",
+        description="How the client authenticates at the token endpoint. "
+        "Supported values: 'post_body' sends client_id and client_secret in "
+        "the form body (client_secret_post); 'basic_auth' sends them as an "
+        "HTTP Basic header (client_secret_basic).",
+    )
+
+
 class VllmInferenceProviderConfig(ConfigurationBase):
     """Connection settings for a vLLM inference provider."""
 
@@ -868,6 +953,29 @@ class VllmInferenceProviderConfig(ConfigurationBase):
         title="API key",
         description="API key used to authenticate requests to vLLM.",
     )
+    oauth: Optional[VllmOAuthConfiguration] = Field(
+        default=None,
+        title="OAuth2",
+        description="OAuth2 settings for fetching and refreshing access tokens "
+        "for this provider. Mutually exclusive with api_key.",
+    )
+
+    @model_validator(mode="after")
+    def oauth_and_api_key_are_exclusive(self) -> Self:
+        """Reject configurations that set both oauth and api_key.
+
+        Returns:
+            The validated configuration instance.
+
+        Raises:
+            ValueError: If both 'oauth' and 'api_key' are set.
+
+        """
+        if self.oauth is not None and self.api_key is not None:
+            raise ValueError(
+                "'oauth' and 'api_key' are mutually exclusive; set only one"
+            )
+        return self
 
 
 class WatsonxInferenceProviderConfig(ConfigurationBase):
@@ -1043,7 +1151,7 @@ class VllmInferenceProviderEntry(InferenceProviderEntryBase):
     config: VllmInferenceProviderConfig = Field(
         default_factory=VllmInferenceProviderConfig,
         title="Connection settings",
-        description="Base URL and optional API key.",
+        description="Base URL, optional API key, and optional OAuth2 settings.",
     )
 
 

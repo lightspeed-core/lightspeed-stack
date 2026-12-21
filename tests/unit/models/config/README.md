@@ -132,3 +132,7 @@ Unit tests for UserDataCollection model.
 
 Unit tests for vector_store configuration models.
 
+## [test_vllm_oauth_configuration.py](test_vllm_oauth_configuration.py)
+
+Unit tests for the vLLM provider oauth configuration block.
+

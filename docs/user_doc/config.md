@@ -1382,10 +1382,11 @@ Vertex AI inference provider.
 Connection settings for a vLLM inference provider.
 
 
-| Field    | Type   | Description                                    |
-|----------|--------|------------------------------------------------|
-| base_url | string | Base URL for the vLLM API.                     |
-| api_key  | string | API key used to authenticate requests to vLLM. |
+| Field    | Type   | Description                                                                                                   |
+|----------|--------|---------------------------------------------------------------------------------------------------------------|
+| base_url | string | Base URL for the vLLM API.                                                                                    |
+| api_key  | string | API key used to authenticate requests to vLLM.                                                                |
+| oauth    |        | OAuth2 settings for fetching and refreshing access tokens for this provider. Mutually exclusive with api_key. |
 
 
 ## VllmInferenceProviderEntry
@@ -1403,7 +1404,25 @@ vLLM inference provider.
 | api_key_env          | string  | Deprecated: prefer config.api_key with ${env.VAR}.            |
 | extra                | object  | Deprecated escape hatch for unmodeled provider knobs.         |
 | type                 | string  | vLLM OpenAI-compatible remote inference provider.             |
-| config               |         | Base URL and optional API key.                                |
+| config               |         | Base URL, optional API key, and optional OAuth2 settings.     |
+
+
+## VllmOAuthConfiguration
+
+
+OAuth2 configuration for a vLLM inference provider.
+
+
+| Field              | Type   | Description                                                                                                                                                                                                                                          |
+|--------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| token_url          | string | OAuth2 token endpoint that issues access tokens.                                                                                                                                                                                                     |
+| client_id          | string | OAuth2 client ID used to authenticate at the token endpoint.                                                                                                                                                                                         |
+| client_secret      | string | OAuth2 client secret used to authenticate at the token endpoint.                                                                                                                                                                                     |
+| scope              | string | Permissions to request, as a space-separated list. Sent only when set. Examples: 'inference' (a Keycloak or Okta custom scope), 'api://<app-id>/.default' (Microsoft Entra ID v2), 'vllm/invoke' (an AWS Cognito resource-server scope).             |
+| audience           | string | The API the token is for, sent as the 'audience' parameter only when set. Auth0 requires it for client credentials. Example: 'https://vllm.example.com'. Any string; not validated as a URL.                                                         |
+| resource           | string | The API the token is for, sent as the RFC 8707 'resource' parameter only when set. Microsoft Entra ID v1 and ADFS use it instead of 'audience'. Examples: 'https://vllm.example.com', or an application ID GUID. Any string; not validated as a URL. |
+| grant_type         | string | OAuth2 grant type for the token request. Supported: 'client_credentials'.                                                                                                                                                                            |
+| client_auth_method | string | How the client authenticates at the token endpoint. Supported values: 'post_body' sends client_id and client_secret in the form body (client_secret_post); 'basic_auth' sends them as an HTTP Basic header (client_secret_basic).                    |
 
 
 ## WatsonxInferenceProviderConfig
