@@ -299,6 +299,97 @@ def test_nothing_to_derive_returns_the_same_object() -> None:
         assert ogx_inference_sources(config) == ([], [])
 
 
+def test_an_empty_override_list_is_authoritative(tmp_path: Path) -> None:
+    """An empty override list of providers wins over the profile's, as in synthesis."""
+    (tmp_path / "profile.yaml").write_text(
+        yaml.dump({"providers": {"inference": [OPENAI]}, "models": MODELS}),
+        encoding="utf-8",
+    )
+    config = {
+        "ogx": {
+            "use_as_library_client": True,
+            "config": {
+                "profile": "profile.yaml",
+                "native_override": {"providers": {"inference": []}},
+            },
+        }
+    }
+    assert ogx_inference_sources(config, str(tmp_path)) == ([], MODELS)
+    assert not derive_inference_providers(config, str(tmp_path))
+
+
+def test_providers_and_models_are_resolved_independently(tmp_path: Path) -> None:
+    """A provider-only override keeps the profile's models; a model-only override replaces them."""
+    (tmp_path / "profile.yaml").write_text(
+        yaml.dump({"providers": {"inference": [OPENAI]}, "models": MODELS}),
+        encoding="utf-8",
+    )
+    vllm = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {"api_key": "${env.OTHER_KEY}"},
+    }
+    provider_only = {
+        "ogx": {
+            "use_as_library_client": True,
+            "config": {
+                "profile": "profile.yaml",
+                "native_override": {"providers": {"inference": [vllm]}},
+            },
+        }
+    }
+    derived = derive_inference_providers(provider_only, str(tmp_path))
+    assert derived[0]["config"] == {"api_key": "${env.OTHER_KEY}"}
+    assert [m["name"] for m in derived[0]["allowed_models"]] == [
+        "gpt-4o-mini",
+        "gpt-4o",
+    ]
+    model_only = {
+        "ogx": {
+            "use_as_library_client": True,
+            "config": {
+                "profile": "profile.yaml",
+                "native_override": {"registered_resources": {"models": []}},
+            },
+        }
+    }
+    derived = derive_inference_providers(model_only, str(tmp_path))
+    assert derived[0]["id"] == "openai"
+    assert "allowed_models" not in derived[0]
+
+
+def test_a_context_window_in_the_model_metadata_is_carried() -> None:
+    """A registered model's metadata.context_window reaches the allow-list; junk does not."""
+    models = [
+        {
+            "model_id": "a",
+            "provider_id": "openai",
+            "metadata": {"context_window": 128000},
+        },
+        {
+            "model_id": "b",
+            "provider_id": "openai",
+            "metadata": {"context_window": "big"},
+        },
+        {
+            "model_id": "c",
+            "provider_id": "openai",
+            "metadata": {"context_window": True},
+        },
+        {
+            "model_id": "d",
+            "provider_id": "openai",
+            "metadata": {"embedding_dimension": 768},
+        },
+    ]
+    derived = derive_inference_providers(_unified([OPENAI], models))
+    by_name = {m["name"]: m for m in derived[0]["allowed_models"]}
+    assert by_name["a"]["metadata"] == {"context_window": 128000}
+    assert "metadata" not in by_name["b"]
+    assert "metadata" not in by_name["c"]
+    assert "metadata" not in by_name["d"]
+
+
 def test_profile_is_a_source_when_the_override_brings_no_providers(
     tmp_path: Path,
 ) -> None:

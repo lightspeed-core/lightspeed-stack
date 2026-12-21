@@ -1881,16 +1881,50 @@ _CONDITIONAL_ID = re.compile(r"^\$\{env\.[A-Za-z_][A-Za-z0-9_]*:\+([a-z0-9_-]+)\
 _PROVIDER_ID = re.compile(r"^[a-z0-9_-]+$")
 
 
+def _dict_items(value: Any) -> list[dict[str, Any]]:
+    """Return the mapping items of a list, or an empty list for anything else."""
+    return (
+        [item for item in value if isinstance(item, dict)]
+        if isinstance(value, list)
+        else []
+    )
+
+
+def _source_inference_providers(
+    source: dict[str, Any],
+) -> Optional[list[dict[str, Any]]]:
+    """Return a source's ``providers.inference`` list, or None when it does not define one."""
+    providers = source.get("providers")
+    if isinstance(providers, dict) and "inference" in providers:
+        return _dict_items(providers["inference"])
+    return None
+
+
+def _source_models(source: dict[str, Any]) -> Optional[list[dict[str, Any]]]:
+    """Return a source's registered models, or None when it does not define them.
+
+    OGX v2 keeps them under ``registered_resources.models``; older files use
+    a top-level ``models`` list.
+    """
+    registered = source.get("registered_resources")
+    if isinstance(registered, dict) and "models" in registered:
+        return _dict_items(registered["models"])
+    if "models" in source:
+        return _dict_items(source["models"])
+    return None
+
+
 def ogx_inference_sources(
     lcs_config: dict[str, Any], config_file_dir: Optional[str] = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return the OGX inference providers and registered models a configuration brings.
 
-    They come from ``ogx.config.native_override`` when it defines
-    ``providers.inference``, otherwise from the profile file, otherwise there
-    are none: the shipped baseline carries no LLM provider since 0.8. Models
-    are read from ``registered_resources.models`` (OGX v2) or the older
-    top-level ``models`` list of the same source.
+    Providers and models are resolved independently, with the replacement
+    semantics synthesis applies to lists: a list that ``native_override``
+    defines wins, even an empty one, otherwise the profile's list is used,
+    otherwise there is none; the shipped baseline carries no LLM provider
+    since 0.8. Models are read from ``registered_resources.models`` (OGX v2)
+    or the older top-level ``models`` list.
 
     Parameters:
         lcs_config: Parsed lightspeed-stack.yaml.
@@ -1919,23 +1953,11 @@ def ogx_inference_sources(
             loaded = None
         if isinstance(loaded, dict):
             sources.append(loaded)
-    for source in sources:
-        providers = source.get("providers")
-        inference = providers.get("inference") if isinstance(providers, dict) else None
-        if isinstance(inference, list) and inference:
-            registered = source.get("registered_resources")
-            models = registered.get("models") if isinstance(registered, dict) else None
-            if not isinstance(models, list):
-                models = source.get("models")
-            return (
-                [p for p in inference if isinstance(p, dict)],
-                (
-                    [m for m in models if isinstance(m, dict)]
-                    if isinstance(models, list)
-                    else []
-                ),
-            )
-    return [], []
+    providers = next(
+        (p for p in map(_source_inference_providers, sources) if p is not None), []
+    )
+    models = next((m for m in map(_source_models, sources) if m is not None), [])
+    return providers, models
 
 
 def _inference_provider_id(raw: Any) -> Optional[str]:
@@ -1967,6 +1989,10 @@ def _derive_allowed_models(
         }
         if model.get("model_type") in _MODEL_TYPES:
             entry["model_type"] = model["model_type"]
+        metadata = model.get("metadata")
+        window = metadata.get("context_window") if isinstance(metadata, dict) else None
+        if isinstance(window, int) and not isinstance(window, bool) and window > 0:
+            entry["metadata"] = {"context_window": window}
         allowed.append(entry)
     if not allowed and isinstance(ogx_allowed, list):
         for name in ogx_allowed:
