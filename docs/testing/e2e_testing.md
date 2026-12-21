@@ -243,6 +243,8 @@ curl -sS -X POST http://localhost:8081/mcp \
 
 A successful body includes `protocolVersion`.
 
+The RHOKP image sets Apache `Timeout 10` (`mimir.conf`). `/mcp` is reverse-proxied with no separate `ProxyTimeout`, so a hybrid search that runs longer than 10 seconds comes back as HTTP 502 and Lightspeed skips the source. The Konflux pod mounts `ProxyTimeout 120` at `/etc/httpd/conf.d/zz-mcp-timeout.conf`. A local container needs that same override; `initialize` succeeding does not mean `search` will.
+
 ### Synthesis profile (`run.yaml`)
 
 `profile: run.yaml` resolves next to your `CONFIG` file. For `CONFIG=.../library-mode/...`, copy the baseline once:

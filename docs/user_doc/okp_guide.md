@@ -98,7 +98,12 @@ docker run --rm -d -p 8081:8080 registry.redhat.io/offline-knowledge-portal/rhok
     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"lcs","version":"0.0.0"}}}'
   ```
 
-  A successful body includes `protocolVersion`.
+  A successful body includes `protocolVersion`. `initialize` only checks that
+  the MCP endpoint accepts a connection. The image sets Apache `Timeout 10`,
+  and `/mcp` is proxied with that same limit, so a search that takes longer
+  returns HTTP 502. Lightspeed then skips OKP and the answer has no OKP
+  chunks. Raise `ProxyTimeout` (the Konflux e2e pod sets it to 120 seconds)
+  when searches come back empty.
 
 > **Note:** Override the default URL with `RH_SERVER_OKP` (see Step 2) or with
 > `rag.okp.rhokp_url` in `lightspeed-stack.yaml`.
