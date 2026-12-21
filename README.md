@@ -695,9 +695,10 @@ user_data_collection:
 
 > [!NOTE]
 > The legacy two-file setup (`library_client_config_path:` pointing at an
-> externally maintained `run.yaml`) was removed in 0.8. A configuration that
-> still sets it does not load; convert it with `lightspeed-stack
-> --migrate-config`, see the
+> externally maintained `run.yaml`) left the configuration model in 0.8. A
+> configuration that still sets it is converted in memory at every start,
+> with an error in the log, until OGX is removed from Lightspeed Core;
+> convert it for good with `lightspeed-stack --migrate-config`, see the
 > [migration guide](docs/user_doc/deployment_guide.md#migrating-from-the-legacy-two-file-configuration).
 
 ## OGX version check
