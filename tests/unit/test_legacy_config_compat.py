@@ -164,6 +164,37 @@ def test_missing_run_yaml_is_refused_with_a_pointer(
     assert _error_lines(caplog) == []
 
 
+def test_run_yaml_that_is_not_valid_yaml_is_refused_without_quoting_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken run.yaml is refused with its line, and none of its text is repeated."""
+    config = _write_pair(tmp_path)
+    (tmp_path / "run.yaml").write_text(
+        "providers:\n  inference:\n    - api_key: sk-literal-secret\n   bad: [\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(
+        InvalidConfigurationError, match="is not valid YAML at line"
+    ) as exc:
+        AppConfig().load_configuration(str(config))
+    assert "sk-literal-secret" not in str(exc.value)
+    assert "--migrate-config" in str(exc.value)
+
+
+def test_malformed_canonical_section_is_left_to_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``ogx: 1`` next to a legacy ``llama_stack`` section is a validation error, not converted."""
+    config = _write_pair(tmp_path, "llama_stack", extra="ogx: 1\n")
+    monkeypatch.chdir(tmp_path)
+    assert (
+        legacy_run_yaml_path(yaml.safe_load(config.read_text(encoding="utf-8"))) is None
+    )
+    with pytest.raises(ValidationError, match="ogx"):
+        AppConfig().load_configuration(str(config))
+
+
 def test_run_yaml_that_is_not_a_mapping_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

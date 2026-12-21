@@ -1679,6 +1679,11 @@ def legacy_run_yaml_path(lcs_config: dict[str, Any]) -> Optional[str]:
     """
     if not isinstance(lcs_config, dict):
         return None
+    # A canonical ``ogx`` section that is present but not a mapping is left to
+    # the configuration model, which reports it; the ``llama_stack`` alias is
+    # read only when ``ogx`` is absent, as the model itself does.
+    if lcs_config.get("ogx") is not None and not isinstance(lcs_config["ogx"], dict):
+        return None
     path = ogx_config_section(lcs_config).get("library_client_config_path")
     if not isinstance(path, str) or not path or has_synthesis_input(lcs_config):
         return None
@@ -1753,10 +1758,20 @@ def convert_legacy_config(
     try:
         with open(run_yaml_path, encoding="utf-8") as file:
             run_yaml = yaml.safe_load(file)
-    except (OSError, yaml.YAMLError) as e:
+    except OSError as e:
         raise InvalidConfigurationError(
             f"{config_file} uses the legacy two-file configuration, but its "
-            f"run.yaml {run_yaml_path} cannot be read ({e}). Convert the "
+            f"run.yaml {run_yaml_path} cannot be read ({e.strerror}). Convert "
+            f"the configuration with: {command}"
+        ) from e
+    except yaml.YAMLError as e:
+        # The parser's message can quote the offending lines; a run.yaml may
+        # hold literal secrets, so only the position is passed on.
+        mark = getattr(e, "problem_mark", None)
+        where = f" at line {mark.line + 1}" if mark is not None else ""
+        raise InvalidConfigurationError(
+            f"{config_file} uses the legacy two-file configuration, but its "
+            f"run.yaml {run_yaml_path} is not valid YAML{where}. Convert the "
             f"configuration with: {command}"
         ) from e
     if not isinstance(run_yaml, dict):
