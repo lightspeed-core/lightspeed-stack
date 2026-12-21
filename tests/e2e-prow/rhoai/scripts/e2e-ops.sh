@@ -7,7 +7,7 @@
 # - Behave hooks call restart-lightspeed, which must kill that forward and rebind.
 # - E2E_LSC_PORT_FORWARD_PID_FILE coordinates the handoff.
 # - Single pod: lightspeed-stack-service (OGX in-process). No separate OGX pod or :8321 forward.
-# - OKP Solr: deploy-okp-solr from @cfg_okp features; reachability checked from the LCS pod.
+# - In-cluster OKP (RHOKP pod): deploy-okp from @cfg_okp; LCS uses RH_SERVER_OKP + /mcp.
 #
 # Commands:
 #   restart-lightspeed                - Restart lightspeed-stack pod and port-forward
@@ -17,17 +17,20 @@
 #   update-configmap <name> <file>    - Update ConfigMap from file
 #   get-configmap-content <name>      - Get ConfigMap content (outputs to stdout)
 #   dump-pod-logs <pod> [tail-lines]  - Print init + container logs
-#   check-okp-solr-from-llama         - GET Solr from inside lightspeed-stack-service (legacy name)
-#   deploy-okp-solr                   - Deploy OKP Solr (idempotent; @cfg_okp before_feature)
-#   delete-okp-solr                   - Delete OKP Solr pod
-#   disrupt-okp-solr                  - Delete OKP Solr pod to disrupt connection
-#   restore-okp-solr                  - Restore OKP Solr pod
+#   check-okp-mcp-from-lcs            - POST initialize to OKP /mcp from lightspeed-stack-service
+#   deploy-okp                        - Deploy in-cluster OKP service (idempotent; @cfg_okp before_feature)
+#   delete-okp                        - Delete in-cluster OKP pod
+#   disrupt-okp                       - Delete OKP pod to disrupt LCS→OKP connectivity
+#   restore-okp                       - Restore in-cluster OKP pod
 
 set -e
 
 NAMESPACE="${NAMESPACE:-e2e-rhoai-dsc}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MANIFEST_DIR="$SCRIPT_DIR/../manifests/lightspeed"
+OKP_POD_NAME="${OKP_POD_NAME:-okp-service}"
+OKP_MANIFEST="${OKP_MANIFEST:-okp-rhokp.yaml}"
+OKP_SERVICE_HOST="${OKP_SERVICE_HOST:-okp-service-svc}"
 
 # Konflux always runs library mode (single lightspeed-stack pod).
 if [[ "${E2E_KONFLUX_E2E:-0}" == "1" ]]; then
@@ -526,42 +529,71 @@ cmd_dump_pod_logs() {
     e2e_ops_dump_pod_logs "${1:?pod name required}" "${2:-150}"
 }
 
-# Prove OGX can reach Solr in-cluster (same path as okp-solr.yaml probes).
-# /solr and /solr/ are the Solr Admin UI; current OKP/Mimir images return HTTP 404 there.
-cmd_check_okp_solr_from_llama() {
+# Prove LCS can reach in-cluster OKP at /mcp (POST initialize)
+cmd_check_okp_mcp_from_lcs() {
     local pod="lightspeed-stack-service"
     local ctr="lightspeed-stack-container"
-    local url="http://okp-solr-service-svc:8080/solr/portal-rag/select?q=*:*&rows=0"
+    local url="http://${OKP_SERVICE_HOST}:8080/mcp"
+    local oc_request_timeout="20s"
 
-    echo "Checking OKP Solr from cluster at ${url} (pod=$pod)..."
-    if oc exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
-        curl -sf --max-time 10 -o /dev/null "$url" 2>/dev/null; then
-        echo "✓ Pod can reach OKP Solr"
+    echo "Checking in-cluster OKP /mcp from LCS pod (${url})..."
+    if oc --request-timeout="${oc_request_timeout}" exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
+        curl -sf --max-time 10 -X POST "$url" \
+        -H "Content-Type: application/json" \
+        -H "Accept: application/json, text/event-stream" \
+        -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"lcs-e2e","version":"0.0.0"}}}' \
+        | grep -q protocolVersion; then
+        echo "✓ LCS pod can reach in-cluster OKP at /mcp"
         return 0
     fi
-    if oc exec -n "$NAMESPACE" "$pod" -c "$ctr" -- \
-        python3 -c \
-        "import urllib.request; urllib.request.urlopen('${url}', timeout=10).read()"; then
-        echo "✓ Pod can reach OKP Solr"
-        return 0
-    fi
-    echo "ERROR: Pod cannot reach OKP Solr at $url"
+    echo "ERROR: LCS pod cannot reach in-cluster OKP at $url"
     return 1
 }
 
-cmd_deploy_okp_solr() {
-    local pod_name="okp-solr-service"
+# Pod Ready only means port 8080 is open. Retry the existing /mcp initialize
+# check until RHOKP is actually serving MCP.
+cmd_wait_for_okp_mcp() {
+    local attempts="${1:-20}"
+    local attempt output
+
+    for ((attempt=1; attempt<=attempts; attempt++)); do
+        if output=$(cmd_check_okp_mcp_from_lcs 2>&1); then
+            printf '%s\n' "$output"
+            return 0
+        fi
+        if (( attempt < attempts )); then
+            echo "Waiting for in-cluster OKP /mcp (${attempt}/${attempts})..."
+            sleep 3
+        fi
+    done
+    printf '%s\n' "$output"
+    return 1
+}
+
+cmd_deploy_okp() {
+    local pod_name="$OKP_POD_NAME"
     # First pull of the ~7GB OKP image is typically 10-15 min. 300 attempts × 3s = 900s.
     local wait_attempts=300
-    local ready
+    local ready probe_path
+
+    probe_path=$(oc get pod "$pod_name" -n "$NAMESPACE" \
+        -o jsonpath='{.spec.containers[0].readinessProbe.httpGet.path}' 2>/dev/null || true)
+    if [[ "$probe_path" == *"/solr/"* ]]; then
+        echo "OKP pod readiness still probes Solr; recreating from ${OKP_MANIFEST}..."
+        cmd_delete_okp
+    fi
 
     ready=$(oc get pod "$pod_name" -n "$NAMESPACE" -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null || echo "false")
     if [[ "$ready" == "true" ]]; then
-        echo "✓ OKP Solr already ready — skipping deploy"
+        echo "✓ In-cluster OKP pod already ready — confirming /mcp"
+        if ! cmd_wait_for_okp_mcp 5; then
+            echo "ERROR: OKP pod is Ready but /mcp initialize failed"
+            return 1
+        fi
         return 0
     fi
 
-    echo "Deploying OKP Solr service in namespace $NAMESPACE..."
+    echo "Deploying in-cluster OKP service (RHOKP pod) in namespace $NAMESPACE..."
     if oc get secret redhat-registry-pull-secret -n "$NAMESPACE" &>/dev/null; then
         echo "✓ redhat-registry-pull-secret exists"
     else
@@ -570,11 +602,11 @@ cmd_deploy_okp_solr() {
             echo "No dockerconfigjson secrets found"
     fi
 
-    oc apply -n "$NAMESPACE" -f "$MANIFEST_DIR/okp-solr.yaml"
-    echo "Waiting for OKP Solr to be ready (${wait_attempts} attempts, ~$((wait_attempts * 3))s for 7GB image pull)..."
+    oc apply -n "$NAMESPACE" -f "$MANIFEST_DIR/$OKP_MANIFEST"
+    echo "Waiting for in-cluster OKP service to be ready (${wait_attempts} attempts, ~$((wait_attempts * 3))s for 7GB RHOKP image pull)..."
     if ! wait_for_pod "$pod_name" "$wait_attempts"; then
         echo "=========================================="
-        echo "OKP Solr not ready — diagnostics"
+        echo "In-cluster OKP service not ready — diagnostics"
         echo "=========================================="
         oc get pod "$pod_name" -n "$NAMESPACE" -o wide || true
         oc get pod "$pod_name" -n "$NAMESPACE" \
@@ -588,14 +620,14 @@ cmd_deploy_okp_solr() {
         else
             echo "redhat-registry-pull-secret: NOT FOUND"
         fi
-        echo "OKP Solr failed to become ready (7GB image — check node network to registry.redhat.io)"
+        echo "In-cluster OKP service failed to become ready (7GB RHOKP image — check node network to registry.redhat.io)"
         return 1
     fi
-    echo "✓ OKP Solr service deployed and ready"
+    echo "✓ In-cluster OKP pod is up — confirming /mcp"
 
     # Log which image was actually pulled for debugging
     echo "=========================================="
-    echo "OKP Solr image details"
+    echo "In-cluster OKP service image details"
     echo "=========================================="
     local image_spec image_id
     image_spec=$(oc get pod "$pod_name" -n "$NAMESPACE" -o jsonpath='{.spec.containers[0].image}' 2>/dev/null || echo "unknown")
@@ -603,19 +635,26 @@ cmd_deploy_okp_solr() {
     echo "Image in manifest: $image_spec"
     echo "Actual imageID pulled: $image_id"
     echo "=========================================="
+
+    if ! cmd_wait_for_okp_mcp 20; then
+        echo "ERROR: OKP pod is Ready but /mcp initialize failed"
+        e2e_ops_dump_pod_logs "$pod_name" 200
+        return 1
+    fi
+    echo "✓ In-cluster OKP /mcp initialize succeeded"
 }
 
-cmd_delete_okp_solr() {
-    echo "Deleting OKP Solr pod from namespace $NAMESPACE..."
-    timeout 60 oc delete pod okp-solr-service -n "$NAMESPACE" --ignore-not-found=true --wait=true 2>/dev/null || {
-        oc delete pod okp-solr-service -n "$NAMESPACE" --ignore-not-found=true --force --grace-period=0 2>/dev/null || true
+cmd_delete_okp() {
+    echo "Deleting in-cluster OKP pod from namespace $NAMESPACE..."
+    timeout 60 oc delete pod "$OKP_POD_NAME" -n "$NAMESPACE" --ignore-not-found=true --wait=true 2>/dev/null || {
+        oc delete pod "$OKP_POD_NAME" -n "$NAMESPACE" --ignore-not-found=true --force --grace-period=0 2>/dev/null || true
         sleep 2
     }
-    echo "✓ OKP Solr pod deleted"
+    echo "✓ In-cluster OKP pod deleted"
 }
 
-cmd_disrupt_okp_solr() {
-    local pod_name="okp-solr-service"
+cmd_disrupt_okp() {
+    local pod_name="$OKP_POD_NAME"
 
     local phase
     phase=$(oc get pod "$pod_name" -n "$NAMESPACE" -o jsonpath='{.status.phase}' 2>/dev/null || echo "NotFound")
@@ -623,19 +662,24 @@ cmd_disrupt_okp_solr() {
     if [[ "$phase" == "Running" ]]; then
         oc delete pod "$pod_name" -n "$NAMESPACE" --wait=true
         sleep 2
-        echo "OKP Solr connection disrupted successfully (pod deleted)"
+        echo "In-cluster OKP connectivity disrupted successfully (pod deleted)"
         exit 0
     else
-        echo "OKP Solr pod was not running (phase: $phase)"
+        echo "In-cluster OKP pod was not running (phase: $phase)"
         exit 2
     fi
 }
 
-cmd_restore_okp_solr() {
-    echo "Restoring OKP Solr service in namespace $NAMESPACE..."
-    oc apply -n "$NAMESPACE" -f "$MANIFEST_DIR/okp-solr.yaml"
-    wait_for_pod "okp-solr-service" 60
-    echo "✓ OKP Solr pod restored and ready"
+cmd_restore_okp() {
+    echo "Restoring in-cluster OKP service in namespace $NAMESPACE..."
+    oc apply -n "$NAMESPACE" -f "$MANIFEST_DIR/$OKP_MANIFEST"
+    wait_for_pod "$OKP_POD_NAME" 60
+    if ! cmd_wait_for_okp_mcp 20; then
+        echo "ERROR: restored OKP pod is up but /mcp initialize failed"
+        e2e_ops_dump_pod_logs "$OKP_POD_NAME" 200
+        return 1
+    fi
+    echo "✓ In-cluster OKP pod restored and /mcp initialize succeeded"
 }
 
 # ============================================================================
@@ -667,20 +711,40 @@ case "$COMMAND" in
     dump-pod-logs)
         cmd_dump_pod_logs "$@"
         ;;
+    check-okp-mcp-from-lcs)
+        cmd_check_okp_mcp_from_lcs
+        ;;
     check-okp-solr-from-llama)
-        cmd_check_okp_solr_from_llama
+        echo "Note: check-okp-solr-from-llama is deprecated; using check-okp-mcp-from-lcs"
+        cmd_check_okp_mcp_from_lcs
+        ;;
+    deploy-okp)
+        cmd_deploy_okp
+        ;;
+    delete-okp)
+        cmd_delete_okp
+        ;;
+    disrupt-okp)
+        cmd_disrupt_okp
+        ;;
+    restore-okp)
+        cmd_restore_okp
         ;;
     deploy-okp-solr)
-        cmd_deploy_okp_solr
+        echo "Note: deploy-okp-solr is deprecated; use deploy-okp" >&2
+        cmd_deploy_okp
         ;;
     delete-okp-solr)
-        cmd_delete_okp_solr
+        echo "Note: delete-okp-solr is deprecated; use delete-okp" >&2
+        cmd_delete_okp
         ;;
     disrupt-okp-solr)
-        cmd_disrupt_okp_solr
+        echo "Note: disrupt-okp-solr is deprecated; use disrupt-okp" >&2
+        cmd_disrupt_okp
         ;;
     restore-okp-solr)
-        cmd_restore_okp_solr
+        echo "Note: restore-okp-solr is deprecated; use restore-okp" >&2
+        cmd_restore_okp
         ;;
     *)
         echo "Usage: $0 <command> [args...]"
@@ -693,11 +757,11 @@ case "$COMMAND" in
         echo "  update-configmap <name> <file>  - Update ConfigMap from file"
         echo "  get-configmap-content <name>    - Get ConfigMap content (outputs to stdout)"
         echo "  dump-pod-logs <pod> [tail-lines]  - Print init + container logs"
-        echo "  check-okp-solr-from-llama       - GET Solr from inside lightspeed-stack-service"
-        echo "  deploy-okp-solr                 - Deploy OKP Solr (idempotent; @cfg_okp before_feature)"
-        echo "  delete-okp-solr                 - Delete OKP Solr pod"
-        echo "  disrupt-okp-solr                - Delete OKP Solr pod to disrupt connection"
-        echo "  restore-okp-solr                - Restore OKP Solr pod"
+        echo "  check-okp-mcp-from-lcs          - POST initialize to OKP /mcp from lightspeed-stack-service"
+        echo "  deploy-okp                      - Deploy in-cluster OKP service (idempotent; @cfg_okp before_feature)"
+        echo "  delete-okp                      - Delete in-cluster OKP pod"
+        echo "  disrupt-okp                     - Delete OKP pod to disrupt LCS→OKP connectivity"
+        echo "  restore-okp                     - Restore in-cluster OKP pod"
         exit 1
         ;;
 esac

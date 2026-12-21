@@ -1,9 +1,11 @@
+# In-cluster OKP (RHOKP) for Konflux e2e (@cfg_okp).
+# LCS uses RH_SERVER_OKP=http://okp-service-svc:8080 and reaches /mcp for RAG.
 apiVersion: v1
 kind: Pod
 metadata:
-  name: okp-solr-service
+  name: okp-service
   labels:
-    app: okp-solr
+    app: okp-service
 spec:
   securityContext:
     runAsNonRoot: true
@@ -12,7 +14,7 @@ spec:
   imagePullSecrets:
     - name: redhat-registry-pull-secret
   containers:
-    - name: okp-solr
+    - name: rhokp
       image: registry.redhat.io/offline-knowledge-portal/rhokp-rhel9:latest
       imagePullPolicy: IfNotPresent
       securityContext:
@@ -25,19 +27,18 @@ spec:
       ports:
         - containerPort: 8080
           name: http
-      # Probe the portal-rag select API (what RAG uses). /solr and /solr/ are
-      # the Solr Admin UI; current OKP/Mimir images return HTTP 404 there.
+      # kube Ready means port 8080 accepts connections. MCP initialize is a POST
+      # to /mcp, which httpGet cannot send. deploy-okp and restore-okp call
+      # check-okp-mcp-from-lcs (from the LCS pod) once this probe passes.
       readinessProbe:
-        httpGet:
-          path: "/solr/portal-rag/select?q=*:*&rows=0"
+        tcpSocket:
           port: 8080
-        initialDelaySeconds: 30
+        initialDelaySeconds: 15
         periodSeconds: 10
         timeoutSeconds: 5
         failureThreshold: 3
       livenessProbe:
-        httpGet:
-          path: "/solr/portal-rag/select?q=*:*&rows=0"
+        tcpSocket:
           port: 8080
         initialDelaySeconds: 60
         periodSeconds: 30
@@ -54,10 +55,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: okp-solr-service-svc
+  name: okp-service-svc
 spec:
   selector:
-    app: okp-solr
+    app: okp-service
   ports:
     - port: 8080
       targetPort: 8080
