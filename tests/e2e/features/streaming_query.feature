@@ -120,7 +120,7 @@ Feature: streaming_query endpoint API tests
     {"query": "Say hello", "model": "{MODEL}", "provider":"unknown"}
     """
     Then The status code of the response is 404
-      And The body of the response contains Model with ID {MODEL} does not exist
+      And The body of the response contains Provider with ID unknown does not exist
       And The token metrics are not changed
 
   @vllm-matrix

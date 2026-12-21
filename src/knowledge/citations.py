@@ -1,6 +1,7 @@
 """Citations and RAG chunks recorded from knowledge matches onto an agent run."""
 
-from typing import Optional
+from collections.abc import Mapping
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 from pydantic import AnyUrl, ValidationError
@@ -17,9 +18,13 @@ def record_referenced_documents(
     """Append citable matches to the run's referenced documents.
 
     The citation URL is ``KnowledgeMatch.source`` when that value is an
-    absolute URI. Matches without content, or without a title or URL, are
-    skipped. Documents already on the run are kept. Duplicate URL and title
-    pairs are removed.
+    absolute URI, or a URL from common metadata keys. Matches without
+    content are skipped. BYOK chunks often have ``filename`` and
+    ``document_id`` but no HTTP URL; those still produce a citation.
+    ``document_id`` fills in ``doc_title`` when title and filename are absent.
+    Matches with no title and no URL are skipped.
+    Documents already on the run are kept. Duplicate URL and title pairs
+    are removed.
 
     Parameters:
         deps: Per-run collector updated by knowledge search.
@@ -31,16 +36,16 @@ def record_referenced_documents(
         if not match.content:
             continue
         metadata = match.metadata
-        raw_title = metadata.get("title")
-        title = raw_title if isinstance(raw_title, str) and raw_title else None
-        doc_url = _citation_url(match.source)
+        title = _metadata_str(metadata, "title") or _metadata_str(metadata, "filename")
+        doc_url = _citation_url(match.source) or _citation_url_from_metadata(metadata)
+        document_id = _metadata_str(metadata, "document_id") or _metadata_str(
+            metadata, "doc_id"
+        )
+        title = title or document_id
         if title is None and doc_url is None:
             continue
 
         raw_source = metadata.get("knowledge_source")
-        raw_document_id = metadata.get("document_id")
-        if not isinstance(raw_document_id, str) or not raw_document_id:
-            raw_document_id = metadata.get("doc_id")
         documents.append(
             ReferencedDocument(
                 doc_title=title,
@@ -48,11 +53,7 @@ def record_referenced_documents(
                 source=(
                     raw_source if isinstance(raw_source, str) and raw_source else None
                 ),
-                document_id=(
-                    raw_document_id
-                    if isinstance(raw_document_id, str) and raw_document_id
-                    else None
-                ),
+                document_id=document_id,
             )
         )
 
@@ -91,6 +92,29 @@ def record_rag_chunks(deps: AgentRunDeps, matches: list[KnowledgeMatch]) -> None
         )
 
     deps.rag_chunks = [*deps.rag_chunks, *chunks]
+
+
+_METADATA_URL_KEYS: tuple[str, ...] = (
+    "reference_url",
+    "doc_url",
+    "docs_url",
+    "url",
+    "link",
+)
+
+
+def _metadata_str(metadata: Mapping[str, Any], key: str) -> Optional[str]:
+    """Return a non-empty string metadata value."""
+    value = metadata.get(key)
+    return value if isinstance(value, str) and value else None
+
+
+def _citation_url_from_metadata(metadata: Mapping[str, Any]) -> Optional[AnyUrl]:
+    """Return the first absolute URI found in match metadata."""
+    for key in _METADATA_URL_KEYS:
+        if parsed := _citation_url(_metadata_str(metadata, key)):
+            return parsed
+    return None
 
 
 def _citation_url(value: Optional[str]) -> Optional[AnyUrl]:
