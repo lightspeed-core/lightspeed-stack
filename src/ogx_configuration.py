@@ -2111,6 +2111,68 @@ def derive_inference_providers(
     return derived
 
 
+INFERENCE_PROVIDERS_DOC: Final[str] = (
+    "https://lightspeed-core.github.io/lightspeed-stack/migrations/v0.8.0.html"
+    "#inference-providers-derived-at-start-declare-them-for-good"
+)
+
+
+def inference_providers_snippet(derived: list[dict[str, Any]]) -> str:
+    """Return the YAML an operator pastes into lightspeed-stack.yaml for ``derived``."""
+    return yaml.safe_dump(
+        {"inference": {"providers": derived}}, sort_keys=False, default_flow_style=False
+    ).rstrip()
+
+
+def derive_inference_providers_at_load(
+    lcs_config: dict[str, Any], config_file: str
+) -> dict[str, Any]:
+    """Add derived ``inference.providers`` to a configuration that declares none.
+
+    The loader's entry point around :func:`derive_inference_providers`: when
+    something is derived, the returned copy carries it and one ERROR line
+    prints the block to declare, so the operator can paste it and the
+    derivation stops. The compatibility ends when OGX is removed from
+    Lightspeed Core, 1.0 at the latest.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml, before environment
+            variables are resolved.
+        config_file: Path of the loaded file, for the log line and a
+            relative ``profile``.
+
+    Returns:
+        A copy with the derived providers, or ``lcs_config`` itself when
+        nothing is derived.
+
+    """
+    derived = derive_inference_providers(
+        lcs_config, os.path.dirname(os.path.abspath(config_file))
+    )
+    if not derived:
+        return lcs_config
+    result = copy.deepcopy(lcs_config)
+    inference = result.get("inference")
+    if not isinstance(inference, dict):
+        inference = {}
+        result["inference"] = inference
+    inference["providers"] = derived
+    logger.error(
+        "%s declares no inference.providers; since 0.8 the service serves "
+        "inference through them, not through the OGX providers of "
+        "native_override or a profile. %d provider(s) were derived from the OGX "
+        "configuration for this start. Declare them for good by adding this "
+        "block to the file (then native_override may drop its inference part):"
+        "\n%s\nThis compatibility ends when OGX is removed from Lightspeed "
+        "Core, 1.0 at the latest. See %s",
+        config_file,
+        len(derived),
+        inference_providers_snippet(derived),
+        INFERENCE_PROVIDERS_DOC,
+    )
+    return result
+
+
 def migrate_config_dumb(
     run_yaml_path: str,
     lightspeed_yaml_path: str,
@@ -2176,6 +2238,29 @@ def migrate_config_dumb(
     fd = os.open(output_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as file:
         yaml.dump(lcs_config, file, Dumper=YamlDumper, default_flow_style=False)
+        # Since 0.8 the service serves inference through inference.providers.
+        # The migrated file declares none, so the service derives them at
+        # every start (with an ERROR line) until OGX is removed; the block it
+        # derives is written here as a comment for the operator to adopt.
+        derived = derive_inference_providers(
+            lcs_config, os.path.dirname(os.path.abspath(lightspeed_yaml_path))
+        )
+        if derived:
+            file.write(
+                "\n# Since 0.8 the service serves inference through "
+                "inference.providers, which this\n# file does not declare: "
+                "they are derived from native_override at every start, with "
+                "an\n# ERROR line, until OGX is removed. Declare them for good "
+                "by uncommenting this block\n# (native_override may then drop "
+                "its inference part):\n"
+            )
+            for line in inference_providers_snippet(derived).splitlines():
+                file.write(f"# {line}\n" if line else "#\n")
+            logger.info(
+                "Wrote %d derived inference.providers entries as a comment block "
+                "to adopt; the service derives them at start until then",
+                len(derived),
+            )
     os.chmod(output_path, 0o600)
 
 

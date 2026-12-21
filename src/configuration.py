@@ -6,7 +6,7 @@ import yaml
 
 # We want to support environment variable replacement in the configuration
 # similarly to how it is done in OGX, so we use their function directly
-from ogx.core.stack import replace_env_vars
+from ogx.core.stack import EnvVarError, replace_env_vars
 
 import constants
 from cache.cache import Cache
@@ -39,7 +39,10 @@ from models.config import (
     SplunkConfiguration,
     UserDataCollection,
 )
-from ogx_configuration import convert_legacy_config_at_load
+from ogx_configuration import (
+    convert_legacy_config_at_load,
+    derive_inference_providers_at_load,
+)
 from quota.quota_limiter import QuotaLimiter
 from quota.quota_limiter_factory import QuotaLimiterFactory
 from quota.token_usage_history import TokenUsageHistory
@@ -141,7 +144,24 @@ class AppConfig:  # pylint: disable=too-many-public-methods
             # environment variables are resolved, so the lifted run.yaml stays
             # raw for OGX as a migrated file's native_override would.
             config_dict = convert_legacy_config_at_load(config_dict, filename)
-            config_dict = replace_env_vars_preserving_native_override(config_dict)
+            # Since 0.8 inference is served through inference.providers; a file
+            # that declares none gets them derived from its OGX providers, with
+            # an ERROR line, until OGX is removed.
+            derived = derive_inference_providers_at_load(config_dict, filename)
+            try:
+                config_dict = replace_env_vars_preserving_native_override(derived)
+            except EnvVarError as e:
+                if derived is config_dict:
+                    raise
+                # The reference comes from the operator's run.yaml, not from a
+                # section they wrote; say so instead of pointing at the derived
+                # inference.providers entry. OGX would refuse the same unset
+                # variable, so the configuration is refused as it was on 0.7.
+                raise InvalidConfigurationError(
+                    f"{e} The inference.providers entry was derived from the OGX "
+                    f"inference providers of {filename}; set the variable the "
+                    "run.yaml expects, or declare inference.providers yourself."
+                ) from e
             self.init_from_dict(config_dict)
 
     def init_from_dict(self, config_dict: dict[Any, Any]) -> None:
