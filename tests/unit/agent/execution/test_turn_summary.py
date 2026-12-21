@@ -1,5 +1,8 @@
 """Tests for turn-summary construction from an agent run."""
 
+import json
+from dataclasses import asdict
+
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
@@ -85,11 +88,12 @@ def test_build_turn_summary_merges_rag_chunks_from_deps(mocker: MockerFixture) -
 
 
 def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:
-    """search_knowledge returns become file-search calls, chunks, and citations."""
+    """search_knowledge returns become file-search calls with match JSON."""
     _patch_usage(mocker)
     match = KnowledgeMatch(
         content="chunk",
         score=0.9,
+        id="match-1",
         source="https://example.com/doc",
         metadata={"title": "Doc"},
     )
@@ -116,8 +120,40 @@ def test_build_turn_summary_knowledge_match(mocker: MockerFixture) -> None:
 
     assert [call.name for call in summary.tool_calls] == [DEFAULT_RAG_TOOL]
     assert [item.type for item in summary.tool_results] == ["file_search_call"]
-    assert [chunk.content for chunk in summary.rag_chunks] == ["chunk"]
-    assert [doc.doc_title for doc in summary.referenced_documents] == ["Doc"]
+    assert summary.tool_results[0].content == json.dumps([asdict(match)])
+    assert not summary.rag_chunks
+    assert not summary.referenced_documents
+
+
+def test_build_turn_summary_knowledge_result_without_matches(
+    mocker: MockerFixture,
+) -> None:
+    """Plain search_knowledge text is stored as the tool-result payload."""
+    _patch_usage(mocker)
+    call = ToolCallPart(
+        tool_name="search_knowledge",
+        args={"query": "q"},
+        tool_call_id="fs-1",
+    )
+    result = ToolReturnPart(
+        tool_name="search_knowledge",
+        content="no structured matches",
+        tool_call_id="fs-1",
+    )
+    summary = build_turn_summary(
+        make_agent_run_outcome(
+            mocker, [ModelResponse(parts=[call]), ModelRequest(parts=[result])]
+        ),
+        AgentRunDeps(),
+        model_id="openai/gpt-test",
+        endpoint_path="/v1/query",
+        vector_store_ids=["alpha"],
+        rag_id_mapping={},
+    )
+
+    assert summary.tool_results[0].content == "no structured matches"
+    assert not summary.rag_chunks
+    assert not summary.referenced_documents
 
 
 def test_build_turn_summary_skips_denied_tool_result(mocker: MockerFixture) -> None:
