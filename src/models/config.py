@@ -4,12 +4,13 @@
 
 import os
 import re
+from collections.abc import Iterable
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
 from re import Pattern
 from string import Formatter
-from typing import Annotated, Any, Literal, Optional, Self
+from typing import Annotated, Any, Final, Literal, Optional, Self, cast
 
 import jsonpath_ng
 import yaml
@@ -26,6 +27,7 @@ from pydantic import (
     SecretStr,
     StrictBool,
     StringConstraints,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -1206,6 +1208,78 @@ UnifiedInferenceProviderEntry = Annotated[
 ]
 
 
+# Key-name markers of values that must not appear in logs or API output when
+# ``native_override`` carries them literally. The check is a case-insensitive
+# substring match on the key, so ``aws_secret_access_key`` and
+# ``client_secret`` are covered without listing every spelling.
+SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
+    "api_key",
+    "api_token",
+    "token",
+    "password",
+    "passwd",
+    "secret",
+    "private_key",
+    "credential",
+    "authorization",
+    "access_key",
+)
+
+REDACTED_VALUE: Final[str] = "**********"
+
+_ENV_REFERENCE = re.compile(
+    r"^\$\{env\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::(?P<op>[=+-])(?P<default>.*))?\}$"
+)
+
+
+def _is_secret_key(key: object) -> bool:
+    """Return whether a mapping key names a value to redact."""
+    return isinstance(key, str) and any(m in key.lower() for m in SECRET_KEY_MARKERS)
+
+
+def redact_secrets(value: object, under_secret_key: bool = False) -> object:
+    """Return a copy of a raw OGX mapping with secret-looking string values hidden.
+
+    A string under a key that names a secret (see :data:`SECRET_KEY_MARKERS`),
+    or anywhere below such a key, is replaced by :data:`REDACTED_VALUE`. A
+    ``${env.VAR}`` reference is kept: it is the name of a variable, not a
+    secret. A reference with a literal default, ``${env.VAR:=value}``, keeps
+    the name and masks the default, since the default may be the secret
+    itself. Mappings and lists are walked; other values are returned as they
+    are. The input is not modified.
+
+    Parameters:
+        value: The value to redact, usually ``ogx.config.native_override``.
+        under_secret_key: Whether an enclosing key already names a secret.
+
+    Returns:
+        The redacted copy.
+
+    """
+    if isinstance(value, dict):
+        return {
+            key: redact_secrets(item, under_secret_key or _is_secret_key(key))
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_secrets(item, under_secret_key) for item in value]
+    if under_secret_key and isinstance(value, str) and value:
+        reference = _ENV_REFERENCE.match(value)
+        if reference is None:
+            return REDACTED_VALUE
+        if reference.group("default"):
+            return (
+                "${env."
+                + reference.group("name")
+                + ":"
+                + reference.group("op")
+                + REDACTED_VALUE
+                + "}"
+            )
+        return value
+    return value
+
+
 class UnifiedOgxConfig(ConfigurationBase):
     """Backend-specific knobs for unified-mode OGX synthesis.
 
@@ -1260,6 +1334,21 @@ class UnifiedOgxConfig(ConfigurationBase):
         "LLM models LCORE auto-registered from "
         "inference.providers[].allowed_models.",
     )
+
+    @field_serializer("native_override")
+    def _serialize_native_override(self, value: dict[str, object]) -> dict[str, object]:
+        """Serialize ``native_override`` with secret-looking values redacted.
+
+        The serialized form reaches the startup log, ``/v1/config`` and the
+        ``--dump-configuration`` output. Synthesis reads the raw file, so OGX
+        still receives the literal values the operator wrote.
+        """
+        return cast(dict[str, object], redact_secrets(value))
+
+    def __repr_args__(self) -> Iterable[tuple[Optional[str], Any]]:
+        """Show ``native_override`` redacted in ``repr`` and ``str``, which the startup log uses."""
+        for name, value in super().__repr_args__():
+            yield name, redact_secrets(value) if name == "native_override" else value
 
 
 class OgxConfiguration(ConfigurationBase):
