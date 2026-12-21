@@ -1323,7 +1323,7 @@ The response should look like:
 ```json
 {
   "name": "Lightspeed Core Service (LCS)",
-  "version": "0.8.0rc1"
+  "version": "0.8.0rc2"
 }
 ```
 
