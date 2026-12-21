@@ -277,6 +277,10 @@ llama_stack:
    directly, replace them with `${env.MY_VAR}` environment references —
    the migrated file otherwise carries them onto disk verbatim (the
    synthesized output is written owner-only, mode 0600, as a safety net).
+   The service shows secret-looking values of `native_override` (keys such
+   as `api_key`, `token`, `password`) redacted in its startup log, in
+   `/v1/config` and in `--dump-configuration`; `${env.*}` references are
+   shown as written.
 
 4. Swap the file in (`mv lightspeed-stack-unified.yaml
    lightspeed-stack.yaml`), delete the now-unused external `run.yaml`
