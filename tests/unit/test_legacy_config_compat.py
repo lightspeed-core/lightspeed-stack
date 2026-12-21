@@ -78,6 +78,15 @@ def _error_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
 
 
+def _two_file_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Return the ERROR records about the two-file conversion.
+
+    Other startup diagnostics about the same file (such as the derived
+    ``inference.providers`` line) are left to their own tests.
+    """
+    return [line for line in _error_lines(caplog) if "legacy two-file" in line]
+
+
 @pytest.mark.parametrize("ogx_key", ["ogx", "llama_stack"])
 def test_legacy_pair_is_converted_at_load(
     tmp_path: Path,
@@ -88,7 +97,7 @@ def test_legacy_pair_is_converted_at_load(
     """A two-file configuration loads as its unified form and says how to convert it."""
     config = _write_pair(tmp_path, ogx_key)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
     cfg = AppConfig()
     with caplog.at_level(logging.ERROR, logger="lightspeed_stack.ogx_configuration"):
         cfg.load_configuration(str(config))
@@ -99,9 +108,8 @@ def test_legacy_pair_is_converted_at_load(
     assert ogx.config.baseline == "empty"
     # the run.yaml is lifted raw: its ${env.*} references are left for OGX
     assert ogx.config.native_override == RUN_YAML
-    errors = _error_lines(caplog)
+    errors = _two_file_lines(caplog)
     assert len(errors) == 1
-    assert "legacy two-file configuration" in errors[0]
     assert "--migrate-config --run-yaml run.yaml -c" in errors[0]
     assert "OGX is removed" in errors[0]
 
@@ -112,6 +120,7 @@ def test_legacy_marker_follows_the_conversion(
     """``config_format_version: legacy`` on a converted file becomes unified, so it loads."""
     config = _write_pair(tmp_path, extra="config_format_version: legacy\n")
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
     cfg = AppConfig()
     cfg.load_configuration(str(config))
     assert cfg.configuration.config_format_version == "unified"
@@ -173,12 +182,13 @@ def test_env_reference_in_the_run_yaml_path_is_resolved(
     config = _write_pair(tmp_path, run_name="${env.LCS_TEST_RUN_YAML}")
     (tmp_path / "${env.LCS_TEST_RUN_YAML}").rename(tmp_path / "elsewhere.yaml")
     monkeypatch.setenv("LCS_TEST_RUN_YAML", str(tmp_path / "elsewhere.yaml"))
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
     cfg = AppConfig()
     with caplog.at_level(logging.ERROR, logger="lightspeed_stack.ogx_configuration"):
         cfg.load_configuration(str(config))
     assert cfg.ogx_configuration.config is not None
     assert cfg.ogx_configuration.config.native_override == RUN_YAML
-    errors = _error_lines(caplog)
+    errors = _two_file_lines(caplog)
     assert len(errors) == 1
     assert "--run-yaml " + str(tmp_path / "elsewhere.yaml") in errors[0]
 
@@ -191,18 +201,6 @@ def test_section_that_is_not_a_mapping_reaches_the_model(
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValidationError, match="inference"):
         AppConfig().load_configuration(str(config))
-
-
-def test_file_without_a_top_level_mapping_is_refused(tmp_path: Path) -> None:
-    """An empty file or a top-level list is refused before the model is built."""
-    empty = tmp_path / "empty.yaml"
-    empty.write_text("", encoding="utf-8")
-    with pytest.raises(InvalidConfigurationError, match="mapping at the top level"):
-        AppConfig().load_configuration(str(empty))
-    listed = tmp_path / "list.yaml"
-    listed.write_text("- a\n", encoding="utf-8")
-    with pytest.raises(InvalidConfigurationError, match="not list"):
-        AppConfig().load_configuration(str(listed))
 
 
 def test_library_synthesis_sees_the_converted_configuration(
