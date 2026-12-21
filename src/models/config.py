@@ -1119,7 +1119,9 @@ SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
 
 REDACTED_VALUE: Final[str] = "**********"
 
-_ENV_REFERENCE = re.compile(r"^\$\{env\.[^}]*\}$")
+_ENV_REFERENCE = re.compile(
+    r"^\$\{env\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::(?P<op>[=+-])(?P<default>.*))?\}$"
+)
 
 
 def _is_secret_key(key: object) -> bool:
@@ -1132,8 +1134,10 @@ def redact_secrets(value: object, under_secret_key: bool = False) -> object:
 
     A string under a key that names a secret (see :data:`SECRET_KEY_MARKERS`),
     or anywhere below such a key, is replaced by :data:`REDACTED_VALUE`. A
-    ``${env.*}`` reference is kept: it is the name of a variable, not a
-    secret. Mappings and lists are walked; other values are returned as they
+    ``${env.VAR}`` reference is kept: it is the name of a variable, not a
+    secret. A reference with a literal default, ``${env.VAR:=value}``, keeps
+    the name and masks the default, since the default may be the secret
+    itself. Mappings and lists are walked; other values are returned as they
     are. The input is not modified.
 
     Parameters:
@@ -1152,7 +1156,19 @@ def redact_secrets(value: object, under_secret_key: bool = False) -> object:
     if isinstance(value, list):
         return [redact_secrets(item, under_secret_key) for item in value]
     if under_secret_key and isinstance(value, str) and value:
-        return value if _ENV_REFERENCE.match(value) else REDACTED_VALUE
+        reference = _ENV_REFERENCE.match(value)
+        if reference is None:
+            return REDACTED_VALUE
+        if reference.group("default"):
+            return (
+                "${env."
+                + reference.group("name")
+                + ":"
+                + reference.group("op")
+                + REDACTED_VALUE
+                + "}"
+            )
+        return value
     return value
 
 

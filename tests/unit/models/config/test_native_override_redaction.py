@@ -69,6 +69,22 @@ def test_redact_secrets_keeps_env_references_and_other_values() -> None:
     assert redacted["models"] == OVERRIDE["models"]
 
 
+def test_redact_secrets_masks_a_literal_default_but_keeps_the_variable() -> None:
+    """``${env.VAR}`` stays; ``${env.VAR:=literal}`` keeps the name and hides the default."""
+    override = {
+        "api_key": "${env.API_KEY}",
+        "api_token": "${env.API_KEY:=example-literal}",
+        "password": "${env.DB_PASSWORD:=}",
+        "secret": "${env.SECRET:+set}",
+    }
+    assert redact_secrets(override) == {
+        "api_key": "${env.API_KEY}",
+        "api_token": "${env.API_KEY:=" + REDACTED_VALUE + "}",
+        "password": "${env.DB_PASSWORD:=}",
+        "secret": "${env.SECRET:+" + REDACTED_VALUE + "}",
+    }
+
+
 def test_redact_secrets_covers_everything_below_a_secret_key() -> None:
     """Strings anywhere below a key such as credentials are hidden, including in lists."""
     redacted = redact_secrets(OVERRIDE)
