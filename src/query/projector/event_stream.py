@@ -51,6 +51,7 @@ from utils.agents.query import (
     get_agent_finish_reason,
     get_finish_reason_error,
 )
+from utils.referenced_documents import deduplicate_referenced_documents
 from utils.stream_interrupts import build_interrupted_response
 from utils.tiered_compaction import CompactionStartedEvent
 
@@ -193,7 +194,10 @@ class QueryEventStream(  # pylint: disable=too-many-instance-attributes
     async def handle_run_result(
         self, event: AgentRunResultEvent
     ) -> AsyncIterator[StreamEventPayload]:
-        """Emit turn_complete, then error or end depending on finish reason."""
+        """Emit turn_complete, then error or end depending on finish reason.
+
+        The end event includes citations recorded on the run dependencies.
+        """
         self.state.run_result = event.result
         response = event.result.response
         final_text = self._resolved_llm_text(response)
@@ -215,6 +219,12 @@ class QueryEventStream(  # pylint: disable=too-many-instance-attributes
             event.result.usage,
             self.model_id,
             self.endpoint_path,
+        )
+        self.state.turn_summary.referenced_documents = deduplicate_referenced_documents(
+            [
+                *self.run_deps.referenced_documents,
+                *self.state.turn_summary.referenced_documents,
+            ]
         )
         yield EndStreamPayload.create(
             referenced_documents=self.state.turn_summary.referenced_documents,
