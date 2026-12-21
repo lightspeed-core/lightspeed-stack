@@ -18,6 +18,7 @@ from log import get_logger, setup_logging
 from models.api.responses.error import ServiceUnavailableResponse
 from models.config import OgxConfiguration
 from ogx_configuration import (
+    convert_legacy_config,
     synthesize_to_file,
 )
 from utils.model_list import parse_model_list_response
@@ -122,6 +123,9 @@ class AsyncOgxClientHolder(metaclass=Singleton):
 
         with open(config_file, encoding="utf-8") as f:
             lcs_config = yaml.safe_load(f)
+        # A legacy two-file configuration is converted here as it was at load,
+        # so synthesis sees the lifted run.yaml and not the shipped baseline.
+        lcs_config = convert_legacy_config(lcs_config, config_file) or lcs_config
 
         output_path = os.environ.get(
             constants.SYNTHESIZED_CONFIG_PATH_ENV_VAR,

@@ -31,6 +31,7 @@ from pydantic import SecretStr
 
 import constants
 from log import get_logger, setup_logging
+from utils.checks import InvalidConfigurationError
 
 logger = get_logger(__name__)
 
@@ -1690,62 +1691,113 @@ MIGRATE_COMMAND: Final[str] = (
 )
 
 
-def convert_legacy_config_at_load(
+def _resolved_run_yaml_path(lcs_config: dict[str, Any]) -> Optional[str]:
+    """Return the legacy run.yaml path with its ``${env.*}`` references resolved.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml.
+
+    Returns:
+        The resolved path, or None when the configuration is not a legacy
+        two-file one.
+
+    Raises:
+        EnvVarError: The path references an environment variable that is
+            not set.
+
+    """
+    raw_path = legacy_run_yaml_path(lcs_config)
+    if raw_path is None:
+        return None
+    return str(replace_env_vars(raw_path))
+
+
+def convert_legacy_config(
     lcs_config: dict[str, Any], config_file: str
-) -> dict[str, Any]:
-    """Convert a legacy two-file configuration in memory when a file still uses it.
+) -> Optional[dict[str, Any]]:
+    """Convert a legacy two-file configuration in memory, without logging.
 
     0.8 removed ``ogx.library_client_config_path`` from the configuration
     model (LCORE-3695). A deployment that still carries it is not refused:
-    its configuration is converted at every start, the way
-    ``--migrate-config`` converts it on disk, and the service runs as it
-    did on 0.7, with one ERROR line naming the command that makes the
-    conversion permanent. The compatibility lasts until OGX is removed
-    from Lightspeed Core, 1.0 at the latest; from then on the field is
-    refused.
+    its configuration is converted the way ``--migrate-config`` converts it
+    on disk, and the service runs as it did on 0.7. The compatibility lasts
+    until OGX is removed from Lightspeed Core, 1.0 at the latest; from then
+    on the field is refused.
 
-    A configuration that mixes the legacy path with a unified synthesis
-    input, or whose run.yaml cannot be read, is returned unchanged; the
-    configuration model then rejects it with the message that names the
-    migration tool.
+    The path may carry ``${env.*}`` references, as it could on 0.7; they are
+    resolved before the file is opened. The run.yaml itself is lifted raw,
+    so OGX still receives its environment references.
 
     Parameters:
         lcs_config: Parsed lightspeed-stack.yaml, before environment
             variables are resolved, so the lifted run.yaml stays raw.
+        config_file: Path of the loaded file, for the error message.
+
+    Returns:
+        The unified configuration dict, or None when the file is not a
+        legacy two-file configuration (a file that mixes the legacy path
+        with a unified synthesis input counts as not legacy and is left to
+        the configuration model, which rejects the mix).
+
+    Raises:
+        InvalidConfigurationError: The run.yaml cannot be read or does not
+            parse to a mapping; the message names the migration command.
+        EnvVarError: The path references an environment variable that is
+            not set.
+
+    """
+    run_yaml_path = _resolved_run_yaml_path(lcs_config)
+    if run_yaml_path is None:
+        return None
+    command = MIGRATE_COMMAND.format(run_yaml=run_yaml_path, config=config_file)
+    try:
+        with open(run_yaml_path, encoding="utf-8") as file:
+            run_yaml = yaml.safe_load(file)
+    except (OSError, yaml.YAMLError) as e:
+        raise InvalidConfigurationError(
+            f"{config_file} uses the legacy two-file configuration, but its "
+            f"run.yaml {run_yaml_path} cannot be read ({e}). Convert the "
+            f"configuration with: {command}"
+        ) from e
+    if not isinstance(run_yaml, dict):
+        raise InvalidConfigurationError(
+            f"{config_file} uses the legacy two-file configuration, but "
+            f"{run_yaml_path} does not parse to a mapping. Convert the "
+            f"configuration with: {command}"
+        )
+    return migrate_legacy_config_dict(lcs_config, run_yaml)
+
+
+def convert_legacy_config_at_load(
+    lcs_config: dict[str, Any], config_file: str
+) -> dict[str, Any]:
+    """Convert a legacy two-file configuration when it is loaded, with one ERROR line.
+
+    The loader's entry point around :func:`convert_legacy_config`: a file
+    still on the two-file form is converted and one ERROR line names the
+    command that makes the conversion permanent. The library client's
+    synthesis converts silently through :func:`convert_legacy_config`, so a
+    start logs the line once per configuration load.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml, before environment
+            variables are resolved.
         config_file: Path of the loaded file, for the log line.
 
     Returns:
         The unified configuration dict, or ``lcs_config`` itself when there
         is nothing to convert.
 
+    Raises:
+        InvalidConfigurationError: The run.yaml cannot be read or does not
+            parse to a mapping.
+
     """
-    run_yaml_path = legacy_run_yaml_path(lcs_config)
-    if run_yaml_path is None:
+    converted = convert_legacy_config(lcs_config, config_file)
+    if converted is None:
         return lcs_config
+    run_yaml_path = _resolved_run_yaml_path(lcs_config)
     command = MIGRATE_COMMAND.format(run_yaml=run_yaml_path, config=config_file)
-    try:
-        with open(run_yaml_path, encoding="utf-8") as file:
-            run_yaml = yaml.safe_load(file)
-    except (OSError, yaml.YAMLError) as e:
-        logger.error(
-            "%s uses the legacy two-file configuration, but its run.yaml %s "
-            "cannot be read (%s); the configuration is left as it is. "
-            "Convert it with: %s",
-            config_file,
-            run_yaml_path,
-            e,
-            command,
-        )
-        return lcs_config
-    if not isinstance(run_yaml, dict):
-        logger.error(
-            "%s uses the legacy two-file configuration, but %s does not parse "
-            "to a mapping; the configuration is left as it is. Convert it with: %s",
-            config_file,
-            run_yaml_path,
-            command,
-        )
-        return lcs_config
     logger.error(
         "%s uses the legacy two-file configuration (library_client_config_path "
         "-> %s), which 0.8 no longer accepts. It was converted in memory for "
@@ -1758,7 +1810,7 @@ def convert_legacy_config_at_load(
         run_yaml_path,
         command,
     )
-    return migrate_legacy_config_dict(lcs_config, run_yaml)
+    return converted
 
 
 def migrate_config_dumb(
@@ -1900,12 +1952,14 @@ def has_synthesis_input(lcs_config: dict[str, Any]) -> bool:
         bool: True when any synthesis input is present.
 
     """
-    inference = lcs_config.get("inference") or {}
-    vector_store = lcs_config.get("vector_store") or {}
+    inference = lcs_config.get("inference")
+    vector_store = lcs_config.get("vector_store")
     ogx_section = ogx_config_section(lcs_config)
+    # A section that is not a mapping is left to the configuration model,
+    # which reports it; it is no synthesis input.
     return (
-        bool(inference.get("providers"))
-        or bool(vector_store.get("providers"))
+        (isinstance(inference, dict) and bool(inference.get("providers")))
+        or (isinstance(vector_store, dict) and bool(vector_store.get("providers")))
         or ogx_section.get("config") is not None
     )
 

@@ -16,13 +16,17 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+import constants
+from client.ogx import AsyncOgxClientHolder
 from configuration import AppConfig
 from ogx_configuration import (
+    convert_legacy_config,
     convert_legacy_config_at_load,
     legacy_run_yaml_path,
     migrate_config_dumb,
     migrate_legacy_config_dict,
 )
+from utils.checks import InvalidConfigurationError
 
 RUN_YAML: dict[str, Any] = {
     "version": 2,
@@ -137,18 +141,91 @@ def test_mixed_legacy_and_unified_is_still_refused(
 def test_missing_run_yaml_is_refused_with_a_pointer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """When the named run.yaml is not there, the file is refused and the log says so."""
+    """When the named run.yaml is not there, the loader raises one error naming the tool."""
     config = _write_pair(tmp_path)
     (tmp_path / "run.yaml").unlink()
     monkeypatch.chdir(tmp_path)
     with (
         caplog.at_level(logging.ERROR, logger="lightspeed_stack.ogx_configuration"),
-        pytest.raises(ValidationError, match="--migrate-config"),
+        pytest.raises(InvalidConfigurationError, match="cannot be read") as exc,
     ):
         AppConfig().load_configuration(str(config))
+    assert "--migrate-config --run-yaml run.yaml -c" in str(exc.value)
+    # the helper does not log; main() reports the failure once
+    assert _error_lines(caplog) == []
+
+
+def test_run_yaml_that_is_not_a_mapping_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run.yaml holding a list is refused with the message that names the tool."""
+    config = _write_pair(tmp_path)
+    (tmp_path / "run.yaml").write_text("- not\n- a mapping\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(InvalidConfigurationError, match="does not parse to a mapping"):
+        AppConfig().load_configuration(str(config))
+
+
+def test_env_reference_in_the_run_yaml_path_is_resolved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``library_client_config_path: ${env.X}`` names the file X points to, as on 0.7."""
+    config = _write_pair(tmp_path, run_name="${env.LCS_TEST_RUN_YAML}")
+    (tmp_path / "${env.LCS_TEST_RUN_YAML}").rename(tmp_path / "elsewhere.yaml")
+    monkeypatch.setenv("LCS_TEST_RUN_YAML", str(tmp_path / "elsewhere.yaml"))
+    cfg = AppConfig()
+    with caplog.at_level(logging.ERROR, logger="lightspeed_stack.ogx_configuration"):
+        cfg.load_configuration(str(config))
+    assert cfg.ogx_configuration.config is not None
+    assert cfg.ogx_configuration.config.native_override == RUN_YAML
     errors = _error_lines(caplog)
     assert len(errors) == 1
-    assert "cannot be read" in errors[0]
+    assert "--run-yaml " + str(tmp_path / "elsewhere.yaml") in errors[0]
+
+
+def test_section_that_is_not_a_mapping_reaches_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``inference: 1`` on a legacy file is a validation error, not a crash in the detection."""
+    config = _write_pair(tmp_path, extra="inference: 1\n")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValidationError, match="inference"):
+        AppConfig().load_configuration(str(config))
+
+
+def test_file_without_a_top_level_mapping_is_refused(tmp_path: Path) -> None:
+    """An empty file or a top-level list is refused before the model is built."""
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("", encoding="utf-8")
+    with pytest.raises(InvalidConfigurationError, match="mapping at the top level"):
+        AppConfig().load_configuration(str(empty))
+    listed = tmp_path / "list.yaml"
+    listed.write_text("- a\n", encoding="utf-8")
+    with pytest.raises(InvalidConfigurationError, match="not list"):
+        AppConfig().load_configuration(str(listed))
+
+
+def test_library_synthesis_sees_the_converted_configuration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: Any
+) -> None:
+    """The library client synthesizes from the lifted run.yaml, not from the shipped baseline."""
+    config = _write_pair(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(constants.CONFIG_PATH_ENV_VAR, str(config))
+    monkeypatch.setenv(
+        constants.SYNTHESIZED_CONFIG_PATH_ENV_VAR, str(tmp_path / "out.yaml")
+    )
+    synthesize = mocker.patch("client.ogx.synthesize_to_file")
+    holder = object.__new__(AsyncOgxClientHolder)
+    # pylint: disable-next=protected-access
+    out = AsyncOgxClientHolder._synthesize_library_config(holder)
+    assert out == str(tmp_path / "out.yaml")
+    synthesize.assert_called_once()
+    lcs_config = synthesize.call_args.args[0]
+    assert "library_client_config_path" not in lcs_config["ogx"]
+    assert lcs_config["ogx"]["config"]["baseline"] == "empty"
+    assert lcs_config["ogx"]["config"]["native_override"] == RUN_YAML
+    assert convert_legacy_config(lcs_config, str(config)) is None
 
 
 def test_unified_files_are_left_alone() -> None:
@@ -158,6 +235,7 @@ def test_unified_files_are_left_alone() -> None:
     }
     assert legacy_run_yaml_path(unified) is None
     assert convert_legacy_config_at_load(unified, "x.yaml") is unified
+    assert convert_legacy_config(unified, "x.yaml") is None
     remote = {"ogx": {"url": "http://localhost:8321"}}
     assert convert_legacy_config_at_load(remote, "x.yaml") is remote
 
