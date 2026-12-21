@@ -42,6 +42,7 @@ from models.config import (
 from quota.quota_limiter import QuotaLimiter
 from quota.quota_limiter_factory import QuotaLimiterFactory
 from quota.token_usage_history import TokenUsageHistory
+from utils.checks import InvalidConfigurationError
 
 logger = get_logger(__name__)
 
@@ -130,6 +131,11 @@ class AppConfig:  # pylint: disable=too-many-public-methods
         """
         with open(filename, encoding="utf-8") as fin:
             config_dict = yaml.safe_load(fin)
+            if not isinstance(config_dict, dict):
+                raise InvalidConfigurationError(
+                    f"Configuration file {filename} must contain a mapping at "
+                    f"the top level, not {type(config_dict).__name__}"
+                )
             config_dict = replace_env_vars_preserving_native_override(config_dict)
             self.init_from_dict(config_dict)
 

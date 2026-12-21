@@ -89,10 +89,13 @@ ways it can drive the underlying OGX:
    from it at startup — from a built-in default baseline, an optional
    [profile](#profiles) you author, the high-level `inference.providers`
    section, and a raw `native_override` escape hatch.
-2. **Legacy two-file mode (removed in 0.8).** `ogx.library_client_config_path`
-   pointed at an external, hand-maintained `run.yaml`. It was deprecated in
-   release 0.6 and removed in release 0.8: a configuration that still sets it
-   fails to load, with an error that names `--migrate-config`. See
+2. **Legacy two-file mode (converted at start since 0.8).**
+   `ogx.library_client_config_path` pointed at an external, hand-maintained
+   `run.yaml`. It was deprecated in release 0.6 and left the configuration
+   model in release 0.8; a configuration that still sets it is converted in
+   memory at every start, as `--migrate-config` would convert it, and logs an
+   error that names the command. The conversion ends when OGX is removed from
+   Lightspeed Core, 1.0 at the latest. See
    [Migrating from the legacy two-file configuration](#migrating-from-the-legacy-two-file-configuration).
 
 > [!NOTE]
@@ -226,8 +229,9 @@ When this mode is selected, OGX is started as a separate REST API service. All c
 
 ## Migrating from the legacy two-file configuration
 
-Since release 0.8 a legacy pair does not load; pick one of two migration
-paths, per deployment:
+Since release 0.8 a legacy pair is converted in memory at every start, with
+an error line in the log; the conversion ends when OGX is removed from
+Lightspeed Core. Pick one of two migration paths, per deployment:
 
 | Path | Effort | Result |
 |---|---|---|
@@ -240,7 +244,7 @@ Given a legacy pair — a hand-maintained `run.yaml` plus a
 `lightspeed-stack.yaml` that points at it:
 
 ```yaml
-# lightspeed-stack.yaml (legacy, does not load since 0.8)
+# lightspeed-stack.yaml (legacy, converted at start since 0.8)
 name: LCS
 llama_stack:
   use_as_library_client: true
@@ -291,8 +295,11 @@ providers into the high-level `inference.providers` section or into a
 ### Removal schedule
 
 Unified mode shipped in release 0.6 with legacy mode fully functional plus
-a startup deprecation warning through 0.7; release 0.8 removed the legacy
-two-file path. The `--migrate-config` tool stays.
+a startup deprecation warning through 0.7. Release 0.8 took the two-file
+path out of the configuration model and converts a legacy pair in memory at
+every start, with an error line in the log. The conversion ends when OGX is
+removed from Lightspeed Core, 1.0 at the latest; from then on a legacy pair
+is refused. The `--migrate-config` tool stays.
 
 
 
@@ -1244,7 +1251,8 @@ authentication:
 
 > [!NOTE]
 > The legacy equivalent, `library_client_config_path: ./run.yaml` instead
-> of the `config:` block, was removed in release 0.8 and no longer loads. See
+> of the `config:` block, is converted in memory at every start since
+> release 0.8, with an error line in the log, until OGX is removed. See
 > [Migrating from the legacy two-file configuration](#migrating-from-the-legacy-two-file-configuration).
 
 

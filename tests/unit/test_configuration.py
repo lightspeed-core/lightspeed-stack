@@ -4228,3 +4228,17 @@ def test_replace_env_vars_without_native_override_resolves_all(
     config_dict = {"inference": {"default_model": "${env.LCORE_TEST_MODEL}"}}
     resolved = replace_env_vars_preserving_native_override(config_dict)
     assert resolved["inference"]["default_model"] == "gpt-5.6-luna"
+
+
+def test_load_configuration_refuses_a_file_without_a_top_level_mapping(
+    tmp_path: Path,
+) -> None:
+    """An empty file or a top-level list is refused before the model is built."""
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("", encoding="utf-8")
+    with pytest.raises(InvalidConfigurationError, match="mapping at the top level"):
+        AppConfig().load_configuration(str(empty))
+    listed = tmp_path / "list.yaml"
+    listed.write_text("- a\n", encoding="utf-8")
+    with pytest.raises(InvalidConfigurationError, match="not list"):
+        AppConfig().load_configuration(str(listed))
