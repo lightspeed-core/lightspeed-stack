@@ -6,11 +6,10 @@ import json
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 import requests
 from behave import (
-    given,
     then,
     when,
 )  # pyright: ignore[reportAttributeAccessIssue]
@@ -22,10 +21,9 @@ from tests.e2e.features.steps.llm_query_response import (
 )
 from tests.e2e.utils.utils import replace_placeholders, request_with_transient_retry
 
-AuthRole = Literal["stream_owner", "interrupt_caller"]
-
 # Keep in sync with production strings (e2e steps avoid src imports).
 _USER_STOP_INDICATOR = "Response stopped by the user."
+_CROSS_USER_INTERRUPT_CALLER_ID = "00000001-0001-0001-0001-000000000999"
 
 
 @dataclass
@@ -53,17 +51,6 @@ def _url(context: Context, *parts: str) -> str:
     return f"http://{context.hostname}:{context.port}{path}"
 
 
-def _auth_params(context: Context, role: AuthRole | None) -> dict[str, str] | None:
-    """Noop-auth ``user_id`` query param when a scenario sets owner or caller ids."""
-    if role is None:
-        return None
-    attr = (
-        "stream_owner_user_id" if role == "stream_owner" else "interrupt_caller_user_id"
-    )
-    user_id = getattr(context, attr, None)
-    return {"user_id": user_id} if user_id else None
-
-
 def _active_stream(context: Context) -> _ActiveStreamingQuery:
     session = getattr(context, "active_streaming_query", None)
     assert isinstance(session, _ActiveStreamingQuery), "Start a streaming query first"
@@ -81,7 +68,6 @@ def _consume_streaming_query(
             url=_url(context, "streaming_query"),
             json=payload,
             headers=context.auth_headers,
-            params=_auth_params(context, "stream_owner"),
             timeout=DEFAULT_LLM_TIMEOUT,
             stream=True,
         )
@@ -114,39 +100,25 @@ def _post_interrupt(
     context: Context,
     request_id: str,
     *,
-    as_owner: bool,
     authorized: bool,
+    interrupt_user_id: str | None = None,
 ) -> None:
-    role: AuthRole | None = "stream_owner" if as_owner else "interrupt_caller"
     if not authorized:
-        role = None
-    elif as_owner and not getattr(context, "stream_owner_user_id", None):
-        role = None
-    elif not as_owner and not getattr(context, "interrupt_caller_user_id", None):
-        role = None
+        interrupt_params = None
+    elif interrupt_user_id is not None:
+        interrupt_params = {"user_id": interrupt_user_id}
+    else:
+        interrupt_params = None
 
-    context.interrupt_response = request_with_transient_retry(
+    context.response = request_with_transient_retry(
         method="POST",
         url=_url(context, "streaming_query", "interrupt"),
         json={"request_id": request_id},
         headers=context.auth_headers if authorized else {},
-        params=_auth_params(context, role),
+        params=interrupt_params,
         timeout=30,
     )
-    context.response = context.interrupt_response
     context.use_streaming_response_data = False
-
-
-@given('The streaming query runs as user "{user_id}"')
-def set_stream_owner_user(context: Context, user_id: str) -> None:
-    """Set noop auth user_id for the streaming POST."""
-    context.stream_owner_user_id = user_id
-
-
-@given('The interrupt caller is user "{user_id}"')
-def set_interrupt_caller_user(context: Context, user_id: str) -> None:
-    """Set noop auth user_id for interrupt POST (non-owner scenarios)."""
-    context.interrupt_caller_user_id = user_id
 
 
 @when("I start an authorized streaming query without waiting for completion")
@@ -209,15 +181,20 @@ def interrupt_active_stream(context: Context) -> None:
     """Call interrupt using request_id from the in-flight stream (caller role)."""
     session = _active_stream(context)
     assert session.request_id is not None
-    _post_interrupt(context, session.request_id, as_owner=False, authorized=True)
+    _post_interrupt(context, session.request_id, authorized=True)
 
 
-@when("I interrupt the active streaming query with authorization as the stream owner")
-def interrupt_active_stream_as_owner(context: Context) -> None:
-    """Interrupt using the stream owner user_id (cleanup after forbidden attempt)."""
+@when("I interrupt the active streaming query with authorization as a different user")
+def interrupt_active_stream_as_different_user(context: Context) -> None:
+    """POST interrupt as a noop-auth user that does not own the in-flight stream."""
     session = _active_stream(context)
     assert session.request_id is not None
-    _post_interrupt(context, session.request_id, as_owner=True, authorized=True)
+    _post_interrupt(
+        context,
+        session.request_id,
+        authorized=True,
+        interrupt_user_id=_CROSS_USER_INTERRUPT_CALLER_ID,
+    )
 
 
 @when(
@@ -225,28 +202,7 @@ def interrupt_active_stream_as_owner(context: Context) -> None:
 )
 def interrupt_without_authorization(context: Context, request_id: str) -> None:
     """POST interrupt with no Authorization header."""
-    _post_interrupt(context, request_id, as_owner=False, authorized=False)
-
-
-def _interrupt_body(context: Context) -> dict[str, Any]:
-    response = getattr(context, "interrupt_response", None)
-    assert response is not None, "Interrupt request was not sent"
-    return response.json()
-
-
-@then("The streaming interrupt response field interrupted is {expected}")
-def check_interrupt_field(context: Context, expected: str) -> None:
-    """Assert the JSON ``interrupted`` flag on the interrupt response."""
-    body = _interrupt_body(context)
-    want = expected.lower() == "true"
-    assert body.get("interrupted") is want, f"Expected interrupted={want}, got {body!r}"
-
-
-@then('The streaming interrupt response message is "{message}"')
-def check_interrupt_message(context: Context, message: str) -> None:
-    """Assert the human-readable ``message`` field on the interrupt JSON body."""
-    body = _interrupt_body(context)
-    assert body.get("message") == message, f"Expected message {message!r}, got {body!r}"
+    _post_interrupt(context, request_id, authorized=False)
 
 
 @then(
