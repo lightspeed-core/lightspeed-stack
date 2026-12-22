@@ -1982,23 +1982,28 @@ def _inference_provider_id(raw: Any) -> Optional[str]:
     return raw if _PROVIDER_ID.match(raw) else None
 
 
+def _resolved(value: Any) -> Optional[str]:
+    """Return a model identifier with its ``${env.*}`` references resolved.
+
+    None when the value is not a string, or names a variable that is unset
+    and has no default: it identifies nothing until the variable is set.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        resolved = replace_env_vars(value)
+    except EnvVarError:
+        return None
+    return resolved if isinstance(resolved, str) and resolved else None
+
+
 def _resolved_names(names: list[Any]) -> set[str]:
-    """Return the string entries of an OGX allow-list with ``${env.*}`` references resolved.
+    """Return the entries of an OGX allow-list with ``${env.*}`` references resolved.
 
     An entry whose variable is unset and has no default is left out: it names
     nothing until the variable is set.
     """
-    resolved: set[str] = set()
-    for name in names:
-        if not isinstance(name, str) or not name:
-            continue
-        try:
-            value = replace_env_vars(name)
-        except EnvVarError:
-            continue
-        if isinstance(value, str) and value:
-            resolved.add(value)
-    return resolved
+    return {name for name in map(_resolved, names) if name}
 
 
 def _derive_allowed_models(
@@ -2040,14 +2045,16 @@ def _derive_allowed_models(
     if not allowed:
         return from_list
     # The OGX provider's allowed_models narrows what the registered models may
-    # offer: a registered model stays when its name or backend id is listed
-    # (compared after ${env.*} resolution, as OGX compares them). A list that
-    # matches nothing registered is still the restriction, so the list itself
-    # becomes the catalog, as when nothing is registered.
+    # offer: a registered model stays when its name or backend id is listed,
+    # both sides compared after ${env.*} resolution, as OGX compares them (the
+    # entry itself keeps the references as written). A list that matches
+    # nothing registered is still the restriction, so the list itself becomes
+    # the catalog, as when nothing is registered.
     narrowed = [
         entry
         for entry in allowed
-        if entry["name"] in names or entry["provider_model_id"] in names
+        if _resolved(entry["name"]) in names
+        or _resolved(entry["provider_model_id"]) in names
     ]
     return narrowed or from_list
 
@@ -2224,9 +2231,12 @@ def derive_inference_providers_at_load(
         "configuration for this start. Declare them for good by adding this "
         "providers list under the file's inference section (create the "
         "section if there is none; a ********** stands for a literal secret, "
-        "put the ${env.*} reference you use in its place; native_override may "
-        "then drop the inference providers this list covers, keep any OGX still "
-        "needs, such as an embedding provider a vector store uses):\n%s\nThis "
+        "put the ${env.*} reference you use in its place; the list is a "
+        "snapshot of this environment, declare any provider or model an unset "
+        "variable left out; an inference list under native_override replaces "
+        "the whole OGX one, so keep it complete for what OGX still needs, such "
+        "as an embedding provider a vector store uses, or remove it entirely "
+        "once the baseline or a profile supplies them):\n%s\nThis "
         "compatibility ends when OGX "
         "is removed from Lightspeed Core, 1.0 at the latest. See %s",
         config_file,
@@ -2317,10 +2327,13 @@ def migrate_config_dumb(
                 "an\n# ERROR line, until OGX is removed. Declare them for good: "
                 "add this providers list\n# under the inference section above "
                 "(create the section if there is none), replacing\n# any "
-                "********** with the ${env.*} reference you use; "
-                "native_override may then\n# drop the inference providers "
-                "this list covers (keep any OGX still needs, such as an\n# "
-                "embedding provider a vector store uses).\n"
+                "********** with the ${env.*} reference you use. The list is a "
+                "snapshot of this\n# environment: declare any provider or "
+                "model an unset variable left out. An inference\n# list under "
+                "native_override replaces the whole OGX one, so keep it "
+                "complete for what\n# OGX still needs (such as an embedding "
+                "provider a vector store uses) or remove it\n# entirely once "
+                "the baseline or a profile supplies them.\n"
             )
             for line in inference_providers_snippet(derived).splitlines():
                 file.write(f"# {line}\n" if line else "#\n")

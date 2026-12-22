@@ -308,6 +308,34 @@ def test_the_allow_list_is_compared_after_env_resolution(
     assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o-mini"]
 
 
+def test_registered_model_ids_are_resolved_before_the_allow_list_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A model_id written as ${env.X:=default} matches an allow-list naming the default."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {"api_key": "${env.OPENAI_API_KEY}", "allowed_models": ["gpt-4o"]},
+    }
+    registered = "${env.LCS_TEST_REGISTERED:=gpt-4o}"
+    models = [
+        {
+            "model_id": registered,
+            "provider_id": "openai",
+            "provider_model_id": registered,
+        },
+        MODELS[0],
+    ]
+    monkeypatch.delenv("LCS_TEST_REGISTERED", raising=False)
+    derived = derive_inference_providers(_unified([provider], models))
+    # the entry keeps the reference as written; only the comparison resolves it
+    assert [m["name"] for m in derived[0]["allowed_models"]] == [registered]
+    # resolved to something else, nothing registered matches: the list is the catalog
+    monkeypatch.setenv("LCS_TEST_REGISTERED", "gpt-4o-mini")
+    derived = derive_inference_providers(_unified([provider], models))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+
+
 def test_embedding_provider_is_derived_only_with_its_models() -> None:
     """sentence-transformers needs an allow-list, so it is derived only when models exist."""
     st = {

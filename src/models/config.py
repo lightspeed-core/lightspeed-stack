@@ -1227,9 +1227,10 @@ UnifiedInferenceProviderEntry = Annotated[
 
 # Key-name markers of values that must not appear in logs or API output when
 # ``native_override`` or a provider's ``extra`` carries them literally. A
-# marker matches as a whole word of the key, case-insensitively, so
-# ``aws_secret_access_key`` and ``client_secret`` are covered and
-# ``max_tokens`` is not.
+# marker matches anywhere in the key, case-insensitively, so
+# ``aws_secret_access_key``, ``client_secret`` and ``sharedsecret`` are
+# covered; ``token`` alone counts only as a whole word of the key, so
+# ``api_token`` and ``accessToken`` are covered and ``max_tokens`` is not.
 SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "api_key",
     "apikey",
@@ -1246,11 +1247,16 @@ SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "access_key",
 )
 
-# A marker counts when it is a whole word of the key (words split at "_", "-"
-# or "."), so ``max_tokens`` is not a secret while ``api_token`` and
-# ``aws_secret_access_key`` are.
-_SECRET_KEY = re.compile(
-    r"(?:^|_)(?:" + "|".join(re.escape(m) for m in SECRET_KEY_MARKERS) + r")(?:$|_)"
+# ``token`` is a word of too many harmless keys (``max_tokens``,
+# ``tokens_per_minute``) to count anywhere: it counts only as a whole word
+# (words split at "_", "-", "." and camel-case boundaries). Every other
+# marker counts wherever it appears in the key.
+_WORD_ONLY_MARKERS: Final[frozenset[str]] = frozenset({"token"})
+_SECRET_SUBSTRING = re.compile(
+    "|".join(re.escape(m) for m in SECRET_KEY_MARKERS if m not in _WORD_ONLY_MARKERS)
+)
+_SECRET_WORD = re.compile(
+    r"(?:^|_)(?:" + "|".join(re.escape(m) for m in _WORD_ONLY_MARKERS) + r")(?:$|_)"
 )
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
@@ -1262,16 +1268,22 @@ _ENV_REFERENCE = re.compile(
 
 
 def _is_secret_key(key: object) -> bool:
-    """Return whether a mapping key names a value to redact, by whole word of the key.
+    """Return whether a mapping key names a value to redact.
 
-    Words are split at ``_``, ``-``, ``.`` and camel-case boundaries, so
-    ``accessToken``, ``api-key`` and ``aws_secret_access_key`` match while
-    ``max_tokens`` and ``tokensPerMinute`` do not.
+    The key is lower-cased with ``-``, ``.`` and camel-case boundaries turned
+    into ``_``; a marker of :data:`SECRET_KEY_MARKERS` then matches anywhere
+    in it, except ``token``, which matches only as a whole word. So
+    ``accessToken``, ``api-key``, ``sharedsecret`` and
+    ``aws_secret_access_key`` match while ``max_tokens`` and
+    ``tokensPerMinute`` do not.
     """
     if not isinstance(key, str):
         return False
     words = _CAMEL_BOUNDARY.sub("_", key).replace("-", "_").replace(".", "_").lower()
-    return _SECRET_KEY.search(words) is not None
+    return (
+        _SECRET_SUBSTRING.search(words) is not None
+        or _SECRET_WORD.search(words) is not None
+    )
 
 
 def redact_secrets(value: object, under_secret_key: bool = False) -> object:
