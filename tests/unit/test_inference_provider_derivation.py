@@ -215,7 +215,6 @@ def test_ogx_allowed_models_list_is_used_when_nothing_is_registered() -> None:
                 "type": "bedrock",
                 "id": "bedrock",
                 "config": {"region": "us-east-1"},
-                "extra": {"aws_access_key_id": "${env.K}"},
             },
         ),
     ],
@@ -225,6 +224,28 @@ def test_each_provider_type_maps_its_config(
 ) -> None:
     """Known OGX config keys land on the high-level fields, the rest under extra."""
     assert derive_inference_providers(_unified([provider])) == [expected]
+
+
+def test_unmapped_keys_that_name_a_secret_are_left_out_of_extra() -> None:
+    """Nothing reads ``extra``; a secret-looking key would only reach the startup log."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {
+            "api_key": "${env.OPENAI_API_KEY}",
+            "organization_token": "${env.ORG_TOKEN}",
+            "timeout": 30,
+        },
+    }
+    derived = derive_inference_providers(_unified([provider]))
+    assert derived[0]["extra"] == {"timeout": 30}
+
+
+def test_a_declared_empty_providers_list_is_kept() -> None:
+    """``inference.providers: []`` is the operator's choice and is never replaced."""
+    assert not derive_inference_providers(
+        _unified([OPENAI], MODELS, inference={"providers": []})
+    )
 
 
 def test_embedding_provider_is_derived_only_with_its_models() -> None:

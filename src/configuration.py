@@ -151,7 +151,7 @@ class AppConfig:  # pylint: disable=too-many-public-methods
             try:
                 config_dict = replace_env_vars_preserving_native_override(derived)
             except EnvVarError as e:
-                if derived is config_dict:
+                if derived is config_dict or "inference.providers" not in str(e):
                     raise
                 # The reference comes from the operator's run.yaml, not from a
                 # section they wrote; say so instead of pointing at the derived

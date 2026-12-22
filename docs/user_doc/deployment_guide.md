@@ -286,11 +286,15 @@ llama_stack:
    `/v1/config` and in `--dump-configuration`; `${env.*}` references are
    shown as written.
 
-4. Adopt the `inference.providers` block the tool appended as a comment at
-   the end of the file. Since release 0.8 the service serves inference
-   through `inference.providers`, not through the inference providers of
-   the lifted `run.yaml`; until the block is declared, the service derives
-   it at every start and logs an ERROR line with the same content. See
+4. Adopt the `providers` list the tool appended as a comment at the end of
+   the file: add it under your existing `inference` section (do not add a
+   second `inference` key) and replace any `**********`, which marks a
+   literal secret from your `run.yaml`, with the `${env.*}` reference you
+   use; no literal secret should remain in the file. Since release 0.8 the
+   service serves inference through `inference.providers`, not through the
+   inference providers of the lifted `run.yaml`; until the list is declared,
+   the service derives it at every start and logs an ERROR line with the
+   same content. See
    [Inference providers: derived at start, declare them for good](../migrations/v0.8.0.md#inference-providers-derived-at-start-declare-them-for-good).
 
 5. Swap the file in (`mv lightspeed-stack-unified.yaml

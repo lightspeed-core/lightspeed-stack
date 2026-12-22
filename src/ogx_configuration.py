@@ -32,6 +32,7 @@ from pydantic import SecretStr
 
 import constants
 from log import get_logger, setup_logging
+from models.config import redact_secrets
 from utils.checks import InvalidConfigurationError
 
 logger = get_logger(__name__)
@@ -2002,6 +2003,18 @@ def _derive_allowed_models(
     return allowed
 
 
+_SECRET_KEY_PARTS: Final[frozenset[str]] = frozenset(
+    {"key", "token", "password", "passwd", "secret", "credential", "credentials"}
+)
+
+
+def _names_a_secret(key: str) -> bool:
+    """Return whether a config key names a secret, by its words (``max_tokens`` does not)."""
+    return any(
+        part in _SECRET_KEY_PARTS for part in re.split(r"[^a-z0-9]+", key.lower())
+    )
+
+
 def _derive_one_provider(
     provider: dict[str, Any], ogx_models: list[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
@@ -2033,7 +2046,9 @@ def _derive_one_provider(
         field = INFERENCE_CONFIG_KEYS[hl_type].get(key)
         if field is not None:
             config.setdefault(field, value)
-        else:
+        elif not _names_a_secret(key):
+            # extra is informational, nothing reads it; a key that names a
+            # secret is left out so its value never reaches the startup log.
             extra[key] = value
     allowed = _derive_allowed_models(
         provider_id, ogx_models, raw_config.get("allowed_models")
@@ -2089,8 +2104,8 @@ def derive_inference_providers(
     inference = lcs_config.get("inference")
     if inference is not None and not isinstance(inference, dict):
         return []  # left to the configuration model, which reports it
-    if isinstance(inference, dict) and inference.get("providers"):
-        return []
+    if isinstance(inference, dict) and "providers" in inference:
+        return []  # declared, even as an empty list: the operator's choice
     ogx_providers, ogx_models = ogx_inference_sources(lcs_config, config_file_dir)
     derived: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -2118,9 +2133,16 @@ INFERENCE_PROVIDERS_DOC: Final[str] = (
 
 
 def inference_providers_snippet(derived: list[dict[str, Any]]) -> str:
-    """Return the YAML an operator pastes into lightspeed-stack.yaml for ``derived``."""
+    """Return the ``providers`` list an operator adds under ``inference`` for ``derived``.
+
+    The list goes under the file's existing ``inference`` section, so the
+    snippet does not repeat that key. Literal secrets are shown redacted;
+    the operator puts the ``${env.*}`` reference they use in their place.
+    """
     return yaml.safe_dump(
-        {"inference": {"providers": derived}}, sort_keys=False, default_flow_style=False
+        {"providers": redact_secrets(derived)},
+        sort_keys=False,
+        default_flow_style=False,
     ).rstrip()
 
 
@@ -2162,9 +2184,11 @@ def derive_inference_providers_at_load(
         "inference through them, not through the OGX providers of "
         "native_override or a profile. %d provider(s) were derived from the OGX "
         "configuration for this start. Declare them for good by adding this "
-        "block to the file (then native_override may drop its inference part):"
-        "\n%s\nThis compatibility ends when OGX is removed from Lightspeed "
-        "Core, 1.0 at the latest. See %s",
+        "providers list under the file's inference section (create the "
+        "section if there is none; a ********** stands for a literal secret, "
+        "put the ${env.*} reference you use in its place; native_override may "
+        "then drop its inference part):\n%s\nThis compatibility ends when OGX "
+        "is removed from Lightspeed Core, 1.0 at the latest. See %s",
         config_file,
         len(derived),
         inference_providers_snippet(derived),
@@ -2250,9 +2274,11 @@ def migrate_config_dumb(
                 "\n# Since 0.8 the service serves inference through "
                 "inference.providers, which this\n# file does not declare: "
                 "they are derived from native_override at every start, with "
-                "an\n# ERROR line, until OGX is removed. Declare them for good "
-                "by uncommenting this block\n# (native_override may then drop "
-                "its inference part):\n"
+                "an\n# ERROR line, until OGX is removed. Declare them for good: "
+                "add this providers list\n# under the inference section above "
+                "(create the section if there is none), replacing\n# any "
+                "********** with the ${env.*} reference you use; "
+                "native_override may then\n# drop its inference part.\n"
             )
             for line in inference_providers_snippet(derived).splitlines():
                 file.write(f"# {line}\n" if line else "#\n")

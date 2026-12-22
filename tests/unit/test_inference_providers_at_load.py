@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
+from ogx.core.stack import EnvVarError
 
 from configuration import AppConfig
 from models.config import OpenAIInferenceProviderEntry
@@ -70,6 +71,7 @@ def test_declared_providers_and_nothing_to_derive_return_the_same_object() -> No
     declared = {"providers": [{"type": "vllm", "config": {"base_url": "http://v"}}]}
     for config in (
         _unified([OPENAI], MODELS, inference=declared),
+        _unified([OPENAI], MODELS, inference={"providers": []}),
         {"ogx": {"url": "http://localhost:8321"}},
         {"ogx": {"use_as_library_client": True, "config": {"baseline": "default"}}},
         _unified([]),
@@ -139,11 +141,21 @@ def test_unset_variable_of_a_derived_provider_is_reported_with_its_origin(
     assert "OPENAI_API_KEY" in str(exc.value)
 
 
-def test_snippet_is_the_yaml_to_paste() -> None:
-    """The printed block parses back to the derived list under inference.providers."""
-    derived = derive_inference_providers(_unified([OPENAI], MODELS))
+def test_snippet_is_the_providers_list_with_secrets_redacted() -> None:
+    """The snippet is the providers list alone; a literal secret is masked, a reference kept."""
+    literal = dict(
+        OPENAI, config={"api_key": "sk-literal", "base_url": "https://api.example"}
+    )
+    derived = derive_inference_providers(
+        _unified([literal, dict(OPENAI, provider_id="other")])
+    )
     parsed = yaml.safe_load(inference_providers_snippet(derived))
-    assert parsed == {"inference": {"providers": derived}}
+    assert list(parsed) == ["providers"]
+    assert parsed["providers"][0]["config"]["api_key"] == "**********"
+    assert parsed["providers"][1]["config"]["api_key"] == "${env.OPENAI_API_KEY}"
+    assert (
+        derived[0]["config"]["api_key"] == "sk-literal"
+    )  # the runtime value is untouched
 
 
 def test_migration_tool_appends_the_block_as_a_comment(tmp_path: Path) -> None:
@@ -171,17 +183,35 @@ def test_migration_tool_appends_the_block_as_a_comment(tmp_path: Path) -> None:
     assert (
         "inference" not in loaded
     )  # the block is a comment, the file itself is unchanged
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line == "# providers:")
     commented = "\n".join(
         line[2:] if line.startswith("# ") else line[1:]
-        for line in text.splitlines()
+        for line in lines[start:]
         if line.startswith("#")
-        and not line.startswith("# Since")
-        and not line.startswith("# file")
-        and not line.startswith("# ERROR")
-        and not line.startswith("# by")
-        and not line.startswith("# (native")
     )
-    assert yaml.safe_load(commented)["inference"]["providers"][0]["id"] == "openai"
+    assert yaml.safe_load(commented)["providers"][0]["id"] == "openai"
+
+
+def test_an_unrelated_unset_variable_is_not_blamed_on_the_derivation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unset ${env.*} elsewhere in the file raises the plain EnvVarError."""
+    config = _unified([OPENAI], MODELS)
+    config.update(
+        {
+            "name": "migrated",
+            "service": {"host": "${env.LCS_TEST_UNSET_HOST}", "port": 8080},
+            "user_data_collection": {"feedback_enabled": False},
+            "mcp_servers": [],
+        }
+    )
+    path = tmp_path / "lightspeed-stack.yaml"
+    path.write_text(yaml.dump(config), encoding="utf-8")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
+    monkeypatch.delenv("LCS_TEST_UNSET_HOST", raising=False)
+    with pytest.raises(EnvVarError, match="LCS_TEST_UNSET_HOST"):
+        AppConfig().load_configuration(str(path))
 
 
 def test_a_converted_two_file_pair_gets_its_providers_derived(
