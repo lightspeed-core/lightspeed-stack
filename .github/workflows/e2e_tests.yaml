@@ -41,7 +41,7 @@ jobs:
           - name: shields
             tags: "not @skip and @cfg_shields"
           - name: other
-            tags: "not @skip and (@cfg_rh_identity or @cfg_negative or @cfg_byok_pdf or @cfg_compaction or @cfg_a2a or @cfg_quota)"
+            tags: "not @skip and (@cfg_rh_identity or @cfg_negative or @cfg_byok_pdf or @cfg_compaction or @cfg_a2a or @cfg_quota or @cfg_lift_and_shift)"
           # Legacy release/0.6 shards (@e2e_group_*); excluded on main.
           - name: group 1
             tags: "not @skip and @e2e_group_1"
@@ -77,7 +77,7 @@ jobs:
           - is_release_06: true
             shard:
               name: other
-              tags: "not @skip and (@cfg_rh_identity or @cfg_negative or @cfg_byok_pdf or @cfg_compaction or @cfg_a2a or @cfg_quota)"
+              tags: "not @skip and (@cfg_rh_identity or @cfg_negative or @cfg_byok_pdf or @cfg_compaction or @cfg_a2a or @cfg_quota or @cfg_lift_and_shift)"
           - is_release_06: false
             shard:
               name: group 1
