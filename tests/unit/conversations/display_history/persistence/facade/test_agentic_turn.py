@@ -5,9 +5,13 @@ from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.usage import RunUsage
+from pytest_mock import MockerFixture
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from conversations.display_history.persistence.facade import (
+    agentic_turn as agentic_turn_facade,
+)
 from conversations.display_history.persistence.facade.agentic_turn import (
     store_agentic_turn,
 )
@@ -61,3 +65,23 @@ def test_store_persists_projected_run(memory_engine: Engine) -> None:
     loaded = get_agentic_turn(TEST_CONVERSATION_ID, turn_number)
     assert loaded is not None
     assert loaded.status == "completed"
+
+
+@pytest.mark.usefixtures("patch_display_history_session")
+def test_store_passes_input_messages_to_projection(
+    memory_engine: Engine, mocker: MockerFixture
+) -> None:
+    """input_messages is forwarded to the projection for the turn's input."""
+    with Session(memory_engine) as session:
+        conversation_id, turn_number = seed_sample_conversation_and_turn(session)
+    project = mocker.spy(agentic_turn_facade, "project_agent_turn_summary")
+    run = _completed_run()
+    deps = AgentRunDeps()
+    input_messages = [ModelRequest(parts=[UserPromptPart(content="new question")])]
+
+    row = store_agentic_turn(
+        conversation_id, turn_number, run, deps, input_messages=input_messages
+    )
+
+    assert row is not None
+    project.assert_called_once_with(run, deps, input_messages=input_messages)

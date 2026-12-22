@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Final, Optional
 
 from pydantic_ai.exceptions import RunCancelled
-from pydantic_ai.messages import ModelResponse
+from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tools import DeferredToolRequests
 
@@ -35,6 +36,8 @@ _DEFAULT_FINISH_REASON_STATUS: Final[AgentTurnStatus] = "completed"
 def project_agent_turn_summary(
     run: AgentRunOutcome,
     deps: AgentRunDeps,
+    *,
+    input_messages: Sequence[ModelMessage] = (),
 ) -> Optional[AgentTurnSummary]:
     """Build persistence fields for one agentic turn row.
 
@@ -45,6 +48,10 @@ def project_agent_turn_summary(
     Args:
         run: Completed agent run or a cancelled run with message history.
         deps: Per-run collector updated by capabilities during the run.
+        input_messages: Messages that belong to this turn but were passed to
+            the run as message history, so ``run.new_messages()`` leaves them
+            out. AG-UI sends the user's new message this way. They are placed
+            before the run's new messages.
 
     Returns:
         Turn summary for storage, or None when the run has no run id.
@@ -53,7 +60,7 @@ def project_agent_turn_summary(
     if not run.run_id:
         return None
     input_items, output_items, run_documents = turn_items_from_messages(
-        run.new_messages()
+        [*input_messages, *run.new_messages()]
     )
     return AgentTurnSummary(
         status=_status_from_run(run),
