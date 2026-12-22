@@ -86,13 +86,15 @@ def test_redact_secrets_masks_a_literal_default_but_keeps_the_variable() -> None
 
 
 def test_redact_secrets_matches_markers_anywhere_but_token_only_as_a_word() -> None:
-    """sharedsecret and x_api_key_2 are secrets; max_tokens and tokensPerMinute are not."""
+    """sharedsecret, x_api_key_2 and ACCESSKEY are secrets; max_tokens is not."""
     override = {
         "max_tokens": "${env.MAX_TOKENS:=4096}",
         "tokens_per_minute": "100",
         "tokensPerMinute": "100",
         "sharedsecret": "literal",
         "x_api_key_2": "literal",
+        "ACCESSKEY": "literal",
+        "PRIVATEKEY": "literal",
         "apikey": "literal",
         "apiKey": "literal",
         "accessToken": "literal",
@@ -108,6 +110,8 @@ def test_redact_secrets_matches_markers_anywhere_but_token_only_as_a_word() -> N
         "tokensPerMinute": "100",
         "sharedsecret": REDACTED_VALUE,
         "x_api_key_2": REDACTED_VALUE,
+        "ACCESSKEY": REDACTED_VALUE,
+        "PRIVATEKEY": REDACTED_VALUE,
         "apikey": REDACTED_VALUE,
         "apiKey": REDACTED_VALUE,
         "accessToken": REDACTED_VALUE,

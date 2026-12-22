@@ -1227,10 +1227,11 @@ UnifiedInferenceProviderEntry = Annotated[
 
 # Key-name markers of values that must not appear in logs or API output when
 # ``native_override`` or a provider's ``extra`` carries them literally. A
-# marker matches anywhere in the key, case-insensitively, so
-# ``aws_secret_access_key``, ``client_secret`` and ``sharedsecret`` are
-# covered; ``token`` alone counts only as a whole word of the key, so
-# ``api_token`` and ``accessToken`` are covered and ``max_tokens`` is not.
+# marker matches anywhere in the key, case-insensitively and with the
+# separators ignored, so ``aws_secret_access_key``, ``client_secret``,
+# ``sharedsecret`` and ``ACCESSKEY`` are covered; ``token`` alone counts only
+# as a whole word of the key, so ``api_token`` and ``accessToken`` are
+# covered and ``max_tokens`` is not.
 SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "api_key",
     "apikey",
@@ -1250,10 +1251,16 @@ SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
 # ``token`` is a word of too many harmless keys (``max_tokens``,
 # ``tokens_per_minute``) to count anywhere: it counts only as a whole word
 # (words split at "_", "-", "." and camel-case boundaries). Every other
-# marker counts wherever it appears in the key.
+# marker counts wherever it appears in the key, compared with the separators
+# removed from both, so ``ACCESSKEY`` and ``private-key`` match ``access_key``
+# and ``private_key``.
 _WORD_ONLY_MARKERS: Final[frozenset[str]] = frozenset({"token"})
-_SECRET_SUBSTRING = re.compile(
-    "|".join(re.escape(m) for m in SECRET_KEY_MARKERS if m not in _WORD_ONLY_MARKERS)
+_SECRET_JOINED = re.compile(
+    "|".join(
+        re.escape(m.replace("_", ""))
+        for m in SECRET_KEY_MARKERS
+        if m not in _WORD_ONLY_MARKERS
+    )
 )
 _SECRET_WORD = re.compile(
     r"(?:^|_)(?:" + "|".join(re.escape(m) for m in _WORD_ONLY_MARKERS) + r")(?:$|_)"
@@ -1272,16 +1279,16 @@ def _is_secret_key(key: object) -> bool:
 
     The key is lower-cased with ``-``, ``.`` and camel-case boundaries turned
     into ``_``; a marker of :data:`SECRET_KEY_MARKERS` then matches anywhere
-    in it, except ``token``, which matches only as a whole word. So
-    ``accessToken``, ``api-key``, ``sharedsecret`` and
-    ``aws_secret_access_key`` match while ``max_tokens`` and
-    ``tokensPerMinute`` do not.
+    in it with the separators ignored, except ``token``, which matches only
+    as a whole word. So ``accessToken``, ``api-key``, ``ACCESSKEY``,
+    ``sharedsecret`` and ``aws_secret_access_key`` match while
+    ``max_tokens`` and ``tokensPerMinute`` do not.
     """
     if not isinstance(key, str):
         return False
     words = _CAMEL_BOUNDARY.sub("_", key).replace("-", "_").replace(".", "_").lower()
     return (
-        _SECRET_SUBSTRING.search(words) is not None
+        _SECRET_JOINED.search(words.replace("_", "")) is not None
         or _SECRET_WORD.search(words) is not None
     )
 
