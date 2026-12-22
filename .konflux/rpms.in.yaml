@@ -10,7 +10,6 @@ packages:
   ]
 upgradePackages:
   [
-    libbrotli,
   ]
 contentOrigin:
   repofiles: ["./redhat.repo"]
