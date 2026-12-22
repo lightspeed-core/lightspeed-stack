@@ -1265,7 +1265,10 @@ _SECRET_JOINED = re.compile(
 _SECRET_WORD = re.compile(
     r"(?:^|_)(?:" + "|".join(re.escape(m) for m in _WORD_ONLY_MARKERS) + r")(?:$|_)"
 )
-_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+# A camel-case boundary sits before an upper-case letter that follows a
+# lower-case letter or digit, and before the last letter of an acronym run
+# (``OpenAIToken`` splits into ``Open``, ``AI``, ``Token``).
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 REDACTED_VALUE: Final[str] = "**********"
 
@@ -1280,9 +1283,9 @@ def _is_secret_key(key: object) -> bool:
     The key is lower-cased with ``-``, ``.`` and camel-case boundaries turned
     into ``_``; a marker of :data:`SECRET_KEY_MARKERS` then matches anywhere
     in it with the separators ignored, except ``token``, which matches only
-    as a whole word. So ``accessToken``, ``api-key``, ``ACCESSKEY``,
-    ``sharedsecret`` and ``aws_secret_access_key`` match while
-    ``max_tokens`` and ``tokensPerMinute`` do not.
+    as a whole word. So ``accessToken``, ``OpenAIToken``, ``api-key``,
+    ``ACCESSKEY``, ``sharedsecret`` and ``aws_secret_access_key`` match
+    while ``max_tokens`` and ``tokensPerMinute`` do not.
     """
     if not isinstance(key, str):
         return False
