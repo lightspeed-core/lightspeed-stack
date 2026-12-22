@@ -99,6 +99,7 @@ authorization:
 | `admin` | Full administrative access | All endpoints |
 | `query` | Submit queries | `/v1/query` |
 | `streaming_query` | Submit streaming queries | `/v1/streaming_query` |
+| `agui` | Run agents over the AG-UI protocol | `/v1/agui` |
 | `info` | Access service info | `/`, `/info`, `/readiness`, `/liveness` |
 | `get_config` | View configuration | `/v1/config`, `/v1/saved-prompts/config` |
 | `get_models` | List available models | `/models` |
