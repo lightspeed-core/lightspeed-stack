@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 import pytest
 from fastapi import HTTPException
+from pydantic import AnyUrl
 from pydantic_ai import AgentRunError, AgentRunResultEvent
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import (
@@ -29,7 +30,7 @@ from pytest_mock import MockerFixture
 
 from constants import DEFAULT_REFUSAL_RESPONSE, MEDIA_TYPE_JSON, MEDIA_TYPE_TEXT
 from models.common.agents import AgentRunDeps, AgentTurnAccumulator
-from models.common.turn_summary import TurnSummary
+from models.common.turn_summary import ReferencedDocument, TurnSummary
 from query.projector import QueryEventStream
 from utils.tiered_compaction import CompactionStartedEvent
 from utils.token_counter import TokenCounter
@@ -503,6 +504,41 @@ async def test_success_end_carries_context_quotas_and_usage(
     assert end_body["context_status"] == "compacted"
     assert end_body["input_tokens"] == 3
     assert end_body["output_tokens"] == 2
+    assert end_body["referenced_documents"] == []
+
+
+@pytest.mark.usefixtures("patch_usage")
+@pytest.mark.asyncio
+async def test_success_end_includes_run_dependency_citations(
+    mocker: MockerFixture,
+) -> None:
+    """Citations collected during the run are sent on the end event."""
+    stream = _stream()
+    shared = ReferencedDocument(
+        doc_title="OpenShift Docs",
+        doc_url=AnyUrl("https://docs.example.com/page"),
+    )
+    tool_only = ReferencedDocument(doc_title="Tool Doc")
+    stream.run_deps.referenced_documents.append(shared)
+    stream.state.turn_summary.referenced_documents.extend([shared, tool_only])
+    events = _parsed(
+        await _project(
+            stream,
+            [AgentRunResultEvent(result=_run_result(mocker, content="Hi"))],
+        )
+    )
+    cited = _events_named(events, "end")[0]["data"]["referenced_documents"]
+    assert [(doc["doc_title"], doc["doc_url"]) for doc in cited] == [
+        ("OpenShift Docs", "https://docs.example.com/page"),
+        ("Tool Doc", None),
+    ]
+    assert [
+        (doc.doc_title, str(doc.doc_url) if doc.doc_url else None)
+        for doc in stream.state.turn_summary.referenced_documents
+    ] == [
+        ("OpenShift Docs", "https://docs.example.com/page"),
+        ("Tool Doc", None),
+    ]
 
 
 @pytest.mark.usefixtures("patch_usage")

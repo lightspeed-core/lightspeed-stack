@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from dataclasses import asdict
 from typing import Any, Optional
-from urllib.parse import urlparse
 
-from pydantic import AnyUrl, ValidationError
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import (
     ModelRequest,
@@ -23,8 +20,6 @@ from constants import DEFAULT_RAG_TOOL
 from knowledge.types import KnowledgeMatch
 from models.common.agents import AgentRunDeps, AgentTurnAccumulator
 from models.common.turn_summary import (
-    RAGChunk,
-    ReferencedDocument,
     ToolCallSummary,
     ToolResultSummary,
     TurnSummary,
@@ -36,17 +31,9 @@ from responses.projector.classify import (
 )
 from utils.agents.query import extract_agent_token_usage
 from utils.referenced_documents import deduplicate_referenced_documents
-from utils.responses import resolve_source_for_result
 
 type AgentRunOutcome = AgentRunResult[Any] | RunCancelled
 
-_KNOWLEDGE_URL_KEYS: tuple[str, ...] = (
-    "doc_url",
-    "docs_url",
-    "url",
-    "link",
-    "reference_url",
-)
 _OUTCOME_STATUS: dict[str, str] = {
     "success": "success",
     "failed": "failure",
@@ -203,9 +190,6 @@ def summarize_tool_result(
     kind, _label = classify_tool(part.tool_name)
     status = _OUTCOME_STATUS.get(part.outcome, part.outcome)
     if kind is ProjectedToolKind.FILE_SEARCH:
-        rag_chunks, referenced_documents = _knowledge_artifacts(state, part)
-        state.turn_summary.rag_chunks.extend(rag_chunks)
-        state.turn_summary.referenced_documents.extend(referenced_documents)
         result_type = "file_search_call"
         content = _knowledge_result_content(part)
     elif kind is ProjectedToolKind.MCP:
@@ -231,102 +215,9 @@ def _knowledge_result_content(part: ToolReturnPart) -> str:
     return json.dumps([asdict(match) for match in matches])
 
 
-def _knowledge_artifacts(
-    state: AgentTurnAccumulator, part: ToolReturnPart
-) -> tuple[list[RAGChunk], list[ReferencedDocument]]:
-    """Build RAG chunks and citations from a search_knowledge return."""
-    chunks: list[RAGChunk] = []
-    documents: list[ReferencedDocument] = []
-    for match in _knowledge_matches(part):
-        if not match.content:
-            continue
-        source = _knowledge_source(
-            match,
-            state.vector_store_ids,
-            state.rag_id_mapping,
-        )
-        chunks.append(
-            RAGChunk(
-                content=match.content,
-                source=source,
-                score=match.score,
-                attributes=dict(match.metadata) or None,
-            )
-        )
-        document = _citation_from_match(match, source)
-        if document is None:
-            continue
-        key = (str(document.doc_url or ""), document.doc_title or "")
-        if key in state.seen_docs:
-            continue
-        state.seen_docs.add(key)
-        documents.append(document)
-    return chunks, documents
-
-
 def _knowledge_matches(part: ToolReturnPart) -> list[KnowledgeMatch]:
     """Return knowledge matches stored on a search_knowledge tool return."""
     content = part.content
     if not isinstance(content, list):
         return []
     return [item for item in content if isinstance(item, KnowledgeMatch)]
-
-
-def _knowledge_source(
-    match: KnowledgeMatch,
-    vector_store_ids: list[str],
-    rag_id_mapping: dict[str, str],
-) -> Optional[str]:
-    """Resolve the user-facing source label for a knowledge match."""
-    metadata = match.metadata
-    source = metadata.get("knowledge_source")
-    if isinstance(source, str) and source:
-        return source
-    return resolve_source_for_result(dict(metadata), vector_store_ids, rag_id_mapping)
-
-
-def _citation_from_match(
-    match: KnowledgeMatch, source: Optional[str]
-) -> Optional[ReferencedDocument]:
-    """Build a referenced document from a knowledge match."""
-    metadata = match.metadata
-    title = _metadata_str(metadata, "title")
-    doc_url = _url_from_match(match)
-    if not title and doc_url is None:
-        return None
-    return ReferencedDocument(
-        doc_title=title,
-        doc_url=doc_url,
-        source=source,
-        document_id=_metadata_str(metadata, "document_id")
-        or _metadata_str(metadata, "doc_id"),
-    )
-
-
-def _url_from_match(match: KnowledgeMatch) -> Optional[AnyUrl]:
-    """Return a citation URL from a match source or metadata."""
-    if parsed := _parse_url(match.source):
-        return parsed
-    for key in _KNOWLEDGE_URL_KEYS:
-        if parsed := _parse_url(_metadata_str(match.metadata, key)):
-            return parsed
-    return None
-
-
-def _metadata_str(metadata: Mapping[str, object], key: str) -> Optional[str]:
-    """Return a non-empty string metadata value."""
-    value = metadata.get(key)
-    return value if isinstance(value, str) and value else None
-
-
-def _parse_url(value: Optional[str]) -> Optional[AnyUrl]:
-    """Parse an absolute URI, ignoring values that are not URLs."""
-    if not value:
-        return None
-    parsed = urlparse(value)
-    if not parsed.scheme or not parsed.netloc:
-        return None
-    try:
-        return AnyUrl(value)
-    except ValidationError:
-        return None

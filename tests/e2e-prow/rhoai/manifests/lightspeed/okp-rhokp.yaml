@@ -1,5 +1,21 @@
 # In-cluster OKP (RHOKP) for Konflux e2e (@cfg_okp).
 # LCS uses RH_SERVER_OKP=http://okp-service-svc:8080 and reaches /mcp for RAG.
+#
+# The image's httpd conf (mimir.conf, RHOKP-270) sets "Timeout 10". /mcp is
+# ProxyPass'd to 127.0.0.1:3001 with no ProxyTimeout of its own, so that 10s
+# limit applies to MCP search. Hybrid search does not finish in 10s; httpd
+# returns 502 and LCS drops the source. zz-mcp-timeout.conf raises the proxy
+# wait without changing the image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: okp-httpd-mcp-timeout
+data:
+  zz-mcp-timeout.conf: |
+    # Parsed after mimir.conf. ProxyTimeout overrides the server Timeout for
+    # reverse-proxied requests, including /mcp.
+    ProxyTimeout 120
+---
 apiVersion: v1
 kind: Pod
 metadata:
@@ -51,6 +67,15 @@ spec:
         limits:
           memory: "2Gi"
           cpu: "1000m"
+      volumeMounts:
+        - name: httpd-mcp-timeout
+          mountPath: /etc/httpd/conf.d/zz-mcp-timeout.conf
+          subPath: zz-mcp-timeout.conf
+          readOnly: true
+  volumes:
+    - name: httpd-mcp-timeout
+      configMap:
+        name: okp-httpd-mcp-timeout
 ---
 apiVersion: v1
 kind: Service
