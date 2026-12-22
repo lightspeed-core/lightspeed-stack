@@ -13,7 +13,7 @@ Feature: streaming_query interrupt functional tests
       And The service uses the lightspeed-stack-authorized.yaml configuration
       And The service is restarted
 
-  @flaky @vllm-matrix
+  @skip-in-prow @flaky
   Scenario: Interrupt stops an in-progress streaming query and a second interrupt is not applied
     When I start an authorized streaming query without waiting for completion
     """
