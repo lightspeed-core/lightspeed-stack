@@ -46,7 +46,7 @@ Steps for /models endpoint.
 
 ## [okp_rag.py](okp_rag.py)
 
-Step definitions for OKP(Solr) RAG retrieval tests.
+Step definitions for OKP RAG retrieval tests.
 
 ## [opentelemetry.py](opentelemetry.py)
 
