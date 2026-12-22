@@ -6,7 +6,7 @@ import dataclasses
 from abc import abstractmethod
 from collections.abc import AsyncIterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Optional
 
 from pydantic_ai import RunContext
 from pydantic_ai._agent_graph import GraphAgentState
@@ -29,7 +29,7 @@ from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tools import AgentDepsT, ToolDefinition
 
 from safety.exceptions import OutputBlocked, ToolBlocked
-from safety.types import GuardrailResult, OutputState
+from safety.types import GuardPoint, GuardrailResult, OutputState
 from safety.utils import (
     extract_latest_message_text,
     replace_latest_message,
@@ -41,7 +41,7 @@ from safety.utils import (
 class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
     """Interface for safety/moderation that can be called directly."""
 
-    type: Sequence[Literal["input", "output", "tool"]]
+    type: Sequence[GuardPoint]
     """Which points in the agent run this capability screens.
 
     - `'input'`: the user's prompt, via `wrap_model_request`.
@@ -58,8 +58,17 @@ class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
     """
 
     @abstractmethod
-    async def evaluate(self, prompt: str) -> GuardrailResult:
-        """Evaluate safety on the given prompt text."""
+    async def evaluate(
+        self, prompt: str, *, point: Optional[GuardPoint] = None
+    ) -> GuardrailResult:
+        """Evaluate safety on the given prompt text.
+
+        Parameters:
+            prompt: Text to screen.
+            point: Guard point calling this check. ``None`` when the caller
+                is not one of the input, output, or tool hooks.
+
+        """
 
     async def on_run_error(
         self,
@@ -119,7 +128,7 @@ class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
         """
         result = await handler()
         if "output" in self.type:
-            verdict = await self.evaluate(result.output)
+            verdict = await self.evaluate(result.output, point="output")
             match verdict.action:
                 case "allow":
                     return result
@@ -147,7 +156,7 @@ class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
 
         async def release(state: OutputState) -> list[AgentStreamEvent]:
             text, events = state.flush()
-            result = await self.evaluate(text)
+            result = await self.evaluate(text, point="output")
             match result.action:
                 case "allow":
                     return events
@@ -220,7 +229,7 @@ class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
         _ = ctx, call, tool_def, args
         if "tool" not in self.type:
             return result
-        verdict = await self.evaluate(tool_result_to_str(result))
+        verdict = await self.evaluate(tool_result_to_str(result), point="tool")
         match verdict.action:
             case "allow":
                 return result
@@ -242,7 +251,7 @@ class AbstractSafetyCapability(AbstractCapability[AgentDepsT]):
         if "input" in self.type:
             prompt = extract_latest_message_text(request_context.messages)
             result = (
-                await self.evaluate(prompt)
+                await self.evaluate(prompt, point="input")
                 if prompt is not None
                 else GuardrailResult.allow()
             )

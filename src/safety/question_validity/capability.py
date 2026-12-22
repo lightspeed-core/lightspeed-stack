@@ -11,7 +11,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Optional
+from typing import Optional
 
 from pydantic_ai import RunContext
 from pydantic_ai.exceptions import UserError
@@ -19,7 +19,8 @@ from pydantic_ai.messages import ModelRequest, SystemPromptPart, UserPromptPart
 from pydantic_ai.models import Model, ModelRequestParameters
 from pydantic_ai.tools import AgentDepsT
 
-from safety.base import AbstractSafetyCapability, GuardrailResult
+from safety.base import AbstractSafetyCapability
+from safety.types import GuardPoint, GuardrailResult
 
 DEFAULT_INVALID_QUESTION_RESPONSE = (
     "I can only answer questions related to my configured area of expertise. "
@@ -44,9 +45,7 @@ class QuestionValidityCapability(AbstractSafetyCapability[AgentDepsT]):
     :meth:`evaluate` directly for a standalone check.
     """
 
-    type: Sequence[Literal["input", "output", "tool"]] = field(
-        default_factory=lambda: ["input"]
-    )
+    type: Sequence[GuardPoint] = field(default_factory=lambda: ["input"])
     """Fixed to `'input'`: this capability only ever classifies the user's prompt, never
     streamed model output."""
 
@@ -94,13 +93,17 @@ class QuestionValidityCapability(AbstractSafetyCapability[AgentDepsT]):
             )
         return dataclasses.replace(self, model=ctx.model)
 
-    async def evaluate(self, prompt: str) -> GuardrailResult:
+    async def evaluate(
+        self, prompt: str, *, point: Optional[GuardPoint] = None
+    ) -> GuardrailResult:
         """Classify `prompt` with a direct, tool-free request to `model` and return the verdict.
 
         Calls `model.request` directly instead of running an `Agent`: classification needs no
         tools, output schema, or agent-graph machinery around it, just the one request/response
-        pair, so going through `Agent` would only add overhead this doesn't use.
+        pair, so going through `Agent` would only add overhead this doesn't use. ``point`` is
+        unused; this capability only classifies the user prompt.
         """
+        _ = point
         if self.model is None:
             raise UserError(
                 "QuestionValidityCapability has no `model` to classify with. Pass `model=` "

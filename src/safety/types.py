@@ -13,6 +13,9 @@ from pydantic_ai import (
     TextPartDelta,
 )
 
+# Where a safety capability screens text: the user prompt, model output, or a tool result.
+type GuardPoint = Literal["input", "output", "tool"]
+
 
 @dataclass
 class OutputState:

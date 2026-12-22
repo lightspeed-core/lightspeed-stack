@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Optional
 
 import pytest
 from pydantic_ai import AgentRunResult
@@ -26,10 +26,8 @@ from pydantic_ai.tools import ToolDefinition
 
 from safety.base import AbstractSafetyCapability
 from safety.exceptions import OutputBlocked, ToolBlocked
-from safety.types import GuardrailResult
+from safety.types import GuardPoint, GuardrailResult
 from tests.unit.safety.helpers import request_context, run_context
-
-_GuardPoint = Literal["input", "output", "tool"]
 
 
 @dataclass
@@ -40,8 +38,11 @@ class ScriptedGuard(AbstractSafetyCapability[Any]):
     seen: list[str] = field(default_factory=list)
     before_verdict: Callable[[], None] | None = None
 
-    async def evaluate(self, prompt: str) -> GuardrailResult:
+    async def evaluate(
+        self, prompt: str, *, point: Optional[GuardPoint] = None
+    ) -> GuardrailResult:
         """Record `prompt` and return the next queued verdict."""
+        _ = point
         self.seen.append(prompt)
         if self.before_verdict is not None:
             self.before_verdict()
@@ -51,7 +52,7 @@ class ScriptedGuard(AbstractSafetyCapability[Any]):
 
 
 def _guard(
-    guard_type: Sequence[_GuardPoint],
+    guard_type: Sequence[GuardPoint],
     *verdicts: GuardrailResult,
     check_tokens: int = 50,
     before_verdict: Callable[[], None] | None = None,

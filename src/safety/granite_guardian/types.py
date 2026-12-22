@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+
+from safety.types import GuardPoint
 
 DEFAULT_VIOLATION_MESSAGE = "I can't help with that."
 """Fallback `Risk.violation_message` when a risk doesn't set its own. Deliberately generic --
@@ -14,7 +15,7 @@ risk apart in the response should set their own per-risk message instead."""
 class Risk:
     """Plain description of one Granite Guardian risk.
 
-    Used by :class:`GraniteGuardian` to build a :class:`GraniteGuardianType`. Not a pydantic
+    Used by :class:`GraniteGuardian`. Not a pydantic
     model: keeping this a plain dataclass means constructing a `GraniteGuardian`
     doesn't require going through YAML config at all. `GraniteGuardianConfig.risks` uses this
     type directly (pydantic validates dicts onto stdlib dataclasses like any other field type),
@@ -40,6 +41,6 @@ class Risk:
     """Whether to prompt Granite Guardian to reason before scoring (`<think>` block) rather
     than score immediately. Slower but can improve accuracy on subtler risks."""
 
-    type: Sequence[Literal["input", "output", "tool"]] = field(default_factory=list)
+    type: Sequence[GuardPoint] = field(default_factory=list)
     """Which guardrail points this risk applies to. See
     `AbstractSafetyCapability.type`."""

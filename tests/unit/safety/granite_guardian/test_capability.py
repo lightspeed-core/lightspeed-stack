@@ -19,7 +19,7 @@ from pydantic_ai.tools import ToolDefinition
 from pytest_mock import MockerFixture
 
 from safety.exceptions import ToolBlocked
-from safety.granite_guardian.capability import GraniteGuardian, GraniteGuardianType
+from safety.granite_guardian.capability import GraniteGuardian
 from safety.granite_guardian.types import DEFAULT_VIOLATION_MESSAGE, Risk
 from safety.types import GuardrailResult
 from tests.unit.safety.helpers import request_context, run_context
@@ -80,8 +80,8 @@ def _patch_request(
     )
 
 
-class TestGraniteGuardianTypeEvaluate:
-    """Tests for GraniteGuardianType.evaluate."""
+class TestGraniteGuardianEvaluate:
+    """Tests for GraniteGuardian.evaluate."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -102,10 +102,9 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that the risk threshold decides allow and block."""
         _patch_request(mocker, {"logprobs": _score_logprobs(risky)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[_risk(threshold=threshold)],
             model=mocker.Mock(),
-            type=["input"],
         )
 
         assert await capability.evaluate("hello") == expected
@@ -116,7 +115,7 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that a risk without its own message uses the generic one."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[
                 Risk(
                     name="harm",
@@ -126,7 +125,6 @@ class TestGraniteGuardianTypeEvaluate:
                 )
             ],
             model=mocker.Mock(),
-            type=["input"],
         )
 
         result = await capability.evaluate("hello")
@@ -151,10 +149,9 @@ class TestGraniteGuardianTypeEvaluate:
         """Test that the check asks Granite Guardian to score this risk."""
         model = mocker.Mock()
         mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.1)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[_risk(criteria="harmful content", enable_thinking=think)],
             model=model,
-            type=["input"],
         )
 
         await capability.evaluate("the prompt")
@@ -185,9 +182,7 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that a response without provider details is an error."""
         _patch_request(mocker, details)
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
 
         with pytest.raises(UnexpectedModelBehavior, match="No provider_details"):
             await capability.evaluate("hello")
@@ -204,9 +199,7 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that provider details without usable logprobs are an error."""
         _patch_request(mocker, details)
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
 
         with pytest.raises(UnexpectedModelBehavior, match="No logprobs"):
             await capability.evaluate("hello")
@@ -227,9 +220,7 @@ class TestGraniteGuardianTypeEvaluate:
                 ]
             },
         )
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
 
         with pytest.raises(UnexpectedModelBehavior, match="did not generate"):
             await capability.evaluate("hello")
@@ -242,9 +233,7 @@ class TestGraniteGuardianTypeEvaluate:
             new_callable=mocker.AsyncMock,
             side_effect=RuntimeError("down"),
         )
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
 
         with pytest.raises(RuntimeError, match="down"):
             await capability.evaluate("hello")
@@ -255,7 +244,7 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that a guard point with no risks allows and does not call the model."""
         mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(risks=[], model=mocker.Mock(), type=["input"])
+        capability = GraniteGuardian(risks=[], model=mocker.Mock())
 
         assert await capability.evaluate("hello") == GuardrailResult.allow()
         mock_request.assert_not_awaited()
@@ -264,13 +253,12 @@ class TestGraniteGuardianTypeEvaluate:
     async def test_allows_when_every_risk_is_safe(self, mocker: MockerFixture) -> None:
         """Test that several safe risks collapse to one allow."""
         mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.1)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[
                 _risk(name="harm", criteria="harmful content"),
                 _risk(name="jailbreak", criteria="prompt injection"),
             ],
             model=mocker.Mock(),
-            type=["input"],
         )
 
         assert await capability.evaluate("hello") == GuardrailResult.allow()
@@ -290,7 +278,7 @@ class TestGraniteGuardianTypeEvaluate:
                 _response({"logprobs": _score_logprobs(0.9)}),
             ],
         )
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[
                 _risk(
                     name="harm",
@@ -305,7 +293,6 @@ class TestGraniteGuardianTypeEvaluate:
                 ),
             ],
             model=model,
-            type=["input"],
         )
 
         assert await capability.evaluate("hello") == GuardrailResult.block(
@@ -333,13 +320,12 @@ class TestGraniteGuardianTypeEvaluate:
     ) -> None:
         """Test that every blocking risk contributes its message, in list order."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[
                 _risk(name="harm", violation_message="Harm."),
                 _risk(name="jailbreak", violation_message="Jailbreak."),
             ],
             model=mocker.Mock(),
-            type=["input"],
         )
 
         assert await capability.evaluate("hello") == GuardrailResult.block(
@@ -347,80 +333,71 @@ class TestGraniteGuardianTypeEvaluate:
         )
 
 
-class TestGraniteGuardian:
-    """Tests for GraniteGuardian construction."""
+class TestGraniteGuardianPoints:
+    """Tests for scoring only the risks that apply to a guard point."""
 
-    def test_groups_risks_by_guard_point(self, mocker: MockerFixture) -> None:
-        """Test that each guard point becomes one child sharing the model."""
+    def test_type_follows_the_risks(self, mocker: MockerFixture) -> None:
+        """Test that the shield registers only the guard points its risks name."""
         model = mocker.Mock()
-        harm = _risk(name="harm", criteria="harmful", type=["input"])
-        jailbreak = _risk(
-            name="jailbreak",
-            criteria="injection",
-            type=["output", "tool"],
-            enable_thinking=True,
-        )
-        guardian = GraniteGuardian(  # pylint: disable=unexpected-keyword-arg
-            risks=[harm, jailbreak],
+        input_only = GraniteGuardian(risks=[_risk(name="harm")], model=model)
+        mixed = GraniteGuardian(
+            risks=[
+                _risk(name="harm", type=["tool", "input"]),
+                _risk(name="jailbreak", type=["output"]),
+            ],
             model=model,
-            check_tokens=7,
-            id="shield",
         )
+        empty = GraniteGuardian(risks=[], model=model)
 
-        assert [capability.id for capability in guardian.capabilities] == [
-            "shield.input",
-            "shield.output",
-            "shield.tool",
-        ]
-        by_id = {capability.id: capability for capability in guardian.capabilities}
-        for capability in by_id.values():
-            assert isinstance(capability, GraniteGuardianType)
-            assert capability.model is model
-            assert capability.check_tokens == 7
+        assert list(input_only.type) == ["input"]
+        assert list(mixed.type) == ["tool", "input", "output"]
+        assert not empty.type
+        assert empty.check_tokens == 50
 
-        assert by_id["shield.input"].type == ["input"]
-        assert by_id["shield.input"].risks == [harm]
-        assert by_id["shield.output"].type == ["output"]
-        assert by_id["shield.output"].risks == [jailbreak]
-        assert by_id["shield.tool"].type == ["tool"]
-        assert by_id["shield.tool"].risks == [jailbreak]
-        assert by_id["shield.tool"].risks[0].enable_thinking is True
-
-    def test_omitted_id_uses_the_guard_point(self, mocker: MockerFixture) -> None:
-        """Test that a shield without an id names each child after its guard point."""
-        guardian = GraniteGuardian(risks=[_risk(name="harm")], model=mocker.Mock())
-
-        assert [capability.id for capability in guardian.capabilities] == [
-            "input",
-            "output",
-            "tool",
-        ]
-
-    def test_empty_risks_still_build_a_child_per_guard_point(
+    @pytest.mark.asyncio
+    async def test_scores_only_the_risks_for_the_point(
         self, mocker: MockerFixture
     ) -> None:
-        """Test that a shield with no risks still has one child per guard point."""
-        guardian = GraniteGuardian(risks=[], model=mocker.Mock())
+        """Test that a guard point does not send risks aimed at other points."""
+        mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.1)})
+        guardian = GraniteGuardian(
+            risks=[
+                _risk(name="harm", criteria="harmful"),
+                _risk(
+                    name="jailbreak",
+                    criteria="injection",
+                    type=["output", "tool"],
+                    enable_thinking=True,
+                ),
+            ],
+            model=mocker.Mock(),
+        )
 
-        assert [capability.id for capability in guardian.capabilities] == [
-            "input",
-            "output",
-            "tool",
-        ]
-        assert all(capability.risks == [] for capability in guardian.capabilities)
-        assert guardian.check_tokens == 50
+        assert (
+            await guardian.evaluate("hello", point="input") == GuardrailResult.allow()
+        )
+        assert await guardian.evaluate("hello", point="tool") == GuardrailResult.allow()
+
+        assert mock_request.await_count == 2
+        input_call, tool_call = (
+            call.kwargs["messages"][0] for call in mock_request.await_args_list
+        )
+        assert input_call.instructions is not None
+        assert "### Criteria: harmful" in input_call.instructions
+        assert "<guardian><no-think>" in input_call.instructions
+        assert tool_call.instructions is not None
+        assert "### Criteria: injection" in tool_call.instructions
+        assert "<guardian><think>" in tool_call.instructions
 
 
-class TestGraniteGuardianTypeHooks:
-    """Tests for a Granite Guardian group wired through the safety hooks."""
+class TestGraniteGuardianHooks:
+    """Tests for Granite Guardian wired through the safety hooks."""
 
     @pytest.mark.asyncio
     async def test_safe_input_reaches_the_handler(self, mocker: MockerFixture) -> None:
         """Test that a safe prompt is forwarded to the model request."""
         mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.1)})
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
         messages: list[ModelMessage] = [
             ModelRequest(parts=[UserPromptPart(content="How do I restart a node?")])
         ]
@@ -451,9 +428,7 @@ class TestGraniteGuardianTypeHooks:
     ) -> None:
         """Test that an unsafe prompt is replaced by the violation message."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
-            risks=[_risk()], model=mocker.Mock(), type=["input"]
-        )
+        capability = GraniteGuardian(risks=[_risk()], model=mocker.Mock())
         messages: list[ModelMessage] = [
             ModelRequest(parts=[UserPromptPart(content="do harm")])
         ]
@@ -482,13 +457,12 @@ class TestGraniteGuardianTypeHooks:
     ) -> None:
         """Test that several blocking risks become one skipped model request."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[
                 _risk(name="harm", violation_message="Harm."),
                 _risk(name="jailbreak", violation_message="Jailbreak."),
             ],
             model=mocker.Mock(),
-            type=["input"],
         )
 
         messages: list[ModelMessage] = [
@@ -512,10 +486,9 @@ class TestGraniteGuardianTypeHooks:
     ) -> None:
         """Test that an unsafe final answer is replaced by the violation message."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[_risk(type=["output"])],
             model=mocker.Mock(),
-            type=["output"],
         )
         result = AgentRunResult(output="harmful answer")
 
@@ -531,10 +504,9 @@ class TestGraniteGuardianTypeHooks:
     async def test_unsafe_tool_result_raises(self, mocker: MockerFixture) -> None:
         """Test that an unsafe tool result aborts the run."""
         _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[_risk(type=["tool"])],
             model=mocker.Mock(),
-            type=["tool"],
         )
 
         with pytest.raises(ToolBlocked) as exc_info:
@@ -554,10 +526,9 @@ class TestGraniteGuardianTypeHooks:
     ) -> None:
         """Test that an output group does not classify the user prompt."""
         mock_request = _patch_request(mocker, {"logprobs": _score_logprobs(0.9)})
-        capability = GraniteGuardianType(
+        capability = GraniteGuardian(
             risks=[_risk(type=["output"])],
             model=mocker.Mock(),
-            type=["output"],
         )
         messages: list[ModelMessage] = [
             ModelRequest(parts=[UserPromptPart(content="hello")])
