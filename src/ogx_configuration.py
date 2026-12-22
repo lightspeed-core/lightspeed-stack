@@ -27,7 +27,7 @@ from typing import Any, Final, Optional
 from urllib.parse import urljoin
 
 import yaml
-from ogx.core.stack import replace_env_vars
+from ogx.core.stack import EnvVarError, replace_env_vars
 from pydantic import SecretStr
 
 import constants
@@ -1878,7 +1878,9 @@ INFERENCE_CONFIG_KEYS: Final[dict[str, dict[str, str]]] = {
 }
 
 _MODEL_TYPES: Final[frozenset[str]] = frozenset({"llm", "embedding", "rerank"})
-_CONDITIONAL_ID = re.compile(r"^\$\{env\.[A-Za-z_][A-Za-z0-9_]*:\+([a-z0-9_-]+)\}$")
+_CONDITIONAL_ID = re.compile(
+    r"^\$\{env\.(?P<var>[A-Za-z_][A-Za-z0-9_]*):\+(?P<id>[a-z0-9_-]+)\}$"
+)
 _PROVIDER_ID = re.compile(r"^[a-z0-9_-]+$")
 
 
@@ -1962,13 +1964,41 @@ def ogx_inference_sources(
 
 
 def _inference_provider_id(raw: Any) -> Optional[str]:
-    """Return a usable high-level provider id for an OGX provider_id, or None."""
+    """Return a usable high-level provider id for an OGX provider_id, or None.
+
+    The ``${env.VAR:+id}`` idiom gates a provider on an environment variable:
+    OGX drops the provider when the variable is unset, so the derivation does
+    the same and returns None; when it is set the fixed id is returned.
+    """
     if not isinstance(raw, str):
         return None
     conditional = _CONDITIONAL_ID.match(raw)
     if conditional:
-        return conditional.group(1)
+        return (
+            conditional.group("id")
+            if os.environ.get(conditional.group("var"))
+            else None
+        )
     return raw if _PROVIDER_ID.match(raw) else None
+
+
+def _resolved_names(names: list[Any]) -> set[str]:
+    """Return the string entries of an OGX allow-list with ``${env.*}`` references resolved.
+
+    An entry whose variable is unset and has no default is left out: it names
+    nothing until the variable is set.
+    """
+    resolved: set[str] = set()
+    for name in names:
+        if not isinstance(name, str) or not name:
+            continue
+        try:
+            value = replace_env_vars(name)
+        except EnvVarError:
+            continue
+        if isinstance(value, str) and value:
+            resolved.add(value)
+    return resolved
 
 
 def _derive_allowed_models(
@@ -2001,29 +2031,25 @@ def _derive_allowed_models(
         if isinstance(window, int) and not isinstance(window, bool) and window > 0:
             entry["metadata"] = {"context_window": window}
         allowed.append(entry)
-    names = (
-        {name for name in ogx_allowed if isinstance(name, str) and name}
-        if isinstance(ogx_allowed, list)
-        else None
-    )
-    if names and allowed:
-        # The OGX provider's allowed_models narrows what the registered
-        # models may offer; keep that restriction, matching either the local
-        # name or the backend id of each registered model.
-        narrowed = [
-            entry
-            for entry in allowed
-            if entry["name"] in names or entry["provider_model_id"] in names
-        ]
-        if narrowed:
-            return narrowed
-    if not allowed and names:
-        for name in names:
-            if name not in seen:
-                seen.add(name)
-                allowed.append({"name": name, "provider_model_id": name})
-        allowed.sort(key=lambda entry: str(entry["name"]))
-    return allowed
+    if not isinstance(ogx_allowed, list):
+        return allowed
+    names = _resolved_names(ogx_allowed)
+    if not names:
+        return allowed
+    from_list = [{"name": name, "provider_model_id": name} for name in sorted(names)]
+    if not allowed:
+        return from_list
+    # The OGX provider's allowed_models narrows what the registered models may
+    # offer: a registered model stays when its name or backend id is listed
+    # (compared after ${env.*} resolution, as OGX compares them). A list that
+    # matches nothing registered is still the restriction, so the list itself
+    # becomes the catalog, as when nothing is registered.
+    narrowed = [
+        entry
+        for entry in allowed
+        if entry["name"] in names or entry["provider_model_id"] in names
+    ]
+    return narrowed or from_list
 
 
 def _derive_one_provider(

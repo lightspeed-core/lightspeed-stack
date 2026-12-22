@@ -1250,10 +1250,9 @@ SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
 # or "."), so ``max_tokens`` is not a secret while ``api_token`` and
 # ``aws_secret_access_key`` are.
 _SECRET_KEY = re.compile(
-    r"(?:^|[_.\-])(?:"
-    + "|".join(re.escape(m) for m in SECRET_KEY_MARKERS)
-    + r")(?:$|[_.\-])"
+    r"(?:^|_)(?:" + "|".join(re.escape(m) for m in SECRET_KEY_MARKERS) + r")(?:$|_)"
 )
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
 REDACTED_VALUE: Final[str] = "**********"
 
@@ -1263,8 +1262,16 @@ _ENV_REFERENCE = re.compile(
 
 
 def _is_secret_key(key: object) -> bool:
-    """Return whether a mapping key names a value to redact, by whole word of the key."""
-    return isinstance(key, str) and _SECRET_KEY.search(key.lower()) is not None
+    """Return whether a mapping key names a value to redact, by whole word of the key.
+
+    Words are split at ``_``, ``-``, ``.`` and camel-case boundaries, so
+    ``accessToken``, ``api-key`` and ``aws_secret_access_key`` match while
+    ``max_tokens`` and ``tokensPerMinute`` do not.
+    """
+    if not isinstance(key, str):
+        return False
+    words = _CAMEL_BOUNDARY.sub("_", key).replace("-", "_").replace(".", "_").lower()
+    return _SECRET_KEY.search(words) is not None
 
 
 def redact_secrets(value: object, under_secret_key: bool = False) -> object:

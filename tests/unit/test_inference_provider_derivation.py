@@ -278,13 +278,34 @@ def test_the_providers_allow_list_narrows_the_registered_models() -> None:
     }
     derived = derive_inference_providers(_unified([provider], MODELS))
     assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
-    # a list that matches nothing registered leaves the registrations in place
+    # a list that matches nothing registered is still the restriction
     provider["config"]["allowed_models"] = ["somewhere-else"]
     derived = derive_inference_providers(_unified([provider], MODELS))
-    assert [m["name"] for m in derived[0]["allowed_models"]] == [
-        "gpt-4o-mini",
-        "gpt-4o",
-    ]
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["somewhere-else"]
+
+
+def test_the_allow_list_is_compared_after_env_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An allow-list entry written as ${env.X:=default} matches the resolved id."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {
+            "api_key": "${env.OPENAI_API_KEY}",
+            "allowed_models": [
+                "${env.LCS_TEST_MODEL:=gpt-4o}",
+                "${env.LCS_TEST_UNSET_MODEL}",
+            ],
+        },
+    }
+    monkeypatch.delenv("LCS_TEST_MODEL", raising=False)
+    monkeypatch.delenv("LCS_TEST_UNSET_MODEL", raising=False)
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+    monkeypatch.setenv("LCS_TEST_MODEL", "gpt-4o-mini")
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o-mini"]
 
 
 def test_embedding_provider_is_derived_only_with_its_models() -> None:
@@ -320,11 +341,16 @@ def test_embedding_provider_is_derived_only_with_its_models() -> None:
     ]
 
 
-def test_conditional_default_baseline_id_is_normalized() -> None:
-    """The 0.7 baseline's ``${env.OPENAI_API_KEY:+openai}`` id becomes ``openai``."""
+def test_conditional_id_follows_its_environment_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``${env.OPENAI_API_KEY:+openai}`` is openai when the variable is set, nothing otherwise."""
     provider = dict(OPENAI, provider_id="${env.OPENAI_API_KEY:+openai}")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
     derived = derive_inference_providers(_unified([provider]))
     assert derived[0]["id"] == "openai"
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert not derive_inference_providers(_unified([provider]))
 
 
 def test_unsupported_and_duplicate_providers_are_skipped_with_a_warning(
