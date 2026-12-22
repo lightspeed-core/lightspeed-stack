@@ -1974,7 +1974,13 @@ def _inference_provider_id(raw: Any) -> Optional[str]:
 def _derive_allowed_models(
     provider_id: str, ogx_models: list[dict[str, Any]], ogx_allowed: Any
 ) -> list[dict[str, Any]]:
-    """Build ``allowed_models`` entries for one provider from the OGX model list."""
+    """Build ``allowed_models`` entries for one provider from the OGX model list.
+
+    Registered models for the provider become entries; when the OGX provider
+    also lists ``allowed_models``, that list narrows them (a registered model
+    is kept when its name or backend id is listed), and when nothing is
+    registered the list itself becomes the entries.
+    """
     allowed: list[dict[str, Any]] = []
     seen: set[str] = set()
     for model in ogx_models:
@@ -1995,11 +2001,28 @@ def _derive_allowed_models(
         if isinstance(window, int) and not isinstance(window, bool) and window > 0:
             entry["metadata"] = {"context_window": window}
         allowed.append(entry)
-    if not allowed and isinstance(ogx_allowed, list):
-        for name in ogx_allowed:
-            if isinstance(name, str) and name and name not in seen:
+    names = (
+        {name for name in ogx_allowed if isinstance(name, str) and name}
+        if isinstance(ogx_allowed, list)
+        else None
+    )
+    if names and allowed:
+        # The OGX provider's allowed_models narrows what the registered
+        # models may offer; keep that restriction, matching either the local
+        # name or the backend id of each registered model.
+        narrowed = [
+            entry
+            for entry in allowed
+            if entry["name"] in names or entry["provider_model_id"] in names
+        ]
+        if narrowed:
+            return narrowed
+    if not allowed and names:
+        for name in names:
+            if name not in seen:
                 seen.add(name)
                 allowed.append({"name": name, "provider_model_id": name})
+        allowed.sort(key=lambda entry: str(entry["name"]))
     return allowed
 
 

@@ -238,6 +238,7 @@ def test_unmapped_keys_are_kept_in_extra_and_shown_redacted() -> None:
             "organization_token": "literal-token",
             "max_tokens": "${env.MAX_TOKENS:=4096}",
             "timeout": 30,
+            "options": {"api_key": "nested-literal", "region": "eu"},
         },
     }
     derived = derive_inference_providers(_unified([provider]))
@@ -245,6 +246,7 @@ def test_unmapped_keys_are_kept_in_extra_and_shown_redacted() -> None:
         "organization_token": "literal-token",
         "max_tokens": "${env.MAX_TOKENS:=4096}",
         "timeout": 30,
+        "options": {"api_key": "nested-literal", "region": "eu"},
     }
     entry = OpenAIInferenceProviderEntry.model_validate(derived[0])
     assert entry.extra is not None
@@ -254,8 +256,10 @@ def test_unmapped_keys_are_kept_in_extra_and_shown_redacted() -> None:
         "organization_token": "**********",
         "max_tokens": "${env.MAX_TOKENS:=4096}",
         "timeout": 30,
+        "options": {"api_key": "**********", "region": "eu"},
     }
     assert "literal-token" not in repr(entry)
+    assert "nested-literal" not in repr(entry)
 
 
 def test_a_declared_empty_providers_list_is_kept() -> None:
@@ -263,6 +267,24 @@ def test_a_declared_empty_providers_list_is_kept() -> None:
     assert not derive_inference_providers(
         _unified([OPENAI], MODELS, inference={"providers": []})
     )
+
+
+def test_the_providers_allow_list_narrows_the_registered_models() -> None:
+    """A registered model the OGX allowed_models list excludes is not offered."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {"api_key": "${env.OPENAI_API_KEY}", "allowed_models": ["gpt-4o"]},
+    }
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+    # a list that matches nothing registered leaves the registrations in place
+    provider["config"]["allowed_models"] = ["somewhere-else"]
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == [
+        "gpt-4o-mini",
+        "gpt-4o",
+    ]
 
 
 def test_embedding_provider_is_derived_only_with_its_models() -> None:
