@@ -85,6 +85,132 @@ def test_redact_secrets_masks_a_literal_default_but_keeps_the_variable() -> None
     }
 
 
+def test_redact_secrets_matches_markers_in_any_key_shape_except_known_settings() -> (
+    None
+):
+    """Every key shape with a marker is a secret; only the listed count settings are not."""
+    override = {
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "MAX_TOKENS": "4096",
+        "max_context_tokens": "8192",
+        "default_chunk_size_tokens": "512",
+        "tokens_per_minute": "100",
+        "tokensPerMinute": "100",
+        "tokenizer": "gpt2",
+        "tokenizer_encoding": "cl100k_base",
+        "model_tokenizer_mappings": "{}",
+        "hftoken": "literal",
+        "HFTOKEN": "literal",
+        "accesstoken": "literal",
+        "oauth_tokens": "literal",
+        "aws_session_token": "literal",
+        "bearer": "literal",
+        "db_pwd": "literal",
+        "clientsecret": "literal",
+        "dbpassword": "literal",
+        "apitoken": "literal",
+        "tokens": "literal",
+        "passwords": "literal",
+        "api_keys": "literal",
+        "secretkey": "literal",
+        "AWS_SECRETACCESSKEY": "literal",
+        "bearertoken": "literal",
+        "githubtoken": "literal",
+        "authtoken": "literal",
+        "refreshtoken": "literal",
+        "sharedsecret": "literal",
+        "x_api_key_2": "literal",
+        "ACCESSKEY": "literal",
+        "PRIVATEKEY": "literal",
+        "OpenAIToken": "literal",
+        "HFToken": "literal",
+        "apikey": "literal",
+        "apiKey": "literal",
+        "accessToken": "literal",
+        "api-key": "literal",
+        "db.password": "literal",
+        "passphrase": "literal",
+        "aws_secret_access_key": "literal",
+        "client-secret": "literal",
+    }
+    assert redact_secrets(override) == {
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "MAX_TOKENS": "4096",
+        "max_context_tokens": "8192",
+        "default_chunk_size_tokens": "512",
+        "tokens_per_minute": "100",
+        "tokensPerMinute": "100",
+        "tokenizer": "gpt2",
+        "tokenizer_encoding": "cl100k_base",
+        "model_tokenizer_mappings": "{}",
+        "hftoken": REDACTED_VALUE,
+        "HFTOKEN": REDACTED_VALUE,
+        "accesstoken": REDACTED_VALUE,
+        "oauth_tokens": REDACTED_VALUE,
+        "aws_session_token": REDACTED_VALUE,
+        "bearer": REDACTED_VALUE,
+        "db_pwd": REDACTED_VALUE,
+        "clientsecret": REDACTED_VALUE,
+        "dbpassword": REDACTED_VALUE,
+        "apitoken": REDACTED_VALUE,
+        "tokens": REDACTED_VALUE,
+        "passwords": REDACTED_VALUE,
+        "api_keys": REDACTED_VALUE,
+        "secretkey": REDACTED_VALUE,
+        "AWS_SECRETACCESSKEY": REDACTED_VALUE,
+        "bearertoken": REDACTED_VALUE,
+        "githubtoken": REDACTED_VALUE,
+        "authtoken": REDACTED_VALUE,
+        "refreshtoken": REDACTED_VALUE,
+        "sharedsecret": REDACTED_VALUE,
+        "x_api_key_2": REDACTED_VALUE,
+        "ACCESSKEY": REDACTED_VALUE,
+        "PRIVATEKEY": REDACTED_VALUE,
+        "OpenAIToken": REDACTED_VALUE,
+        "HFToken": REDACTED_VALUE,
+        "apikey": REDACTED_VALUE,
+        "apiKey": REDACTED_VALUE,
+        "accessToken": REDACTED_VALUE,
+        "api-key": REDACTED_VALUE,
+        "db.password": REDACTED_VALUE,
+        "passphrase": REDACTED_VALUE,
+        "aws_secret_access_key": REDACTED_VALUE,
+        "client-secret": REDACTED_VALUE,
+    }
+
+
+def test_redact_secrets_masks_headers_url_credentials_and_numeric_secrets() -> None:
+    """Header values, URL user-info and unquoted numbers are secrets; paths are not."""
+    override = {
+        "network": {
+            "headers": {"Cookie": "c=1", "X-Trace-Id": "abc"},
+            "proxy": {
+                "https": "http://u:pw@proxy:3128",
+                "http": "http://${env.PROXY_USER}:${env.PROXY_PW}@proxy:3128",
+            },
+        },
+        "base_url": "https://api.example/v1",
+        "api_key": 12345,
+        "password": True,
+        "aws_web_identity_token_file": "/var/run/secrets/token",
+        "private_key_path": "/etc/tls/key.pem",
+    }
+    assert redact_secrets(override) == {
+        "network": {
+            "headers": {"Cookie": REDACTED_VALUE, "X-Trace-Id": REDACTED_VALUE},
+            "proxy": {
+                "https": "http://" + REDACTED_VALUE + "@proxy:3128",
+                "http": "http://${env.PROXY_USER}:${env.PROXY_PW}@proxy:3128",
+            },
+        },
+        "base_url": "https://api.example/v1",
+        "api_key": REDACTED_VALUE,
+        "password": REDACTED_VALUE,
+        "aws_web_identity_token_file": "/var/run/secrets/token",
+        "private_key_path": "/etc/tls/key.pem",
+    }
+
+
 def test_redact_secrets_covers_everything_below_a_secret_key() -> None:
     """Strings anywhere below a key such as credentials are hidden, including in lists."""
     redacted = redact_secrets(OVERRIDE)

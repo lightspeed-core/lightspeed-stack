@@ -27,11 +27,12 @@ from typing import Any, Final, Optional
 from urllib.parse import urljoin
 
 import yaml
-from ogx.core.stack import replace_env_vars
+from ogx.core.stack import EnvVarError, replace_env_vars
 from pydantic import SecretStr
 
 import constants
 from log import get_logger, setup_logging
+from models.config import redact_secrets
 from utils.checks import InvalidConfigurationError
 
 logger = get_logger(__name__)
@@ -1877,7 +1878,9 @@ INFERENCE_CONFIG_KEYS: Final[dict[str, dict[str, str]]] = {
 }
 
 _MODEL_TYPES: Final[frozenset[str]] = frozenset({"llm", "embedding", "rerank"})
-_CONDITIONAL_ID = re.compile(r"^\$\{env\.[A-Za-z_][A-Za-z0-9_]*:\+([a-z0-9_-]+)\}$")
+_CONDITIONAL_ID = re.compile(
+    r"^\$\{env\.(?P<var>[A-Za-z_][A-Za-z0-9_]*):\+(?P<id>[a-z0-9_-]+)\}$"
+)
 _PROVIDER_ID = re.compile(r"^[a-z0-9_-]+$")
 
 
@@ -1961,19 +1964,58 @@ def ogx_inference_sources(
 
 
 def _inference_provider_id(raw: Any) -> Optional[str]:
-    """Return a usable high-level provider id for an OGX provider_id, or None."""
+    """Return a usable high-level provider id for an OGX provider_id, or None.
+
+    The ``${env.VAR:+id}`` idiom gates a provider on an environment variable:
+    OGX drops the provider when the variable is unset, so the derivation does
+    the same and returns None; when it is set the fixed id is returned.
+    """
     if not isinstance(raw, str):
         return None
     conditional = _CONDITIONAL_ID.match(raw)
     if conditional:
-        return conditional.group(1)
+        return (
+            conditional.group("id")
+            if os.environ.get(conditional.group("var"))
+            else None
+        )
     return raw if _PROVIDER_ID.match(raw) else None
+
+
+def _resolved(value: Any) -> Optional[str]:
+    """Return a model identifier with its ``${env.*}`` references resolved.
+
+    None when the value is not a string, or names a variable that is unset
+    and has no default: it identifies nothing until the variable is set.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        resolved = replace_env_vars(value)
+    except EnvVarError:
+        return None
+    return resolved if isinstance(resolved, str) and resolved else None
+
+
+def _resolved_names(names: list[Any]) -> set[str]:
+    """Return the entries of an OGX allow-list with ``${env.*}`` references resolved.
+
+    An entry whose variable is unset and has no default is left out: it names
+    nothing until the variable is set.
+    """
+    return {name for name in map(_resolved, names) if name}
 
 
 def _derive_allowed_models(
     provider_id: str, ogx_models: list[dict[str, Any]], ogx_allowed: Any
 ) -> list[dict[str, Any]]:
-    """Build ``allowed_models`` entries for one provider from the OGX model list."""
+    """Build ``allowed_models`` entries for one provider from the OGX model list.
+
+    Registered models for the provider become entries; when the OGX provider
+    also lists ``allowed_models``, that list narrows them (a registered model
+    is kept when its name or backend id is listed), and when nothing is
+    registered the list itself becomes the entries.
+    """
     allowed: list[dict[str, Any]] = []
     seen: set[str] = set()
     for model in ogx_models:
@@ -1994,12 +2036,27 @@ def _derive_allowed_models(
         if isinstance(window, int) and not isinstance(window, bool) and window > 0:
             entry["metadata"] = {"context_window": window}
         allowed.append(entry)
-    if not allowed and isinstance(ogx_allowed, list):
-        for name in ogx_allowed:
-            if isinstance(name, str) and name and name not in seen:
-                seen.add(name)
-                allowed.append({"name": name, "provider_model_id": name})
-    return allowed
+    if not isinstance(ogx_allowed, list):
+        return allowed
+    names = _resolved_names(ogx_allowed)
+    if not names:
+        return allowed
+    from_list = [{"name": name, "provider_model_id": name} for name in sorted(names)]
+    if not allowed:
+        return from_list
+    # The OGX provider's allowed_models narrows what the registered models may
+    # offer: a registered model stays when its name or backend id is listed,
+    # both sides compared after ${env.*} resolution, as OGX compares them (the
+    # entry itself keeps the references as written). A list that matches
+    # nothing registered is still the restriction, so the list itself becomes
+    # the catalog, as when nothing is registered.
+    narrowed = [
+        entry
+        for entry in allowed
+        if _resolved(entry["name"]) in names
+        or _resolved(entry["provider_model_id"]) in names
+    ]
+    return narrowed or from_list
 
 
 def _derive_one_provider(
@@ -2013,8 +2070,8 @@ def _derive_one_provider(
 
     Returns:
         The derived entry, or None when the provider has no registry
-        equivalent, an unusable id, or is an embedding provider without
-        registered models (the entry would be invalid).
+        equivalent, an unusable id, or is an embedding provider with neither
+        registered models nor an allow-list (the entry would be invalid).
 
     """
     ogx_type = provider.get("provider_type")
@@ -2034,6 +2091,9 @@ def _derive_one_provider(
         if field is not None:
             config.setdefault(field, value)
         else:
+            # Synthesis forwards extra to the OGX provider config when the
+            # list is adopted, so every unmapped key is kept; the model
+            # redacts secret-looking values wherever it is printed.
             extra[key] = value
     allowed = _derive_allowed_models(
         provider_id, ogx_models, raw_config.get("allowed_models")
@@ -2069,10 +2129,12 @@ def derive_inference_providers(
     is the ``id``, the config keys are mapped through
     :data:`INFERENCE_CONFIG_KEYS` and the rest kept under ``extra``, and the
     models the source registers for the provider become ``allowed_models``
-    with discovery off, so the catalog is static as it was on 0.7 and starts
-    without reaching the backend. A provider without registered models keeps
-    discovery on, as OGX did; an embedding provider without them is skipped,
-    since its entry requires an allow-list. Secrets stay as the ``${env.*}``
+    with discovery off, narrowed by the provider's own OGX ``allowed_models``
+    when it has one, so the catalog is static as it was on 0.7 and starts
+    without reaching the backend. A provider with only the OGX list gets it
+    as the static allow-list; one with neither keeps discovery on, as OGX
+    did; an embedding provider with neither is skipped, since its entry
+    requires an allow-list. Secrets stay as the ``${env.*}``
     references the operator wrote; the loader resolves them with the rest of
     the file. Providers that cannot be derived are reported with a warning.
 
@@ -2089,8 +2151,8 @@ def derive_inference_providers(
     inference = lcs_config.get("inference")
     if inference is not None and not isinstance(inference, dict):
         return []  # left to the configuration model, which reports it
-    if isinstance(inference, dict) and inference.get("providers"):
-        return []
+    if isinstance(inference, dict) and "providers" in inference:
+        return []  # declared, even as an empty list: the operator's choice
     ogx_providers, ogx_models = ogx_inference_sources(lcs_config, config_file_dir)
     derived: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -2099,9 +2161,10 @@ def derive_inference_providers(
         if entry is None or entry["id"] in seen_ids:
             logger.warning(
                 "OGX inference provider %r (%s) is not derived into "
-                "inference.providers: no registry equivalent, no usable id, or an "
-                "embedding provider without registered models; the service "
-                "cannot serve models through it",
+                "inference.providers (no registry equivalent, no usable id, gated "
+                "off by an unset variable, a duplicate id, or an embedding provider "
+                "without an allow-list); OGX still uses it, the service's model "
+                "catalog does not",
                 provider.get("provider_id"),
                 provider.get("provider_type"),
             )
@@ -2109,6 +2172,83 @@ def derive_inference_providers(
         seen_ids.add(entry["id"])
         derived.append(entry)
     return derived
+
+
+INFERENCE_PROVIDERS_DOC: Final[str] = (
+    "https://lightspeed-core.github.io/lightspeed-stack/migrations/v0.8.0.html"
+    "#inference-providers-derived-at-start-declare-them-for-good"
+)
+
+
+def inference_providers_snippet(derived: list[dict[str, Any]]) -> str:
+    """Return the ``providers`` list an operator adds under ``inference`` for ``derived``.
+
+    The list goes under the file's existing ``inference`` section, so the
+    snippet does not repeat that key. Literal secrets are shown redacted;
+    the operator puts the ``${env.*}`` reference they use in their place.
+    """
+    return yaml.safe_dump(
+        {"providers": redact_secrets(derived)},
+        sort_keys=False,
+        default_flow_style=False,
+    ).rstrip()
+
+
+def derive_inference_providers_at_load(
+    lcs_config: dict[str, Any], config_file: str
+) -> dict[str, Any]:
+    """Add derived ``inference.providers`` to a configuration that declares none.
+
+    The loader's entry point around :func:`derive_inference_providers`: when
+    something is derived, the returned copy carries it and one ERROR line
+    prints the block to declare, so the operator can paste it and the
+    derivation stops. The compatibility ends when OGX is removed from
+    Lightspeed Core, 1.0 at the latest.
+
+    Parameters:
+        lcs_config: Parsed lightspeed-stack.yaml, before environment
+            variables are resolved.
+        config_file: Path of the loaded file, for the log line and a
+            relative ``profile``.
+
+    Returns:
+        A copy with the derived providers, or ``lcs_config`` itself when
+        nothing is derived.
+
+    """
+    derived = derive_inference_providers(
+        lcs_config, os.path.dirname(os.path.abspath(config_file))
+    )
+    if not derived:
+        return lcs_config
+    result = copy.deepcopy(lcs_config)
+    inference = result.get("inference")
+    if not isinstance(inference, dict):
+        inference = {}
+        result["inference"] = inference
+    inference["providers"] = derived
+    logger.error(
+        "%s declares no inference.providers; since 0.8 the service serves "
+        "inference through them, not through the OGX providers of "
+        "native_override or a profile. %d provider(s) were derived from the OGX "
+        "configuration for this start. Declare them for good by adding this "
+        "providers list under the file's inference section (create the "
+        "section if there is none; a ********** stands for a literal value "
+        "under a secret-looking key, put the ${env.*} reference you use, or the "
+        "plain value if it is no secret, in its place; the list is a snapshot "
+        "of this environment, declare any provider or model an unset variable "
+        "left out; an inference list under native_override replaces the whole "
+        "OGX one, so keep it complete for what OGX still needs, such as an "
+        "embedding provider a vector store uses, or remove it entirely once the "
+        "baseline, a profile or the declared list supplies them):\n%s\nThis "
+        "compatibility ends when OGX "
+        "is removed from Lightspeed Core, 1.0 at the latest. See %s",
+        config_file,
+        len(derived),
+        inference_providers_snippet(derived),
+        INFERENCE_PROVIDERS_DOC,
+    )
+    return result
 
 
 def migrate_config_dumb(
@@ -2131,6 +2271,11 @@ def migrate_config_dumb(
     All other ``lightspeed-stack.yaml`` content (name, service, byok_rag, …) is
     preserved untouched, so any existing enrichment keeps working in unified
     mode exactly as it did in legacy mode.
+
+    When the lifted ``run.yaml`` has inference providers the service can
+    derive, the ``inference.providers`` list it would derive at start is
+    appended as a comment block for the operator to adopt; the YAML body
+    itself is unchanged.
 
     Parameters:
         run_yaml_path: Path to the legacy OGX ``run.yaml``.
@@ -2176,6 +2321,38 @@ def migrate_config_dumb(
     fd = os.open(output_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as file:
         yaml.dump(lcs_config, file, Dumper=YamlDumper, default_flow_style=False)
+        # Since 0.8 the service serves inference through inference.providers.
+        # The migrated file declares none, so the service derives them at
+        # every start (with an ERROR line) until OGX is removed; the block it
+        # derives is written here as a comment for the operator to adopt.
+        derived = derive_inference_providers(
+            lcs_config, os.path.dirname(os.path.abspath(lightspeed_yaml_path))
+        )
+        if derived:
+            file.write(
+                "\n# Since 0.8 the service serves inference through "
+                "inference.providers, which this\n# file does not declare: "
+                "they are derived from native_override at every start, with "
+                "an\n# ERROR line, until OGX is removed. Declare them for good: "
+                "add this providers list\n# under the inference section above "
+                "(create the section if there is none), replacing\n# any "
+                "********** (a literal value under a secret-looking key) with "
+                "the ${env.*}\n# reference you use, or the plain value if it "
+                "is no secret. The list is a snapshot of\n# this environment: "
+                "declare any provider or model an unset variable left out. "
+                "An\n# inference list under native_override replaces the "
+                "whole OGX one, so keep it\n# complete for what OGX still "
+                "needs (such as an embedding provider a vector store\n# uses) "
+                "or remove it entirely once the baseline, a profile or the "
+                "declared list\n# supplies them.\n"
+            )
+            for line in inference_providers_snippet(derived).splitlines():
+                file.write(f"# {line}\n" if line else "#\n")
+            logger.info(
+                "Wrote %d derived inference.providers entries as a comment block "
+                "to adopt; the service derives them at start until then",
+                len(derived),
+            )
     os.chmod(output_path, 0o600)
 
 

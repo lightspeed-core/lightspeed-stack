@@ -89,7 +89,12 @@ class DefaultModelNotAvailableError(Exception):
         """
         super().__init__(
             f"Configured default model {model_id!r} not found for provider "
-            f"{provider_id!r} in the registry; aborting startup"
+            f"{provider_id!r} in the registry; aborting startup. Since 0.8 the "
+            "service serves inference through inference.providers: declare the "
+            "provider and the model there (a model listed under allowed_models, "
+            "or discovered from the backend). See https://lightspeed-core.github.io"
+            "/lightspeed-stack/migrations/v0.8.0.html"
+            "#inference-providers-derived-at-start-declare-them-for-good"
         )
         self.provider_id = provider_id
         self.model_id = model_id

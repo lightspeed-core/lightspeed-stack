@@ -286,11 +286,25 @@ llama_stack:
    `/v1/config` and in `--dump-configuration`; `${env.*}` references are
    shown as written.
 
-4. Swap the file in (`mv lightspeed-stack-unified.yaml
+4. Adopt the `providers` list the tool appended as a comment at the end of
+   the file (present when your `run.yaml` had providers it could derive):
+   add it under your existing `inference` section (do not add a second
+   `inference` key) and replace any `**********`, which marks a literal
+   value under a secret-looking key in your `run.yaml`, with the `${env.*}`
+   reference you use, or the plain value if it is no secret; no literal
+   secret should remain in the file. Since release 0.8 the
+   service serves inference through `inference.providers`, not through the
+   inference providers of the lifted `run.yaml`; until the list is declared,
+   the service derives it at every start and logs an ERROR line with the
+   same content. See
+   [Inference providers: derived at start, declare them for good](../migrations/v0.8.0.md#inference-providers-derived-at-start-declare-them-for-good).
+
+5. Swap the file in (`mv lightspeed-stack-unified.yaml
    lightspeed-stack.yaml`), delete the now-unused external `run.yaml`
-   mount/copy, and restart. OGX behavior is identical: synthesis
-   starts from an empty baseline and deep-merges only your lifted
-   `run.yaml`.
+   mount/copy, and restart. OGX behavior is unchanged as long as the lifted
+   `run.yaml` keeps its `providers.inference` and `registered_resources.models`
+   lists: synthesis expands the adopted `inference.providers` first, then the
+   lifted lists replace that expansion wholesale.
 
 Later, at your own pace, you can slim the `native_override` down by moving
 providers into the high-level `inference.providers` section or into a

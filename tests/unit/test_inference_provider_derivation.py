@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
+from models.config import OpenAIInferenceProviderEntry
 from ogx_configuration import (
     derive_inference_providers,
     ogx_inference_sources,
@@ -227,6 +228,114 @@ def test_each_provider_type_maps_its_config(
     assert derive_inference_providers(_unified([provider])) == [expected]
 
 
+def test_unmapped_keys_are_kept_in_extra_and_shown_redacted() -> None:
+    """Every unmapped key stays in extra for synthesis; the model prints secrets masked."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {
+            "api_key": "${env.OPENAI_API_KEY}",
+            "organization_token": "literal-token",
+            "max_tokens": "${env.MAX_TOKENS:=4096}",
+            "timeout": 30,
+            "options": {"api_key": "nested-literal", "region": "eu"},
+        },
+    }
+    derived = derive_inference_providers(_unified([provider]))
+    assert derived[0]["extra"] == {
+        "organization_token": "literal-token",
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "timeout": 30,
+        "options": {"api_key": "nested-literal", "region": "eu"},
+    }
+    entry = OpenAIInferenceProviderEntry.model_validate(derived[0])
+    assert entry.extra is not None
+    assert entry.extra["organization_token"] == "literal-token"
+    dumped = entry.model_dump()["extra"]
+    assert dumped == {
+        "organization_token": "**********",
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "timeout": 30,
+        "options": {"api_key": "**********", "region": "eu"},
+    }
+    assert "literal-token" not in repr(entry)
+    assert "nested-literal" not in repr(entry)
+
+
+def test_a_declared_empty_providers_list_is_kept() -> None:
+    """``inference.providers: []`` is the operator's choice and is never replaced."""
+    assert not derive_inference_providers(
+        _unified([OPENAI], MODELS, inference={"providers": []})
+    )
+
+
+def test_the_providers_allow_list_narrows_the_registered_models() -> None:
+    """A registered model the OGX allowed_models list excludes is not offered."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {"api_key": "${env.OPENAI_API_KEY}", "allowed_models": ["gpt-4o"]},
+    }
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+    # a list that matches nothing registered is still the restriction
+    provider["config"]["allowed_models"] = ["somewhere-else"]
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["somewhere-else"]
+
+
+def test_the_allow_list_is_compared_after_env_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An allow-list entry written as ${env.X:=default} matches the resolved id."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {
+            "api_key": "${env.OPENAI_API_KEY}",
+            "allowed_models": [
+                "${env.LCS_TEST_MODEL:=gpt-4o}",
+                "${env.LCS_TEST_UNSET_MODEL}",
+            ],
+        },
+    }
+    monkeypatch.delenv("LCS_TEST_MODEL", raising=False)
+    monkeypatch.delenv("LCS_TEST_UNSET_MODEL", raising=False)
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+    monkeypatch.setenv("LCS_TEST_MODEL", "gpt-4o-mini")
+    derived = derive_inference_providers(_unified([provider], MODELS))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o-mini"]
+
+
+def test_registered_model_ids_are_resolved_before_the_allow_list_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A model_id written as ${env.X:=default} matches an allow-list naming the default."""
+    provider = {
+        "provider_id": "openai",
+        "provider_type": "remote::openai",
+        "config": {"api_key": "${env.OPENAI_API_KEY}", "allowed_models": ["gpt-4o"]},
+    }
+    registered = "${env.LCS_TEST_REGISTERED:=gpt-4o}"
+    models = [
+        {
+            "model_id": registered,
+            "provider_id": "openai",
+            "provider_model_id": registered,
+        },
+        MODELS[0],
+    ]
+    monkeypatch.delenv("LCS_TEST_REGISTERED", raising=False)
+    derived = derive_inference_providers(_unified([provider], models))
+    # the entry keeps the reference as written; only the comparison resolves it
+    assert [m["name"] for m in derived[0]["allowed_models"]] == [registered]
+    # resolved to something else, nothing registered matches: the list is the catalog
+    monkeypatch.setenv("LCS_TEST_REGISTERED", "gpt-4o-mini")
+    derived = derive_inference_providers(_unified([provider], models))
+    assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
+
+
 def test_embedding_provider_is_derived_only_with_its_models() -> None:
     """sentence-transformers needs an allow-list, so it is derived only when models exist."""
     st = {
@@ -260,11 +369,16 @@ def test_embedding_provider_is_derived_only_with_its_models() -> None:
     ]
 
 
-def test_conditional_default_baseline_id_is_normalized() -> None:
-    """The 0.7 baseline's ``${env.OPENAI_API_KEY:+openai}`` id becomes ``openai``."""
+def test_conditional_id_follows_its_environment_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``${env.OPENAI_API_KEY:+openai}`` is openai when the variable is set, nothing otherwise."""
     provider = dict(OPENAI, provider_id="${env.OPENAI_API_KEY:+openai}")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
     derived = derive_inference_providers(_unified([provider]))
     assert derived[0]["id"] == "openai"
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert not derive_inference_providers(_unified([provider]))
 
 
 def test_unsupported_and_duplicate_providers_are_skipped_with_a_warning(
