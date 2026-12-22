@@ -97,14 +97,21 @@ COPY --from=builder /app-root/LICENSE /licenses/
 USER root
 
 # Additional tools for derived images.
-# thrift-0.15.0 provides libthrift-0.15.0.so and is installed only with dnf.
-# The default UBI image uses microdnf and does not have that package.
+# emacs-filesystem comes from the base image, is unused at runtime, and is
+# removed so unfixed Emacs CVEs are not shipped with the image.
+# thrift-0.15.0 provides libthrift-0.15.0.so, which the pyarrow wheel is
+# linked against. The RHEL AI 3.5 erratum replaces it with thrift 0.24.0
+# and a different SONAME, so the 0.15.0 package is installed explicitly.
+# It is available only with dnf. The default UBI image uses microdnf.
 # --allowerasing is only supported by dnf, not microdnf.
 RUN ${RUNTIME_DNF_COMMAND} install -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs jq patch && \
     if [ "${RUNTIME_DNF_COMMAND}" != "microdnf" ]; then \
         ${RUNTIME_DNF_COMMAND} install -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs thrift-0.15.0; \
     fi && \
-    ${RUNTIME_DNF_COMMAND} update -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs
+    ${RUNTIME_DNF_COMMAND} update -y --nodocs --setopt=keepcache=0 --setopt=tsflags=nodocs && \
+    if rpm -q emacs-filesystem >/dev/null 2>&1; then \
+        ${RUNTIME_DNF_COMMAND} remove -y emacs-filesystem; \
+    fi
 
 # Create OGX directories for library mode
 RUN mkdir -p /opt/app-root/src/.llama/storage /opt/app-root/src/.llama/providers.d && \
