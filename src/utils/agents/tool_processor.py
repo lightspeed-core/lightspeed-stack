@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Optional, cast
 
 from openai.types.responses.response_file_search_tool_call import (
     Result as OpenAIFileSearchResult,
 )
-from pydantic import AnyUrl
+from pydantic import AnyUrl, ValidationError
 from pydantic_ai.messages import (
     NativeToolCallPart,
     NativeToolReturnPart,
@@ -43,6 +44,15 @@ logger = get_logger(__name__)
 
 _FILE_SEARCH_URL_KEYS = ("doc_url", "docs_url", "url", "link", "reference_url")
 _MCP_SERVER_TOOL_PREFIX = f"{MCPServerTool.kind}:"
+_MCP_DOCUMENT_URL_KEYS = (
+    "url",
+    "doc_url",
+    "online_source_url",
+    "docs_url",
+    "link",
+    "reference_url",
+)
+_MCP_DOCUMENT_TITLE_KEYS = ("title", "allTitle", "doc_title", "document_title")
 
 
 def summarize_function_tool_call(part: ToolCallPart) -> ToolCallSummary:
@@ -205,6 +215,9 @@ def process_native_tool_result(
             tool_result = summarize_web_search_result(part, state.tool_round)
         case tool_name if tool_name.startswith(_MCP_SERVER_TOOL_PREFIX):
             tool_result = summarize_mcp_tool_result(part, state.tool_round)
+            state.turn_summary.referenced_documents.extend(
+                referenced_documents_from_mcp_result(part)
+            )
         case _:
             logger.warning("Unknown tool name: %s", part.tool_name)
             return None
@@ -328,14 +341,19 @@ def build_referenced_document(
     if resolved_source == constants.OKP_RAG_ID:
         doc_url = _build_okp_doc_url(attributes) or doc_url
 
-    if not (doc_title or doc_url):
+    try:
+        parsed_url = AnyUrl(doc_url) if doc_url else None
+    except ValidationError:
+        parsed_url = None
+
+    if not (doc_title or parsed_url):
         return None
 
     doc_id = _file_search_attribute_str(
         attributes, "document_id"
     ) or _file_search_attribute_str(attributes, "doc_id")
     return ReferencedDocument(
-        doc_url=AnyUrl(doc_url) if doc_url else None,
+        doc_url=parsed_url,
         doc_title=doc_title,
         source=resolved_source,
         document_id=doc_id,
@@ -528,6 +546,129 @@ def summarize_mcp_tool_result(
     if "tools" in content:
         return summarize_mcp_list_tools_result(part, tool_round)
     return summarize_mcp_call_result(part, tool_round)
+
+
+def referenced_documents_from_mcp_result(
+    part: NativeToolReturnPart,
+) -> list[ReferencedDocument]:
+    """Extract explicit structured documents from an MCP tool return.
+
+    Args:
+        part: Native MCP tool return part from the model stream.
+
+    Returns:
+        Referenced documents declared by the connector. Plain text output is
+        intentionally ignored so model-generated URLs cannot be treated as
+        retrieved evidence.
+
+    """
+    content = cast("dict[str, Any]", part.content)
+    payload = _structured_mcp_payload(content)
+    logger.debug(
+        "MCP tool %s returned output type=%s with top-level keys=%s",
+        part.tool_name,
+        type(content.get("output")).__name__,
+        sorted(content),
+    )
+    if not isinstance(payload, dict):
+        return []
+
+    declared_documents = _mcp_documents(payload)
+    if not declared_documents:
+        return []
+
+    server_label = part.tool_name.removeprefix(_MCP_SERVER_TOOL_PREFIX)
+    documents: list[ReferencedDocument] = []
+    for declared_document in declared_documents:
+        if not isinstance(declared_document, Mapping):
+            continue
+        title = _first_present(declared_document, *_MCP_DOCUMENT_TITLE_KEYS)
+        url = _first_present(declared_document, *_MCP_DOCUMENT_URL_KEYS)
+        if not any((title, url)):
+            continue
+
+        try:
+            parsed_url = AnyUrl(url) if url else None
+        except ValidationError:
+            parsed_url = None
+
+        documents.append(
+            ReferencedDocument(
+                source=f"mcp:{server_label}",
+                document_id=_optional_str(
+                    _first_present(declared_document, "document_id", "doc_id", "id")
+                ),
+                doc_title=_optional_str(title),
+                doc_url=parsed_url,
+            )
+        )
+    logger.debug(
+        "Extracted %d referenced documents from MCP tool %s",
+        len(documents),
+        part.tool_name,
+    )
+    return documents
+
+
+def _structured_mcp_payload(content: dict[str, Any]) -> Any:
+    """Return structured MCP output, ignoring unstructured text."""
+    output = content.get("output")
+    if isinstance(output, dict):
+        return output
+    if isinstance(output, str):
+        try:
+            decoded = json.loads(output)
+        except ValueError:
+            return None
+        return decoded if isinstance(decoded, dict) else None
+    if "documents" in content:
+        return content
+    if "result" in content:
+        return content
+    return None
+
+
+def _mcp_documents(payload: Mapping[str, Any]) -> list[Any]:
+    """Return documents from supported structured MCP output shapes.
+
+    Args:
+        payload: Structured MCP tool output.
+
+    Returns:
+        Document mappings from supported document-list fields.
+
+    """
+    documents = payload.get("documents")
+    if isinstance(documents, list):
+        return documents
+
+    response = payload.get("response")
+    if isinstance(response, Mapping):
+        response_documents = response.get("docs")
+        if isinstance(response_documents, list):
+            return response_documents
+
+    result = payload.get("result")
+    if isinstance(result, Mapping):
+        result_documents = result.get("results")
+        if isinstance(result_documents, list):
+            return result_documents
+
+    return []
+
+
+def _first_present(mapping: Mapping[str, Any], *keys: str) -> Any:
+    """Return the first non-empty value among the supplied keys."""
+    for key in keys:
+        value = mapping.get(key)
+        if value:
+            return value
+    return None
+
+
+def _optional_str(value: Any) -> Optional[str]:
+    """Convert an optional value to an optional string."""
+    return str(value) if value else None
 
 
 def summarize_file_search_result(
