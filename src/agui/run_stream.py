@@ -56,7 +56,7 @@ def run_agui_stream(
             run_result: The completed agent run.
 
         """
-        record_run_token_usage(run_result, user_id, provider_id, model_id)
+        record_run_token_usage(run_result.usage, user_id, provider_id, model_id)
         if resolved_run is not None:
             record_run_persistence(
                 run_result,

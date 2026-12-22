@@ -6,6 +6,7 @@ from datetime import datetime
 import psycopg2
 import pytest
 from pydantic_ai import RunUsage
+from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pytest_mock import MockerFixture, MockType
 from sqlalchemy.exc import OperationalError
@@ -29,10 +30,13 @@ INPUT_MESSAGES: list[ModelMessage] = [
 ]
 
 
+USAGE = RunUsage(input_tokens=10, output_tokens=5, requests=2)
+
+
 def _run_result(mocker: MockerFixture) -> MockType:
-    """Return a completed-run stand-in with the given metadata and fixed usage."""
+    """Return a completed-run stand-in with fixed usage."""
     run_result = mocker.Mock()
-    run_result.usage = RunUsage(input_tokens=10, output_tokens=5, requests=2)
+    run_result.usage = USAGE
     return run_result
 
 
@@ -47,9 +51,8 @@ def _patch(mocker: MockerFixture) -> tuple[MockType, MockType, MockType]:
 def test_records_usage_with_resolved_model(mocker: MockerFixture) -> None:
     """Usage is charged to the user with the provider and model ids."""
     config, consume, logger = _patch(mocker)
-    run_result = _run_result(mocker)
 
-    record_run_token_usage(run_result, "user-1", PROVIDER_ID, MODEL_ID)
+    record_run_token_usage(USAGE, "user-1", PROVIDER_ID, MODEL_ID)
 
     consume.assert_called_once_with(
         quota_limiters=config.quota_limiters,
@@ -73,9 +76,8 @@ def test_quota_database_error_is_logged_not_raised(
     """A failing quota update is logged and does not propagate."""
     _, consume, logger = _patch(mocker)
     consume.side_effect = error
-    run_result = _run_result(mocker)
 
-    record_run_token_usage(run_result, "user-1", PROVIDER_ID, MODEL_ID)
+    record_run_token_usage(USAGE, "user-1", PROVIDER_ID, MODEL_ID)
 
     consume.assert_called_once()
     logger.exception.assert_called_once()
@@ -198,6 +200,36 @@ def test_persistence_stores_agentic_turn_for_saved_turn(
         RESOLVED_RUN.conversation_id,
         TURN_NUMBER,
         run_result,
+        deps,
+        input_messages=INPUT_MESSAGES,
+    )
+    logger.exception.assert_not_called()
+
+
+def test_persistence_stores_cancelled_run_as_agentic_turn(
+    mocker: MockerFixture,
+) -> None:
+    """A cancelled run is persisted like a completed one, passed through as is."""
+    persist, store_agentic, logger = _patch_persistence(mocker)
+    cancelled = RunCancelled("The agent run was cancelled.", usage=USAGE)
+    deps = AgentRunDeps()
+
+    record_run_persistence(
+        cancelled,
+        user_id="user-1",
+        resolved_run=RESOLVED_RUN,
+        started_at=STARTED_AT,
+        deps=deps,
+        provider_id=PROVIDER_ID,
+        model_id=MODEL_ID,
+        input_messages=INPUT_MESSAGES,
+    )
+
+    persist.assert_called_once()
+    store_agentic.assert_called_once_with(
+        RESOLVED_RUN.conversation_id,
+        TURN_NUMBER,
+        cancelled,
         deps,
         input_messages=INPUT_MESSAGES,
     )
