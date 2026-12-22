@@ -81,6 +81,20 @@ arches:
     name: info
     evr: 6.7-15.el9
     sourcerpm: texinfo-6.7-15.el9.src.rpm
+  - url: https://cdn.redhat.com/content/eus/rhel9/9.6/aarch64/baseos/os/Packages/o/openssh-8.7p1-45.el9_6.6.aarch64.rpm
+    repoid: rhel-9-for-aarch64-baseos-eus-rpms__9_DOT_6
+    size: 457888
+    checksum: sha256:48cdbd5c125e28c41beeaf269f250832ff9838fb15d1f8d434227a31c3a94e6a
+    name: openssh
+    evr: 8.7p1-45.el9_6.6
+    sourcerpm: openssh-8.7p1-45.el9_6.6.src.rpm
+  - url: https://cdn.redhat.com/content/eus/rhel9/9.6/aarch64/baseos/os/Packages/o/openssh-clients-8.7p1-45.el9_6.6.aarch64.rpm
+    repoid: rhel-9-for-aarch64-baseos-eus-rpms__9_DOT_6
+    size: 698296
+    checksum: sha256:23571a2a0c106775eb4632a1dd4908dd914724102ff681a6b37de320338cd3d4
+    name: openssh-clients
+    evr: 8.7p1-45.el9_6.6
+    sourcerpm: openssh-8.7p1-45.el9_6.6.src.rpm
   source: []
   module_metadata: []
 - arch: x86_64
@@ -162,5 +176,19 @@ arches:
     name: info
     evr: 6.7-15.el9
     sourcerpm: texinfo-6.7-15.el9.src.rpm
+  - url: https://cdn.redhat.com/content/eus/rhel9/9.6/x86_64/baseos/os/Packages/o/openssh-8.7p1-45.el9_6.6.x86_64.rpm
+    repoid: rhel-9-for-x86_64-baseos-eus-rpms__9_DOT_6
+    size: 469343
+    checksum: sha256:ea50638c5fb0cd46114ed9a6b5a84a7b135d5a9b10bdeceb7d651b2e1e0be16d
+    name: openssh
+    evr: 8.7p1-45.el9_6.6
+    sourcerpm: openssh-8.7p1-45.el9_6.6.src.rpm
+  - url: https://cdn.redhat.com/content/eus/rhel9/9.6/x86_64/baseos/os/Packages/o/openssh-clients-8.7p1-45.el9_6.6.x86_64.rpm
+    repoid: rhel-9-for-x86_64-baseos-eus-rpms__9_DOT_6
+    size: 732090
+    checksum: sha256:31f0a003e30cfdb5f31e6097d11d4944a4976c273579ee3a6291cde04018ddc4
+    name: openssh-clients
+    evr: 8.7p1-45.el9_6.6
+    sourcerpm: openssh-8.7p1-45.el9_6.6.src.rpm
   source: []
   module_metadata: []
