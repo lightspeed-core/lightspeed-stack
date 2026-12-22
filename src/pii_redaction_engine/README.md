@@ -45,6 +45,12 @@ the GitHub release repository.
 python -m spacy download en_core_web_lg
 ```
 
+The container image does not run that downloader. Konflux builds are hermetic,
+so `deploy/lightspeed-stack/Containerfile` installs the pinned `en_core_web_lg`
+3.8.0 wheel prefetched from `.konflux/artifacts.lock.yaml`. Image builds with
+network access download that same wheel with `curl` and check it against
+`.konflux/pii-redaction-model/checksums.txt`.
+
 `en_core_web_lg` ships without a torch dependency, which keeps the install
 lightweight. The trade-off is weaker person/location recall: it mislabels many
 non-English place names and surnames as organizations, which are exempt from

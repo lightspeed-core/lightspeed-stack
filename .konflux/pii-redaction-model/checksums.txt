@@ -1,0 +1,2 @@
+# en_core_web_lg 3.8.0 wheel. Keep in sync with .konflux/artifacts.lock.yaml.
+293e9547a655b25499198ab15a525b05b9407a75f10255e405e8c3854329ab63  en_core_web_lg-3.8.0-py3-none-any.whl
