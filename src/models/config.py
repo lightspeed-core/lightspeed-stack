@@ -1057,6 +1057,23 @@ class InferenceProviderEntryBase(ConfigurationBase):
             return normalized
         return data
 
+    @field_serializer("extra")
+    def _serialize_extra(
+        self, value: Optional[dict[str, object]]
+    ) -> Optional[dict[str, object]]:
+        """Serialize ``extra`` with secret-looking values redacted.
+
+        ``extra`` is a raw mapping forwarded to the OGX provider config; the
+        serialized form reaches the startup log, ``/v1/config`` and the
+        ``--dump-configuration`` output.
+        """
+        return None if value is None else cast(dict[str, object], redact_secrets(value))
+
+    def __repr_args__(self) -> Iterable[tuple[Optional[str], Any]]:
+        """Show ``extra`` redacted in ``repr`` and ``str``, which the startup log uses."""
+        for name, value in super().__repr_args__():
+            yield name, redact_secrets(value) if name == "extra" else value
+
     @field_validator("id")
     @classmethod
     def validate_id(cls, value: str) -> str:
@@ -1209,20 +1226,33 @@ UnifiedInferenceProviderEntry = Annotated[
 
 
 # Key-name markers of values that must not appear in logs or API output when
-# ``native_override`` carries them literally. The check is a case-insensitive
-# substring match on the key, so ``aws_secret_access_key`` and
-# ``client_secret`` are covered without listing every spelling.
+# ``native_override`` or a provider's ``extra`` carries them literally. A
+# marker matches as a whole word of the key, case-insensitively, so
+# ``aws_secret_access_key`` and ``client_secret`` are covered and
+# ``max_tokens`` is not.
 SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "api_key",
+    "apikey",
     "api_token",
     "token",
     "password",
     "passwd",
+    "passphrase",
     "secret",
     "private_key",
     "credential",
+    "credentials",
     "authorization",
     "access_key",
+)
+
+# A marker counts when it is a whole word of the key (words split at "_", "-"
+# or "."), so ``max_tokens`` is not a secret while ``api_token`` and
+# ``aws_secret_access_key`` are.
+_SECRET_KEY = re.compile(
+    r"(?:^|[_.\-])(?:"
+    + "|".join(re.escape(m) for m in SECRET_KEY_MARKERS)
+    + r")(?:$|[_.\-])"
 )
 
 REDACTED_VALUE: Final[str] = "**********"
@@ -1233,8 +1263,8 @@ _ENV_REFERENCE = re.compile(
 
 
 def _is_secret_key(key: object) -> bool:
-    """Return whether a mapping key names a value to redact."""
-    return isinstance(key, str) and any(m in key.lower() for m in SECRET_KEY_MARKERS)
+    """Return whether a mapping key names a value to redact, by whole word of the key."""
+    return isinstance(key, str) and _SECRET_KEY.search(key.lower()) is not None
 
 
 def redact_secrets(value: object, under_secret_key: bool = False) -> object:

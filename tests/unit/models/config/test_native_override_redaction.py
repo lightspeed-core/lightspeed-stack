@@ -85,6 +85,26 @@ def test_redact_secrets_masks_a_literal_default_but_keeps_the_variable() -> None
     }
 
 
+def test_redact_secrets_matches_key_words_not_substrings() -> None:
+    """max_tokens is not a secret; apikey, passphrase and aws_secret_access_key are."""
+    override = {
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "tokens_per_minute": "100",
+        "apikey": "literal",
+        "passphrase": "literal",
+        "aws_secret_access_key": "literal",
+        "client-secret": "literal",
+    }
+    assert redact_secrets(override) == {
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "tokens_per_minute": "100",
+        "apikey": REDACTED_VALUE,
+        "passphrase": REDACTED_VALUE,
+        "aws_secret_access_key": REDACTED_VALUE,
+        "client-secret": REDACTED_VALUE,
+    }
+
+
 def test_redact_secrets_covers_everything_below_a_secret_key() -> None:
     """Strings anywhere below a key such as credentials are hidden, including in lists."""
     redacted = redact_secrets(OVERRIDE)

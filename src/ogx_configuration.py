@@ -2003,18 +2003,6 @@ def _derive_allowed_models(
     return allowed
 
 
-_SECRET_KEY_PARTS: Final[frozenset[str]] = frozenset(
-    {"key", "token", "password", "passwd", "secret", "credential", "credentials"}
-)
-
-
-def _names_a_secret(key: str) -> bool:
-    """Return whether a config key names a secret, by its words (``max_tokens`` does not)."""
-    return any(
-        part in _SECRET_KEY_PARTS for part in re.split(r"[^a-z0-9]+", key.lower())
-    )
-
-
 def _derive_one_provider(
     provider: dict[str, Any], ogx_models: list[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
@@ -2046,9 +2034,10 @@ def _derive_one_provider(
         field = INFERENCE_CONFIG_KEYS[hl_type].get(key)
         if field is not None:
             config.setdefault(field, value)
-        elif not _names_a_secret(key):
-            # extra is informational, nothing reads it; a key that names a
-            # secret is left out so its value never reaches the startup log.
+        else:
+            # Synthesis forwards extra to the OGX provider config when the
+            # list is adopted, so every unmapped key is kept; the model
+            # redacts secret-looking values wherever it is printed.
             extra[key] = value
     allowed = _derive_allowed_models(
         provider_id, ogx_models, raw_config.get("allowed_models")
@@ -2187,7 +2176,9 @@ def derive_inference_providers_at_load(
         "providers list under the file's inference section (create the "
         "section if there is none; a ********** stands for a literal secret, "
         "put the ${env.*} reference you use in its place; native_override may "
-        "then drop its inference part):\n%s\nThis compatibility ends when OGX "
+        "then drop the inference providers this list covers, keep any OGX still "
+        "needs, such as an embedding provider a vector store uses):\n%s\nThis "
+        "compatibility ends when OGX "
         "is removed from Lightspeed Core, 1.0 at the latest. See %s",
         config_file,
         len(derived),
@@ -2278,7 +2269,9 @@ def migrate_config_dumb(
                 "add this providers list\n# under the inference section above "
                 "(create the section if there is none), replacing\n# any "
                 "********** with the ${env.*} reference you use; "
-                "native_override may then\n# drop its inference part.\n"
+                "native_override may then\n# drop the inference providers "
+                "this list covers (keep any OGX still needs, such as an\n# "
+                "embedding provider a vector store uses).\n"
             )
             for line in inference_providers_snippet(derived).splitlines():
                 file.write(f"# {line}\n" if line else "#\n")

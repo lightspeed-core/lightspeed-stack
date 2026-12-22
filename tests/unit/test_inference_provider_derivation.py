@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
+from models.config import OpenAIInferenceProviderEntry
 from ogx_configuration import (
     derive_inference_providers,
     ogx_inference_sources,
@@ -215,6 +216,7 @@ def test_ogx_allowed_models_list_is_used_when_nothing_is_registered() -> None:
                 "type": "bedrock",
                 "id": "bedrock",
                 "config": {"region": "us-east-1"},
+                "extra": {"aws_access_key_id": "${env.K}"},
             },
         ),
     ],
@@ -226,19 +228,34 @@ def test_each_provider_type_maps_its_config(
     assert derive_inference_providers(_unified([provider])) == [expected]
 
 
-def test_unmapped_keys_that_name_a_secret_are_left_out_of_extra() -> None:
-    """Nothing reads ``extra``; a secret-looking key would only reach the startup log."""
+def test_unmapped_keys_are_kept_in_extra_and_shown_redacted() -> None:
+    """Every unmapped key stays in extra for synthesis; the model prints secrets masked."""
     provider = {
         "provider_id": "openai",
         "provider_type": "remote::openai",
         "config": {
             "api_key": "${env.OPENAI_API_KEY}",
-            "organization_token": "${env.ORG_TOKEN}",
+            "organization_token": "literal-token",
+            "max_tokens": "${env.MAX_TOKENS:=4096}",
             "timeout": 30,
         },
     }
     derived = derive_inference_providers(_unified([provider]))
-    assert derived[0]["extra"] == {"timeout": 30}
+    assert derived[0]["extra"] == {
+        "organization_token": "literal-token",
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "timeout": 30,
+    }
+    entry = OpenAIInferenceProviderEntry.model_validate(derived[0])
+    assert entry.extra is not None
+    assert entry.extra["organization_token"] == "literal-token"
+    dumped = entry.model_dump()["extra"]
+    assert dumped == {
+        "organization_token": "**********",
+        "max_tokens": "${env.MAX_TOKENS:=4096}",
+        "timeout": 30,
+    }
+    assert "literal-token" not in repr(entry)
 
 
 def test_a_declared_empty_providers_list_is_kept() -> None:
