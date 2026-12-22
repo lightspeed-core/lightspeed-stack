@@ -1064,8 +1064,9 @@ class InferenceProviderEntryBase(ConfigurationBase):
         """Serialize ``extra`` with secret-looking values redacted.
 
         ``extra`` is a raw mapping forwarded to the OGX provider config; the
-        serialized form reaches the startup log, ``/v1/config`` and the
-        ``--dump-configuration`` output.
+        serialized form reaches ``/v1/config`` and the ``--dump-configuration``
+        output, the startup log prints the model's ``repr`` (see
+        :meth:`__repr_args__`).
         """
         return None if value is None else cast(dict[str, object], redact_secrets(value))
 
@@ -1229,16 +1230,17 @@ UnifiedInferenceProviderEntry = Annotated[
 # ``native_override`` or a provider's ``extra`` carries them literally. A
 # marker matches anywhere in the key, case-insensitively and with the
 # separators ignored, so ``aws_secret_access_key``, ``client_secret``,
-# ``sharedsecret`` and ``ACCESSKEY`` are covered; ``token`` alone counts only
-# as a whole word of the key, so ``api_token`` and ``accessToken`` are
-# covered and ``max_tokens`` is not.
+# ``sharedsecret``, ``ACCESSKEY``, ``accessToken`` and ``hftoken`` are all
+# covered. The only keys exempt are the settings in :data:`NON_SECRET_KEYS`.
 SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "api_key",
     "apikey",
     "api_token",
     "token",
+    "bearer",
     "password",
     "passwd",
+    "pwd",
     "passphrase",
     "secret",
     "private_key",
@@ -1248,27 +1250,47 @@ SECRET_KEY_MARKERS: Final[tuple[str, ...]] = (
     "access_key",
 )
 
-# ``token`` is a word of too many harmless keys (``max_tokens``,
-# ``tokens_per_minute``) to count anywhere: it counts only as a whole word
-# (words split at "_", "-", "." and camel-case boundaries). Every other
-# marker counts wherever it appears in the key, compared with the separators
-# removed from both, so ``ACCESSKEY`` and ``private-key`` match ``access_key``
-# and ``private_key``.
-_WORD_ONLY_MARKERS: Final[frozenset[str]] = frozenset({"token"})
+# Provider settings whose name contains a marker but whose value is a count
+# or a tokenizer name, not a secret: the OGX provider configs' token-count
+# settings and their obvious siblings, plus tokenizer settings. Compared in
+# the same normalised form as the keys (lower case, separators removed), so
+# ``max_tokens``, ``maxTokens`` and ``MAX_TOKENS`` are all the same entry.
+# Any key not listed here that contains a marker is treated as a secret.
+NON_SECRET_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "maxtokens",
+        "maxnewtokens",
+        "maxinputtokens",
+        "maxoutputtokens",
+        "maxcompletiontokens",
+        "maxcontexttokens",
+        "defaultchunksizetokens",
+        "defaultchunkoverlaptokens",
+        "tokensperminute",
+        "tokenizer",
+        "tokenizerencoding",
+        "tokenizermode",
+        "modeltokenizermappings",
+    }
+)
+
+# Mappings whose every value is treated as a secret whatever its key: HTTP
+# headers carry credentials under arbitrary names (``Cookie``,
+# ``Ocp-Apim-Subscription-Key``).
+SECRET_PARENT_KEYS: Final[frozenset[str]] = frozenset({"headers"})
+
+# Markers are compared with the separators removed from both the marker and
+# the key, so ``ACCESSKEY``, ``private-key``, ``OpenAIToken`` and ``hftoken``
+# match ``access_key``, ``private_key`` and ``token``. A key ending in
+# ``file`` or ``path`` names a location, not a secret (``private_key_path``,
+# ``aws_web_identity_token_file``), so it is never masked.
 _SECRET_JOINED = re.compile(
-    "|".join(
-        re.escape(m.replace("_", ""))
-        for m in SECRET_KEY_MARKERS
-        if m not in _WORD_ONLY_MARKERS
-    )
+    "|".join(re.escape(m.replace("_", "")) for m in SECRET_KEY_MARKERS)
 )
-_SECRET_WORD = re.compile(
-    r"(?:^|_)(?:" + "|".join(re.escape(m) for m in _WORD_ONLY_MARKERS) + r")(?:$|_)"
-)
-# A camel-case boundary sits before an upper-case letter that follows a
-# lower-case letter or digit, and before the last letter of an acronym run
-# (``OpenAIToken`` splits into ``Open``, ``AI``, ``Token``).
-_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_LOCATION_SUFFIXES: Final[tuple[str, ...]] = ("file", "path")
+_KEY_SEPARATORS = re.compile(r"[-._]")
+# The user-info part of a URL, ``scheme://user:password@host``.
+_URL_USERINFO = re.compile(r"(?<=://)[^/@\s]+(?=@)")
 
 REDACTED_VALUE: Final[str] = "**********"
 
@@ -1280,32 +1302,38 @@ _ENV_REFERENCE = re.compile(
 def _is_secret_key(key: object) -> bool:
     """Return whether a mapping key names a value to redact.
 
-    The key is lower-cased with ``-``, ``.`` and camel-case boundaries turned
-    into ``_``; a marker of :data:`SECRET_KEY_MARKERS` then matches anywhere
-    in it with the separators ignored, except ``token``, which matches only
-    as a whole word. So ``accessToken``, ``OpenAIToken``, ``api-key``,
-    ``ACCESSKEY``, ``sharedsecret`` and ``aws_secret_access_key`` match
-    while ``max_tokens`` and ``tokensPerMinute`` do not.
+    The key is lower-cased with its ``_``, ``-`` and ``.`` removed. One of
+    :data:`SECRET_PARENT_KEYS` is a secret; otherwise, unless it is one of
+    :data:`NON_SECRET_KEYS` or names a file or path, a marker of
+    :data:`SECRET_KEY_MARKERS` matching anywhere in it makes it a secret. So
+    ``accessToken``, ``OpenAIToken``, ``hftoken``, ``oauth_tokens``,
+    ``api-key``, ``ACCESSKEY``, ``sharedsecret``, ``aws_secret_access_key``
+    and ``headers`` are secrets while ``max_tokens``, ``tokensPerMinute``,
+    ``tokenizer`` and ``aws_web_identity_token_file`` are not.
     """
     if not isinstance(key, str):
         return False
-    words = _CAMEL_BOUNDARY.sub("_", key).replace("-", "_").replace(".", "_").lower()
-    return (
-        _SECRET_JOINED.search(words.replace("_", "")) is not None
-        or _SECRET_WORD.search(words) is not None
-    )
+    joined = _KEY_SEPARATORS.sub("", key).lower()
+    if joined in SECRET_PARENT_KEYS:
+        return True
+    if joined in NON_SECRET_KEYS or joined.endswith(_LOCATION_SUFFIXES):
+        return False
+    return _SECRET_JOINED.search(joined) is not None
 
 
 def redact_secrets(value: object, under_secret_key: bool = False) -> object:
     """Return a copy of a raw OGX mapping with secret-looking string values hidden.
 
     A string under a key that names a secret (see :data:`SECRET_KEY_MARKERS`),
-    or anywhere below such a key, is replaced by :data:`REDACTED_VALUE`. A
+    or anywhere below such a key, is replaced by :data:`REDACTED_VALUE`, and
+    so is a number or boolean there (a numeric password written unquoted). A
     ``${env.VAR}`` reference is kept: it is the name of a variable, not a
     secret. A reference with a literal default, ``${env.VAR:=value}``, keeps
     the name and masks the default, since the default may be the secret
-    itself. Mappings and lists are walked; other values are returned as they
-    are. The input is not modified.
+    itself. Under any key, the user-info of a URL (``scheme://user:pw@host``)
+    is masked unless it is written as ``${env.*}`` references. Mappings and
+    lists are walked; other values are returned as they are. The input is
+    not modified.
 
     Parameters:
         value: The value to redact, usually ``ogx.config.native_override``.
@@ -1322,21 +1350,35 @@ def redact_secrets(value: object, under_secret_key: bool = False) -> object:
         }
     if isinstance(value, list):
         return [redact_secrets(item, under_secret_key) for item in value]
-    if under_secret_key and isinstance(value, str) and value:
-        reference = _ENV_REFERENCE.match(value)
-        if reference is None:
-            return REDACTED_VALUE
-        if reference.group("default"):
-            return (
-                "${env."
-                + reference.group("name")
-                + ":"
-                + reference.group("op")
-                + REDACTED_VALUE
-                + "}"
-            )
-        return value
+    if not isinstance(value, str):
+        hide = under_secret_key and value is not None
+        return REDACTED_VALUE if hide else value
+    if under_secret_key and value:
+        return _redact_secret_string(value)
+    return _URL_USERINFO.sub(_mask_userinfo, value)
+
+
+def _redact_secret_string(value: str) -> str:
+    """Return a string found under a secret key, masked unless it is an env reference."""
+    reference = _ENV_REFERENCE.match(value)
+    if reference is None:
+        return REDACTED_VALUE
+    if reference.group("default"):
+        return (
+            "${env."
+            + reference.group("name")
+            + ":"
+            + reference.group("op")
+            + REDACTED_VALUE
+            + "}"
+        )
     return value
+
+
+def _mask_userinfo(match: re.Match[str]) -> str:
+    """Return the URL user-info masked, unless it is written as ``${env.*}`` references."""
+    userinfo = match.group(0)
+    return userinfo if "${env." in userinfo else REDACTED_VALUE
 
 
 class UnifiedOgxConfig(ConfigurationBase):

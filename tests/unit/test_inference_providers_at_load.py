@@ -83,7 +83,12 @@ def test_loader_adds_the_providers_and_logs_the_block(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A lift-and-shift file loads with derived providers, the key resolved, and one ERROR."""
-    config = _unified([OPENAI], MODELS)
+    literal = dict(
+        OPENAI,
+        provider_id="literal",
+        config={"api_key": "sk-LITERALKEY", "client_secret": "${env.LCS_T_SECRET}"},
+    )
+    config = _unified([OPENAI, literal], MODELS)
     config.update(
         {
             "name": "migrated",
@@ -96,11 +101,12 @@ def test_loader_adds_the_providers_and_logs_the_block(
     path = tmp_path / "lightspeed-stack.yaml"
     path.write_text(yaml.dump(config), encoding="utf-8")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-unit")
+    monkeypatch.setenv("LCS_T_SECRET", "cs-RESOLVED")
     cfg = AppConfig()
     with caplog.at_level(logging.ERROR, logger="lightspeed_stack.ogx_configuration"):
         cfg.load_configuration(str(path))
     providers = cfg.inference.providers
-    assert [p.id for p in providers] == ["openai"]
+    assert [p.id for p in providers] == ["openai", "literal"]
     openai = providers[0]
     assert isinstance(openai, OpenAIInferenceProviderEntry)
     assert openai.skip_model_discovery is True
@@ -118,6 +124,13 @@ def test_loader_adds_the_providers_and_logs_the_block(
     assert "declares no inference.providers" in errors[0]
     assert "skip_model_discovery: true" in errors[0]
     assert "OGX is removed" in errors[0]
+    # the literal key is masked in the log, the reference printed as written
+    assert "sk-LITERALKEY" not in errors[0]
+    assert "${env.LCS_T_SECRET}" in errors[0]
+    # the resolved secret in extra never reaches the printed configuration
+    printed = str(cfg.configuration) + cfg.configuration.model_dump_json()
+    assert "cs-RESOLVED" not in printed
+    assert "sk-LITERALKEY" not in printed
 
 
 def test_unset_variable_of_a_derived_provider_is_reported_with_its_origin(
@@ -160,7 +173,8 @@ def test_snippet_is_the_providers_list_with_secrets_redacted() -> None:
 
 def test_migration_tool_appends_the_block_as_a_comment(tmp_path: Path) -> None:
     """``--migrate-config`` writes the derived block as comments the operator can adopt."""
-    run_yaml = {"version": 2, "providers": {"inference": [OPENAI]}, "models": MODELS}
+    literal = dict(OPENAI, config={"api_key": "sk-LITERALKEY"})
+    run_yaml = {"version": 2, "providers": {"inference": [literal]}, "models": MODELS}
     (tmp_path / "run.yaml").write_text(yaml.dump(run_yaml), encoding="utf-8")
     (tmp_path / "lightspeed-stack.yaml").write_text(
         yaml.dump(
@@ -190,7 +204,10 @@ def test_migration_tool_appends_the_block_as_a_comment(tmp_path: Path) -> None:
         for line in lines[start:]
         if line.startswith("#")
     )
-    assert yaml.safe_load(commented)["providers"][0]["id"] == "openai"
+    block = yaml.safe_load(commented)["providers"][0]
+    assert block["id"] == "openai"
+    assert block["config"]["api_key"] == "**********"
+    assert "sk-LITERALKEY" not in text[text.index("# providers:") :]
 
 
 def test_an_unrelated_unset_variable_is_not_blamed_on_the_derivation(

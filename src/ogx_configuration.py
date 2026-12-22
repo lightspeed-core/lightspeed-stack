@@ -2070,8 +2070,8 @@ def _derive_one_provider(
 
     Returns:
         The derived entry, or None when the provider has no registry
-        equivalent, an unusable id, or is an embedding provider without
-        registered models (the entry would be invalid).
+        equivalent, an unusable id, or is an embedding provider with neither
+        registered models nor an allow-list (the entry would be invalid).
 
     """
     ogx_type = provider.get("provider_type")
@@ -2129,10 +2129,12 @@ def derive_inference_providers(
     is the ``id``, the config keys are mapped through
     :data:`INFERENCE_CONFIG_KEYS` and the rest kept under ``extra``, and the
     models the source registers for the provider become ``allowed_models``
-    with discovery off, so the catalog is static as it was on 0.7 and starts
-    without reaching the backend. A provider without registered models keeps
-    discovery on, as OGX did; an embedding provider without them is skipped,
-    since its entry requires an allow-list. Secrets stay as the ``${env.*}``
+    with discovery off, narrowed by the provider's own OGX ``allowed_models``
+    when it has one, so the catalog is static as it was on 0.7 and starts
+    without reaching the backend. A provider with only the OGX list gets it
+    as the static allow-list; one with neither keeps discovery on, as OGX
+    did; an embedding provider with neither is skipped, since its entry
+    requires an allow-list. Secrets stay as the ``${env.*}``
     references the operator wrote; the loader resolves them with the rest of
     the file. Providers that cannot be derived are reported with a warning.
 
@@ -2159,9 +2161,10 @@ def derive_inference_providers(
         if entry is None or entry["id"] in seen_ids:
             logger.warning(
                 "OGX inference provider %r (%s) is not derived into "
-                "inference.providers: no registry equivalent, no usable id, or an "
-                "embedding provider without registered models; the service "
-                "cannot serve models through it",
+                "inference.providers (no registry equivalent, no usable id, gated "
+                "off by an unset variable, a duplicate id, or an embedding provider "
+                "without an allow-list); OGX still uses it, the service's model "
+                "catalog does not",
                 provider.get("provider_id"),
                 provider.get("provider_type"),
             )
@@ -2230,13 +2233,14 @@ def derive_inference_providers_at_load(
         "native_override or a profile. %d provider(s) were derived from the OGX "
         "configuration for this start. Declare them for good by adding this "
         "providers list under the file's inference section (create the "
-        "section if there is none; a ********** stands for a literal secret, "
-        "put the ${env.*} reference you use in its place; the list is a "
-        "snapshot of this environment, declare any provider or model an unset "
-        "variable left out; an inference list under native_override replaces "
-        "the whole OGX one, so keep it complete for what OGX still needs, such "
-        "as an embedding provider a vector store uses, or remove it entirely "
-        "once the baseline or a profile supplies them):\n%s\nThis "
+        "section if there is none; a ********** stands for a literal value "
+        "under a secret-looking key, put the ${env.*} reference you use, or the "
+        "plain value if it is no secret, in its place; the list is a snapshot "
+        "of this environment, declare any provider or model an unset variable "
+        "left out; an inference list under native_override replaces the whole "
+        "OGX one, so keep it complete for what OGX still needs, such as an "
+        "embedding provider a vector store uses, or remove it entirely once the "
+        "baseline, a profile or the declared list supplies them):\n%s\nThis "
         "compatibility ends when OGX "
         "is removed from Lightspeed Core, 1.0 at the latest. See %s",
         config_file,
@@ -2267,6 +2271,11 @@ def migrate_config_dumb(
     All other ``lightspeed-stack.yaml`` content (name, service, byok_rag, …) is
     preserved untouched, so any existing enrichment keeps working in unified
     mode exactly as it did in legacy mode.
+
+    When the lifted ``run.yaml`` has inference providers the service can
+    derive, the ``inference.providers`` list it would derive at start is
+    appended as a comment block for the operator to adopt; the YAML body
+    itself is unchanged.
 
     Parameters:
         run_yaml_path: Path to the legacy OGX ``run.yaml``.
@@ -2327,13 +2336,15 @@ def migrate_config_dumb(
                 "an\n# ERROR line, until OGX is removed. Declare them for good: "
                 "add this providers list\n# under the inference section above "
                 "(create the section if there is none), replacing\n# any "
-                "********** with the ${env.*} reference you use. The list is a "
-                "snapshot of this\n# environment: declare any provider or "
-                "model an unset variable left out. An inference\n# list under "
-                "native_override replaces the whole OGX one, so keep it "
-                "complete for what\n# OGX still needs (such as an embedding "
-                "provider a vector store uses) or remove it\n# entirely once "
-                "the baseline or a profile supplies them.\n"
+                "********** (a literal value under a secret-looking key) with "
+                "the ${env.*}\n# reference you use, or the plain value if it "
+                "is no secret. The list is a snapshot of\n# this environment: "
+                "declare any provider or model an unset variable left out. "
+                "An\n# inference list under native_override replaces the "
+                "whole OGX one, so keep it\n# complete for what OGX still "
+                "needs (such as an embedding provider a vector store\n# uses) "
+                "or remove it entirely once the baseline, a profile or the "
+                "declared list\n# supplies them.\n"
             )
             for line in inference_providers_snippet(derived).splitlines():
                 file.write(f"# {line}\n" if line else "#\n")
