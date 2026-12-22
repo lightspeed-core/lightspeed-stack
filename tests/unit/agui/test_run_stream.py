@@ -108,7 +108,9 @@ def test_client_mode_completion_records_usage_only(mocker: MockerFixture) -> Non
     _start(adapter, None)
     adapter.run_stream.call_args.kwargs["on_complete"](run_result)
 
-    record_usage.assert_called_once_with(run_result, USER_ID, PROVIDER_ID, MODEL_ID)
+    record_usage.assert_called_once_with(
+        run_result.usage, USER_ID, PROVIDER_ID, MODEL_ID
+    )
     record_persistence.assert_not_called()
 
 
@@ -135,7 +137,9 @@ def test_server_mode_completion_records_usage_and_persists(
     kwargs = adapter.run_stream.call_args.kwargs
     kwargs["on_complete"](run_result)
 
-    record_usage.assert_called_once_with(run_result, USER_ID, PROVIDER_ID, MODEL_ID)
+    record_usage.assert_called_once_with(
+        run_result.usage, USER_ID, PROVIDER_ID, MODEL_ID
+    )
     record_persistence.assert_called_once_with(
         run_result,
         user_id=USER_ID,
