@@ -582,6 +582,7 @@ reference.
 | 2026-08-24 | Legacy two-file removal moves from 0.7 to 0.8 | Unified replacement only completed in 0.7; operators need a full release with a working migration path (confirmed by @sbunciak) |
 | 2026-08-25 | `baseline: default`'s built-in OpenAI provider deprecated in 0.7, removed in 0.8 | LCORE-3696: `default` shipped in 0.6.0 GA, so the ESA one-minor deprecation phase applies (confirmed by @sbunciak) |
 | 2026-12-10 | Legacy two-file path removed: the field is rejected at load, the client always synthesizes | LCORE-3695, the removal Decision S2 scheduled for 0.8 |
+| 2026-12-21 | 0.8 compatibility: a legacy pair is converted in memory at every start with an ERROR line, and a configuration without `inference.providers` gets them derived from its OGX providers; both until OGX is removed | LCORE-6184 (#3532, #3537, #3539, #3540); removal tracked in LCORE-6194 |
 | 2026-12-17 | Built-in OpenAI provider removed from `baseline: default`; `byo-llm` becomes an alias; synthesis warns when no LLM provider results | LCORE-3721, the removal LCORE-3696 scheduled for 0.8 |
 
 ## Appendix A — Worked example: legacy → unified migration
@@ -603,7 +604,7 @@ providers:
 ```
 
 ```yaml
-# lightspeed-stack.yaml (legacy pair; does not load since 0.8)
+# lightspeed-stack.yaml (legacy pair; converted in memory at start since 0.8, see the 0.8 migration notes)
 name: LCS
 ogx:
   use_as_library_client: true
