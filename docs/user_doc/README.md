@@ -16,6 +16,8 @@ Stack.
   safety features.
 - [vLLM OAuth2](vllm_oauth_guide.md) - token fetch and refresh for vLLM
   inference providers behind an OAuth2 gateway.
+- [AG-UI widget system](agui_guide.md) - the `/v1/agui` endpoint, client
+  integration, and MCP tools that drive UI widgets.
 - [Splunk](splunk.md), [OpenTelemetry](opentelemetry.md), [Sentry](sentry.md),
   and [user data collection](user_data_collection.md) - observability and data
   export features.
