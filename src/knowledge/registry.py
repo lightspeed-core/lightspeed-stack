@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final, Optional
 
 from knowledge.errors import (
     DuplicateKnowledgeSourceError,
+    KnowledgeSourceNotDynamicError,
     KnowledgeSourceNotFoundError,
 )
 from knowledge.sources.faiss import FaissKnowledgeSource
@@ -64,6 +65,52 @@ class KnowledgeSourceRegistry(metaclass=Singleton):
             len(source_names),
             source_names,
         )
+
+    def register(self, source: KnowledgeSource) -> None:
+        """Register one dynamic knowledge source.
+
+        Static sources are loaded by ``initialize`` and cannot be added here.
+
+        Args:
+            source: Dynamic source to keep until it is unregistered. Later
+                lookups use ``source.name``.
+
+        Raises:
+            KnowledgeSourceNotDynamicError: If ``source`` is not dynamic.
+                The registry is left unchanged.
+            DuplicateKnowledgeSourceError: If that name is already registered.
+                The registry is left unchanged.
+
+        """
+        if not source.dynamic:
+            raise KnowledgeSourceNotDynamicError(source.name)
+        if source.name in self._sources:
+            raise DuplicateKnowledgeSourceError(source.name)
+        self._sources[source.name] = source
+
+    def unregister(self, name: str) -> KnowledgeSource:
+        """Remove one dynamic knowledge source.
+
+        Static sources loaded by ``initialize`` stay registered.
+
+        Args:
+            name: Registered dynamic source name.
+
+        Returns:
+            The source that was removed.
+
+        Raises:
+            KnowledgeSourceNotFoundError: If the name is not registered.
+                The registry is left unchanged.
+            KnowledgeSourceNotDynamicError: If the source is registered but
+                not dynamic. The registry is left unchanged.
+
+        """
+        if (source := self.find_source(name)) is None:
+            raise KnowledgeSourceNotFoundError(name)
+        if not source.dynamic:
+            raise KnowledgeSourceNotDynamicError(name)
+        return self._sources.pop(name)
 
     def find_source(self, name: str) -> Optional[KnowledgeSource]:
         """Find a knowledge source by name when absence is acceptable.
