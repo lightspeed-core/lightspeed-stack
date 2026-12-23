@@ -12,7 +12,7 @@ from fastapi import Request
 import constants
 from configuration import configuration
 from log import get_logger
-from models.api.requests import QueryRequest
+from models.api.requests import AGUIForwardedProps, QueryRequest
 from models.api.requests.responses import ResponsesRequest
 from responses.models import AllowedToolsFilter, InputToolMCP
 from utils.mcp.mcp_headers import ensure_bearer_prefix
@@ -266,5 +266,54 @@ class MCPSettings:
                         enabled=_enabled_from_allowed_tools(tool.allowed_tools),
                     )
                 )
+
+        return settings
+
+    @classmethod
+    def from_agui_request(
+        cls, request: Request, query_request: AGUIForwardedProps, token: str
+    ) -> list[MCPSettings]:
+        """Build MCP settings for every configured MCP server for an AG-UI request.
+
+        Parameters:
+            request: Incoming HTTP request. Supplies client MCP headers and
+                allowlisted headers to propagate.
+            query_request: Lightspeed options from the AG-UI request's
+                ``forwardedProps``. ``no_tools`` disables every server.
+            token: Authenticated user token. Used for ``kubernetes``
+                authorization headers.
+
+        Returns:
+            One MCP setting per configured server, including that server's
+            resolved headers. ``enabled`` is false when the request disables
+            tools, when a client authorization header is missing, or when a
+            secret file cannot be read. A missing oauth header leaves the
+            server enabled.
+
+        """
+        request_mcp_headers = _get_mcp_headers_from_request(request)
+
+        settings: list[MCPSettings] = []
+        for server in configuration.mcp_servers:
+            headers, valid = _resolve_configured_headers(
+                server.name,
+                server.authorization_headers,
+                token,
+                request_mcp_headers,
+            )
+
+            enabled = valid and not query_request.no_tools
+
+            for propagated_header in server.headers:
+                if not headers.get(propagated_header) and (
+                    value := request.headers.get(propagated_header)
+                ):
+                    headers[propagated_header] = value
+
+            settings.append(
+                MCPSettings(
+                    id=server.name, url=server.url, headers=headers, enabled=enabled
+                )
+            )
 
         return settings
