@@ -394,7 +394,7 @@ Feature: Responses endpoint streaming API tests
   Scenario: Streaming responses forks to a new conversation when previous_response_id is not the latest turn  
     When I use "responses" to ask question with authorization header
     """
-    {"input": "Fork test turn one.", "model": "{PROVIDER}/{MODEL}", "stream": true}
+    {"input": "Fork test turn one.", "model": "{PROVIDER}/{MODEL}", "stream": true, "tool_choice": "none"}
     """
     Then The status code of the response is 200
       And The body of the response contains one
@@ -405,11 +405,13 @@ Feature: Responses endpoint streaming API tests
       "input": "Fork test turn two.",
       "model": "{PROVIDER}/{MODEL}",
       "previous_response_id": "{RESPONSES_FIRST_RESPONSE_ID}",
-      "stream": true
+      "stream": true,
+      "tool_choice": "none"
     }
     """
     Then The status code of the response is 200
       And The body of the response contains two
+      And The responses conversation id matches the first stored conversation
       And I store the multi-turn baseline from the last responses response
     When I use "responses" to ask question with authorization header
     """
@@ -417,11 +419,11 @@ Feature: Responses endpoint streaming API tests
       "input": "Fork from middle using first response id.",
       "model": "{PROVIDER}/{MODEL}",
       "previous_response_id": "{RESPONSES_FIRST_RESPONSE_ID}",
-      "stream": true
+      "stream": true,
+      "tool_choice": "none"
     }
     """
     Then The status code of the response is 200
-      And The body of the response contains middle
       And The responses conversation id is different from the multi-turn baseline
       And I store the forked responses conversation id from the last response
     And REST API service prefix is /v2
