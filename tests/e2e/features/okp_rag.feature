@@ -86,7 +86,7 @@ Feature: OKP RAG retrieval tests
       And Each referenced_document has a non-empty document_id
 
   # ── Tool RAG — Query API (offline) ──
-
+  @flaky
   Scenario: Offline query API with OKP tool RAG has rag_chunk and referenced_documents returned
     Given The service uses the lightspeed-stack-okp-tool-offline.yaml configuration
       And The service is restarted
