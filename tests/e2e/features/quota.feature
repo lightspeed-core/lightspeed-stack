@@ -67,6 +67,45 @@ Feature: Quota management
       And The token metrics are not changed
 
 
+  # AG-UI assertion steps are not implemented yet
+  @skip @AGUI
+  Scenario: agui is served once, then is rejected with 429 before streaming
+     When I use "agui" to ask question
+     """
+     {
+       "threadId": "conv_ed25477f82d1f100679c73e5d61b89b104f02e77b535b91b",
+       "runId": "run-1",
+       "messages": [
+         {"id": "msg-1", "role": "user", "content": "Reply with the single word: ok."}
+       ],
+       "state": {},
+       "tools": [],
+       "context": [],
+       "forwardedProps": {"provider": "{PROVIDER}", "model": "{MODEL}"}
+     }
+     """
+     Then The status code of the response is 200
+      And The AG-UI event stream ends with a "RUN_FINISHED" event
+      And I capture the current token metrics
+     When I use "agui" to ask question
+     """
+     {
+       "threadId": "conv_ed25477f82d1f100679c73e5d61b89b104f02e77b535b91b",
+       "runId": "run-2",
+       "messages": [
+         {"id": "msg-3", "role": "user", "content": "Reply with the single word: ok."}
+       ],
+       "state": {},
+       "tools": [],
+       "context": [],
+       "forwardedProps": {"provider": "{PROVIDER}", "model": "{MODEL}"}
+     }
+     """
+     Then The status code of the response is 429
+      And The response is the quota exceeded error for that user
+      And The token metrics are not changed
+
+
   Scenario: infer is served once, then is rejected, when the quota subject is the user id
      When I use "infer" to ask question
      """

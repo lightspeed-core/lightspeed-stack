@@ -55,6 +55,42 @@ Feature: MCP tests
     And The token metrics have increased
 
 
+  @MCPFileAuthConfig @cfg_mcp @skip @AGUI @flaky
+  Scenario: Check if AG-UI endpoint streams MCP tool calls when MCP file-based auth token is passed
+      Given The service uses the lightspeed-stack-mcp-file-auth.yaml configuration
+      And The service is restarted
+    And The mcp-file mcp server Authorization header is set to "/tmp/mcp-token"
+    When I use "agui" to ask question
+    """
+    {
+      "threadId": "conv_8b21022a272c407f2833d07b1c9dcb6376b648028074ed18",
+      "runId": "run-1",
+      "messages": [
+        {
+          "id": "msg-1",
+          "role": "system",
+          "content": "You MUST use the mock_tool_e2e tool to answer. Do not respond without calling it."
+        },
+        {
+          "id": "msg-2",
+          "role": "user",
+          "content": "Call the mock_tool_e2e tool with the message \"hello\" and report exactly what it returned."
+        }
+      ],
+      "state": {},
+      "tools": [],
+      "context": [],
+      "forwardedProps": {
+        "provider": "{PROVIDER}",
+        "model": "{MODEL}"
+      }
+    }
+    """
+    Then The status code of the response is 200
+    And The AG-UI event stream contains "TOOL_CALL_START", "TOOL_CALL_ARGS" and "TOOL_CALL_END" events
+    And The AG-UI event stream ends with a "RUN_FINISHED" event
+
+
   @MCPKubernetesAuthConfig @cfg_mcp
   Scenario: Check if tools endpoint succeeds when MCP kubernetes auth token is passed
       Given MCP configuration is reset for a new scenario
