@@ -6,4 +6,5 @@ Unit tests for the streaming-query and query projectors.
 
 ## [test_event_stream.py](test_event_stream.py)
 
-Unit tests for `QueryEventStream` (SSE encode and `consume`).
+Unit tests for QueryEventStream streaming encode and consume paths.
+

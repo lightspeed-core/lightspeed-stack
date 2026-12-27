@@ -68,6 +68,10 @@ Unit tests for JwtRoleRule model.
 
 Unit tests for ModelContextProtocolServer model.
 
+## [test_native_override_redaction.py](test_native_override_redaction.py)
+
+Unit tests for the redaction of secret-looking values in ``native_override``.
+
 ## [test_observability_configuration.py](test_observability_configuration.py)
 
 Unit tests for ObservabilityConfiguration model.

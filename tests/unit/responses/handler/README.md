@@ -6,32 +6,33 @@ Unit tests for the Responses agent-loop handler.
 
 ## [helpers.py](helpers.py)
 
-Shared request, PreparedResponsesRun, and response envelope builders.
+Shared builders for Responses handler tests.
 
 ## [test_dispatch.py](test_dispatch.py)
 
-Tests for handle_responses streaming vs non-streaming routing.
+Tests for the Responses handler public entry point.
 
 ## [test_envelope.py](test_envelope.py)
 
-Tests for response envelope tools, instructions, and projector policy.
+Tests for Responses handler envelope and projector policy.
 
 ## [test_execute.py](test_execute.py)
 
-Tests for stream kwargs, SSE trailer, and runner entry points.
+Tests for Responses handler execution callables and flow entry points.
 
 ## [test_finalize.py](test_finalize.py)
 
-Tests for topic summary, turn persistence, and post-run finalize.
+Tests for Responses handler post-run persistence and span cleanup.
 
 ## [test_outcome.py](test_outcome.py)
 
-Tests for success and failure telemetry hooks.
-
-## [test_splunk.py](test_splunk.py)
-
-Tests for completed, shield-blocked, and error Splunk dispatch.
+Tests for Responses handler outcome telemetry hooks.
 
 ## [test_prepare.py](test_prepare.py)
 
-Tests for prepare helpers and prepare_run assembly.
+Tests for Responses handler prepare helpers and prepare_run.
+
+## [test_splunk.py](test_splunk.py)
+
+Unit tests for agent-loop Responses Splunk telemetry.
+
