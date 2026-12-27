@@ -288,7 +288,7 @@ disable_error_code = "attr-defined"
 # Presidio (used by src/pii_redaction_engine) ships py.typed but leaves some public
 # constructors unannotated, so calling them trips disallow_untyped_calls. Allow
 # those specific untyped calls rather than annotating a third-party library.
-untyped_calls_exclude = ["presidio_analyzer", "presidio_anonymizer"]
+untyped_calls_exclude = ["presidio_analyzer", "presidio_anonymizer", "authlib.jose"]
 
 [tool.coverage.run]
 omit = ["*/test_*.py"]
