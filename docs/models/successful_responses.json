@@ -156,6 +156,13 @@
                 "title": "Action",
                 "type": "string"
             },
+            "AgentRunContextStatus": {
+                "enum": [
+                    "full",
+                    "compacted"
+                ],
+                "type": "string"
+            },
             "AgentStepPersistenceNoopConfiguration": {
                 "additionalProperties": false,
                 "description": "Agent step persistence disabled (no harness store).",
@@ -1730,7 +1737,9 @@
                                     "chunk_filter_query": null,
                                     "max_chunks": 5,
                                     "offline": true,
-                                    "rhokp_url": null
+                                    "products": [],
+                                    "rhokp_url": null,
+                                    "search_mode": null
                                 },
                                 "retrieval": {
                                     "inline": {
@@ -1793,13 +1802,6 @@
                 ],
                 "title": "ConfigurationResponse",
                 "type": "object"
-            },
-            "ContextStatus": {
-                "enum": [
-                    "full",
-                    "summarized"
-                ],
-                "type": "string"
             },
             "ConversationDeleteResponse": {
                 "description": "Response for deleting a conversation.",
@@ -3750,6 +3752,14 @@
                         "description": "Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid').",
                         "title": "OKP search mode"
                     },
+                    "products": {
+                        "description": "Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product.",
+                        "items": {
+                            "$ref": "`#/components/schemas/`OkpProductFilterConfiguration"
+                        },
+                        "title": "OKP product filters",
+                        "type": "array"
+                    },
                     "max_chunks": {
                         "default": 5,
                         "description": "Maximum number of chunks fetched from OKP.",
@@ -3760,6 +3770,30 @@
                     }
                 },
                 "title": "OkpConfiguration",
+                "type": "object"
+            },
+            "OkpProductFilterConfiguration": {
+                "additionalProperties": false,
+                "description": "One product restriction applied to every OKP search.\n\nThe server matches ``product`` exactly and OR-combines ``versions``.\nAn empty ``versions`` list matches that product at any version.\nSeveral filters on one source are OR-combined.",
+                "properties": {
+                    "product": {
+                        "description": "Product slug, for example 'openshift_container_platform'.",
+                        "title": "Product",
+                        "type": "string"
+                    },
+                    "versions": {
+                        "description": "Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product.",
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Versions",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "product"
+                ],
+                "title": "OkpProductFilterConfiguration",
                 "type": "object"
             },
             "OpenAIInferenceProviderConfig": {
@@ -5650,7 +5684,7 @@
                 "type": "object"
             },
             "QueryResponse": {
-                "description": "Model representing LLM response to a query.\n\nAttributes:\n    conversation_id: The optional conversation ID (UUID).\n    response: The response.\n    rag_chunks: Deprecated. List of RAG chunks used to generate the response.\n        This information is now available in tool_results under file_search_call type.\n    referenced_documents: The URLs and titles for the documents used to generate the response.\n    tool_calls: List of tool calls made during response generation.\n    tool_results: List of tool results.\n    truncated: Whether conversation history was truncated.\n    context_status: Whether the conversation context was sent in full\n        (\"full\") or older turns were replaced by a summary (\"summarized\").\n    input_tokens: Number of tokens sent to LLM.\n    output_tokens: Number of tokens received from LLM.\n    available_quotas: Quota available as measured by all configured quota limiters.",
+                "description": "Model representing LLM response to a query.\n\nAttributes:\n    conversation_id: The optional conversation ID (UUID).\n    response: The response.\n    rag_chunks: Deprecated. List of RAG chunks used to generate the response.\n        This information is now available in tool_results under file_search_call type.\n    referenced_documents: The URLs and titles for the documents used to generate the response.\n    tool_calls: List of tool calls made during response generation.\n    tool_results: List of tool results.\n    truncated: Whether conversation history was truncated.\n    context_status: Whether agent message history for this run was full or\n        compacted before inference.\n    input_tokens: Number of tokens sent to LLM.\n    output_tokens: Number of tokens received from LLM.\n    available_quotas: Quota available as measured by all configured quota limiters.",
                 "examples": [
                     {
                         "available_quotas": {
@@ -5742,12 +5776,12 @@
                         "type": "boolean"
                     },
                     "context_status": {
-                        "$ref": "`#/components/schemas/`ContextStatus",
+                        "$ref": "`#/components/schemas/`AgentRunContextStatus",
                         "default": "full",
-                        "description": "Context status: \"full\" (no compaction) or \"summarized\" (older turns replaced by a summary)",
+                        "description": "Whether agent history for this run was sent in full or compacted into a summary of older turns.",
                         "examples": [
                             "full",
-                            "summarized"
+                            "compacted"
                         ]
                     },
                     "input_tokens": {
@@ -8382,7 +8416,7 @@
             },
             "UnifiedOgxConfig": {
                 "additionalProperties": false,
-                "description": "Backend-specific knobs for unified-mode OGX synthesis.\n\nPer Decision S5 of the design spike, backend-agnostic high-level sections\n(inference, ...) live at the configuration root, not here. This block holds\nonly the OGX-specific synthesis controls: which baseline to start\nfrom, an optional profile file, and a raw native_override escape hatch.\n\nAttributes:\n    baseline: Synthesis starting point. \"default\" begins from LCORE's\n        built-in baseline (src/data/default_run.yaml) including the\n        conditional OpenAI inference provider. \"byo-llm\" begins from the\n        same file with that OpenAI row removed. \"empty\" begins from an\n        empty dict (used by the migration tool for an exact round-trip).\n        Ignored when `profile` is set.\n    profile: Optional path to a user-authored run.yaml-shaped file used as\n        the synthesis baseline. Relative paths resolve against the directory\n        of the loaded lightspeed-stack.yaml.\n    native_override: Raw OGX schema deep-merged last (maps merge\n        recursively, lists and scalars replace). The escape hatch for\n        anything the high-level sections do not express. Note:\n        `registered_resources.models` is a list, so a native_override\n        that sets it replaces \u2014 not merges with \u2014 any LLM models LCORE\n        auto-registered from `inference.providers[].allowed_models`.",
+                "description": "Backend-specific knobs for unified-mode OGX synthesis.\n\nPer Decision S5 of the design spike, backend-agnostic high-level sections\n(inference, ...) live at the configuration root, not here. This block holds\nonly the OGX-specific synthesis controls: which baseline to start\nfrom, an optional profile file, and a raw native_override escape hatch.\n\nAttributes:\n    baseline: Synthesis starting point. \"default\" begins from LCORE's\n        built-in baseline (src/data/default_run.yaml), which ships no\n        LLM provider since 0.8; declare yours under `inference.providers`.\n        \"byo-llm\" is the same baseline, kept as an alias for 0.7\n        configurations. \"empty\" begins from an empty dict (used by the\n        migration tool for an exact round-trip). Ignored when `profile`\n        is set.\n    profile: Optional path to a user-authored run.yaml-shaped file used as\n        the synthesis baseline. Relative paths resolve against the directory\n        of the loaded lightspeed-stack.yaml.\n    native_override: Raw OGX schema deep-merged last (maps merge\n        recursively, lists and scalars replace). The escape hatch for\n        anything the high-level sections do not express. Note:\n        `registered_resources.models` is a list, so a native_override\n        that sets it replaces \u2014 not merges with \u2014 any LLM models LCORE\n        auto-registered from `inference.providers[].allowed_models`.",
                 "properties": {
                     "baseline": {
                         "default": "default",
@@ -9060,6 +9094,7 @@
                         "title": "Resource"
                     },
                     "grant_type": {
+                        "const": "client_credentials",
                         "default": "client_credentials",
                         "description": "OAuth2 grant type for the token request. Supported: 'client_credentials'.",
                         "title": "Grant type",
@@ -9068,6 +9103,10 @@
                     "client_auth_method": {
                         "default": "post_body",
                         "description": "How the client authenticates at the token endpoint. Supported values: 'post_body' sends client_id and client_secret in the form body (client_secret_post); 'basic_auth' sends them as an HTTP Basic header (client_secret_basic).",
+                        "enum": [
+                            "post_body",
+                            "basic_auth"
+                        ],
                         "title": "Client authentication method",
                         "type": "string"
                     }

@@ -93,6 +93,12 @@ Note: this is not a real model, just an enumeration of all action names.
 
 
 
+## AgentRunContextStatus
+
+
+
+
+
 ## AgentStepPersistenceNoopConfiguration
 
 
@@ -605,12 +611,6 @@ Attributes:
 | Field | Type | Description |
 |-------|------|-------------|
 | configuration |  |  |
-
-
-## ContextStatus
-
-
-
 
 
 ## ConversationDeleteResponse
@@ -1393,7 +1393,24 @@ or ``rag.retrieval.tool.sources``.
 | offline | boolean | When True, use parent_id for OKP chunk source URLs. When False, use reference_url for chunk source URLs. |
 | chunk_filter_query | string | Additional OKP filter query applied to every OKP search request. Use Solr boolean syntax, e.g. 'product:ansible AND product:*openshift*'. |
 | search_mode | string | Default Solr search mode for OKP queries. 'keyword' uses BM25 text search (no embedding model needed). 'hybrid' combines vector + keyword search. 'semantic' uses pure vector search. When unset, falls back to the global default ('hybrid'). |
+| products | array | Product restrictions applied to every OKP search. Each entry names one product. Versions are OR-combined, and an empty versions list matches every version of that product. Several entries are OR-combined. When empty, OKP is not restricted by product. |
 | max_chunks | integer | Maximum number of chunks fetched from OKP. |
+
+
+## OkpProductFilterConfiguration
+
+
+One product restriction applied to every OKP search.
+
+The server matches ``product`` exactly and OR-combines ``versions``.
+An empty ``versions`` list matches that product at any version.
+Several filters on one source are OR-combined.
+
+
+| Field | Type | Description |
+|-------|------|-------------|
+| product | string | Product slug, for example 'openshift_container_platform'. |
+| versions | array | Versions to include, for example ['4.19', '4.20']. An empty list matches every version of the product. |
 
 
 ## OpenAIInferenceProviderConfig
@@ -2250,8 +2267,8 @@ Attributes:
     tool_calls: List of tool calls made during response generation.
     tool_results: List of tool results.
     truncated: Whether conversation history was truncated.
-    context_status: Whether the conversation context was sent in full
-        ("full") or older turns were replaced by a summary ("summarized").
+    context_status: Whether agent message history for this run was full or
+        compacted before inference.
     input_tokens: Number of tokens sent to LLM.
     output_tokens: Number of tokens received from LLM.
     available_quotas: Quota available as measured by all configured quota limiters.
@@ -2264,7 +2281,7 @@ Attributes:
 | rag_chunks | array | Deprecated: List of RAG chunks used to generate the response. |
 | referenced_documents | array | Source documents referenced while generating the answer. |
 | truncated | boolean | Deprecated: whether conversation history was truncated |
-| context_status |  | Context status: "full" (no compaction) or "summarized" (older turns replaced by a summary) |
+| context_status |  | Whether agent history for this run was sent in full or compacted into a summary of older turns. |
 | input_tokens | integer | Number of input tokens sent to the model. |
 | output_tokens | integer | Number of output tokens returned by the model. |
 | available_quotas | object | Quota available as measured by all configured quota limiters |
@@ -3340,11 +3357,12 @@ from, an optional profile file, and a raw native_override escape hatch.
 
 Attributes:
     baseline: Synthesis starting point. "default" begins from LCORE's
-        built-in baseline (src/data/default_run.yaml) including the
-        conditional OpenAI inference provider. "byo-llm" begins from the
-        same file with that OpenAI row removed. "empty" begins from an
-        empty dict (used by the migration tool for an exact round-trip).
-        Ignored when `profile` is set.
+        built-in baseline (src/data/default_run.yaml), which ships no
+        LLM provider since 0.8; declare yours under `inference.providers`.
+        "byo-llm" is the same baseline, kept as an alias for 0.7
+        configurations. "empty" begins from an empty dict (used by the
+        migration tool for an exact round-trip). Ignored when `profile`
+        is set.
     profile: Optional path to a user-authored run.yaml-shaped file used as
         the synthesis baseline. Relative paths resolve against the directory
         of the loaded lightspeed-stack.yaml.
