@@ -271,15 +271,19 @@ def test_a_declared_empty_providers_list_is_kept() -> None:
 
 def test_the_providers_allow_list_narrows_the_registered_models() -> None:
     """A registered model the OGX allowed_models list excludes is not offered."""
+    provider_config: dict[str, str | list[str]] = {
+        "api_key": "${env.OPENAI_API_KEY}",
+        "allowed_models": ["gpt-4o"],
+    }
     provider = {
         "provider_id": "openai",
         "provider_type": "remote::openai",
-        "config": {"api_key": "${env.OPENAI_API_KEY}", "allowed_models": ["gpt-4o"]},
+        "config": provider_config,
     }
     derived = derive_inference_providers(_unified([provider], MODELS))
     assert [m["name"] for m in derived[0]["allowed_models"]] == ["gpt-4o"]
     # a list that matches nothing registered is still the restriction
-    provider["config"]["allowed_models"] = ["somewhere-else"]
+    provider_config["allowed_models"] = ["somewhere-else"]
     derived = derive_inference_providers(_unified([provider], MODELS))
     assert [m["name"] for m in derived[0]["allowed_models"]] == ["somewhere-else"]
 
