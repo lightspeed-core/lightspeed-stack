@@ -1,37 +1,38 @@
-# Responses adapter
+# List of source files stored in `src/responses/handler` directory
 
-Map an OpenResponses request onto a per-request agent run and project
-``run_stream_events`` into SSE or a buffered response body. Not mounted; see
-``app.endpoints.responses_loop``.
+## [__init__.py](__init__.py)
+
+Responses adapter: map OpenResponses requests onto an agent run.
 
 ## [dispatch.py](dispatch.py)
 
-Public entry point ``handle_responses``.
-
-## [types.py](types.py)
-
-Resolved request state carried through prepare, execute, and finalize.
-``PreparedResponsesRun`` extends the shared ``PreparedRun`` handle.
-
-## [prepare.py](prepare.py)
-
-Product steps before the agent run: auth, quota, continuation, settings.
+Public entry point for the Responses agent-loop adapter.
 
 ## [envelope.py](envelope.py)
 
-OpenResponses envelope and projector policy for the live response object.
+OpenResponses envelope and projector policy for a prepared run.
 
 ## [execute.py](execute.py)
 
-Product callables for the shared agent execution flow; streaming and
-non-streaming both use ``run_agent`` / ``stream_agent_run``.
+Run a prepared Responses request through the shared agent execution flow.
 
 ## [finalize.py](finalize.py)
 
-Display-history persistence, telemetry, and tracing after the agent run.
+Post-run persistence and span cleanup for a Responses request.
+
+## [outcome.py](outcome.py)
+
+Success and failure telemetry hooks for a Responses agent run.
+
+## [prepare.py](prepare.py)
+
+Pre-run product steps and agent settings for a Responses request.
 
 ## [splunk.py](splunk.py)
 
-Splunk telemetry for the agent-loop Responses handler. Uses
-``PreparedResponsesRun``; the OGX endpoint keeps
-``observability.responses_telemetry``.
+Splunk telemetry for the agent-loop Responses handler.
+
+## [types.py](types.py)
+
+Resolved request state for an agent-loop Responses run.
+

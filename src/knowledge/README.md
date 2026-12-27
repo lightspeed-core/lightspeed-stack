@@ -10,7 +10,7 @@ Lightspeed Core Knowledge/RAG Module.
 
 ## [citations.py](citations.py)
 
-Citations recorded from knowledge matches onto an agent run.
+Citations and RAG chunks recorded from knowledge matches onto an agent run.
 
 ## [errors.py](errors.py)
 

@@ -4,3 +4,7 @@
 
 Errors raised while probing MCP servers.
 
+## [output.py](output.py)
+
+Errors raised while building an agent output contract from a request.
+

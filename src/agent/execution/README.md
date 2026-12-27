@@ -20,6 +20,10 @@ Agent construction and inference span handles.
 
 Fill the turn accumulator from native agent events and charge quota.
 
+## [persist.py](persist.py)
+
+Persist stored turns and agentic display history after agent runs.
+
 ## [prepared.py](prepared.py)
 
 Prepared request and in-flight agent run handles.
@@ -35,6 +39,10 @@ Quota charging for agent runs.
 ## [stream.py](stream.py)
 
 Native pydantic-ai event streaming for an in-flight agent run.
+
+## [topic_summary.py](topic_summary.py)
+
+Generate optional conversation titles after agent runs.
 
 ## [turn_summary.py](turn_summary.py)
 

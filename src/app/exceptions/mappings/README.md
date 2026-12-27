@@ -4,13 +4,13 @@
 
 HTTP mappings for application exceptions, one module per API domain.
 
+## [agent_output.py](agent_output.py)
+
+Map agent output contract domain errors to OpenAPI HTTP error bodies.
+
 ## [conversations.py](conversations.py)
 
 Map conversation history domain errors to OpenAPI HTTP error bodies.
-
-## [prompts.py](prompts.py)
-
-Map prompt domain errors to OpenAPI HTTP error bodies.
 
 ## [inference.py](inference.py)
 
@@ -24,7 +24,7 @@ Map knowledge domain errors to OpenAPI HTTP error bodies.
 
 Map MCP probe domain errors to OpenAPI HTTP error bodies.
 
-## [agent_output.py](agent_output.py)
+## [prompts.py](prompts.py)
 
-Map agent output contract domain errors to OpenAPI HTTP error bodies.
+Map prompt domain errors to OpenAPI HTTP error bodies.
 
