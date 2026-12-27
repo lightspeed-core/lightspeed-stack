@@ -64,15 +64,15 @@ Handler for REST API call to list available models.
 
 Handler for listing cached inference catalog models from ProviderRegistry.
 
-## [prompts.py](prompts.py)
-
-Handler for REST API calls to manage OGX stored prompt templates.
-
 ## [query.py](query.py)
 
 Handler for REST API call to provide answer to query using Response API.
 
-## [rags.py](rags.py)
+## [query_loop.py](query_loop.py)
+
+Query endpoint using the agent loop.
+
+## [rags_v1.py](rags_v1.py)
 
 Handler for REST API calls to list and retrieve available RAGs.
 
@@ -82,7 +82,7 @@ Handler for REST API call to provide answer using Responses API (LCORE specifica
 
 ## [responses_loop.py](responses_loop.py)
 
-Agent-loop Responses handler. Same public contract as ``responses.py``, not mounted.
+Responses endpoint using the agent loop.
 
 ## [rlsapi_v1.py](rlsapi_v1.py)
 
@@ -111,6 +111,10 @@ Endpoint for interrupting in-progress streaming query requests.
 ## [streaming_query.py](streaming_query.py)
 
 Streaming query handler using Responses API.
+
+## [streaming_query_loop.py](streaming_query_loop.py)
+
+Streaming query endpoint using the agent loop.
 
 ## [tools.py](tools.py)
 

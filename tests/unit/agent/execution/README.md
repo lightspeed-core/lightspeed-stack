@@ -16,6 +16,10 @@ Tests for generic agent run flows.
 
 Tests for shared observe helpers.
 
+## [test_persist.py](test_persist.py)
+
+Tests for agent run persistence helpers.
+
 ## [test_quota.py](test_quota.py)
 
 Tests for quota charging on agent runs.
@@ -23,6 +27,10 @@ Tests for quota charging on agent runs.
 ## [test_stream.py](test_stream.py)
 
 Tests for native agent event streaming.
+
+## [test_topic_summary.py](test_topic_summary.py)
+
+Tests for optional conversation title generation.
 
 ## [test_turn_summary.py](test_turn_summary.py)
 

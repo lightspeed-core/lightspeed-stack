@@ -8,6 +8,14 @@ Unit tests for the knowledge package.
 
 Unit tests for knowledge.capability.
 
+## [test_citations.py](test_citations.py)
+
+Tests for recording knowledge matches on agent run deps.
+
+## [test_errors.py](test_errors.py)
+
+Unit tests for knowledge registry errors.
+
 ## [test_faiss.py](test_faiss.py)
 
 Unit tests for knowledge.sources.faiss.

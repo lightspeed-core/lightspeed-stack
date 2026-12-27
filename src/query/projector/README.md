@@ -6,4 +6,5 @@ Projectors that turn a pydantic-ai agent run into the query endpoints' contracts
 
 ## [event_stream.py](event_stream.py)
 
-`QueryEventStream`: pydantic-ai run events to query SSE or a turn summary (LCORE-4724/4725).
+Project agent run events into the query streaming and synchronous wire formats.
+

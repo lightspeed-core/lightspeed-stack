@@ -46,7 +46,7 @@ Unit tests for the /info REST API endpoint.
 
 ## [test_local_prompts.py](test_local_prompts.py)
 
-Unit tests for the local_prompts REST API handlers, the /prompts endpoints on /v1.
+Unit tests for the local_prompts REST API handlers.
 
 ## [test_mcp_auth.py](test_mcp_auth.py)
 
@@ -76,9 +76,9 @@ Unit tests for the /query (v2) REST API endpoint using Responses API.
 
 OpenTelemetry unit tests for the /query REST API endpoint.
 
-## [test_rags.py](test_rags.py)
+## [test_rags_v1.py](test_rags_v1.py)
 
-Unit tests for the /rags REST API endpoints.
+Unit tests for the knowledge-backed /rags REST API endpoints.
 
 ## [test_responses.py](test_responses.py)
 

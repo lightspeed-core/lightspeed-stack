@@ -6,10 +6,10 @@
     },
     "components": {
         "schemas": {
-            "ContextStatus": {
+            "AgentRunContextStatus": {
                 "enum": [
                     "full",
-                    "summarized"
+                    "compacted"
                 ],
                 "type": "string"
             },
@@ -29,7 +29,7 @@
                         "title": "Truncated"
                     },
                     "context_status": {
-                        "$ref": "`#/components/schemas/`ContextStatus",
+                        "$ref": "`#/components/schemas/`AgentRunContextStatus",
                         "default": "full"
                     },
                     "input_tokens": {

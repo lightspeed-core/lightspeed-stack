@@ -3,6 +3,7 @@ set namespaceSeparator none
 class "AgentRunDeps" as src.models.common.agents.run_deps.AgentRunDeps {
   context_status : TypeAliasType
   model_config : ConfigDict
+  rag_chunks : list[RAGChunk]
   referenced_documents : list[ReferencedDocument]
 }
 class "AgentTurnAccumulator" as src.models.common.agents.turn_accumulator.AgentTurnAccumulator {
