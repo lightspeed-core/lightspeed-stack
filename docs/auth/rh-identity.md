@@ -7,15 +7,16 @@ validates the `x-rh-identity` header provided by Red Hat's authentication proxy.
 ## Overview
 
 The `rh-identity` module:
+
 1. Extracts the `x-rh-identity` header from incoming requests
-2. Base64 decodes and parses the JSON payload
-3. Validates the identity structure based on type (User, System, or ServiceAccount)
-4. Optionally validates service entitlements
-5. Extracts user identity for downstream use
+1. Base64 decodes and parses the JSON payload
+1. Validates the identity structure based on type (User, System, or ServiceAccount)
+1. Optionally validates service entitlements
+1. Extracts user identity for downstream use
 
 ## Architecture
 
-```
+```text
 ┌─────────────────┐      ┌──────────────────┐      ┌─────────────────────┐
 │   Client/RHEL   │──────▶  Red Hat Auth    │──────▶  Lightspeed Stack   │
 │     System      │      │     Proxy        │      │   (rh-identity)     │
@@ -52,9 +53,9 @@ authentication:
 
 ### Configuration Options
 
-| Option | Required | Default | Description |
-|--------|----------|---------|-------------|
-| `required_entitlements` | No | `[]` | List of service entitlements to require |
+| Option                  | Required | Default | Description                             |
+|-------------------------|----------|---------|-----------------------------------------|
+| `required_entitlements` | No       | `[]`    | List of service entitlements to require |
 
 When `required_entitlements` is configured, **ALL** listed entitlements must be
 present and entitled in the identity header. Omit this field to disable
@@ -71,10 +72,12 @@ Console users authenticated via Red Hat SSO. Used when humans access services
 through the Hybrid Cloud Console.
 
 **Identity extraction:**
+
 - `user_id`: From `identity.user.user_id`
 - `username`: From `identity.user.username`
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -99,13 +102,13 @@ through the Hybrid Cloud Console.
 
 **Available User fields:**
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `user_id` | string | Unique user identifier |
-| `username` | string | User's email or username |
-| `is_org_admin` | boolean | Whether user is an organization admin |
-| `is_internal` | boolean | Whether user is a Red Hat internal user |
-| `locale` | string | User's locale preference |
+| Field          | Type    | Description                             |
+|----------------|---------|-----------------------------------------|
+| `user_id`      | string  | Unique user identifier                  |
+| `username`     | string  | User's email or username                |
+| `is_org_admin` | boolean | Whether user is an organization admin   |
+| `is_internal`  | boolean | Whether user is a Red Hat internal user |
+| `locale`       | string  | User's locale preference                |
 
 ### System Identity
 
@@ -113,6 +116,7 @@ Certificate-authenticated RHEL systems. Used when RHEL hosts access services
 directly (e.g., Insights client, subscription-manager).
 
 **Identity extraction:**
+
 - `user_id`: From `identity.system.cn` (certificate Common Name)
 - `username`: From `identity.account_number` when present and non-empty,
   otherwise falls back to `identity.system.cn`
@@ -123,6 +127,7 @@ empty `account_number` with a populated `org_id`. A System identity is rejected
 only when `org_id` or `system.cn` is empty or absent.
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -141,6 +146,7 @@ only when `org_id` or `system.cn` is empty or absent.
 ```
 
 A developer-subscription System identity omits the account number:
+
 ```json
 {
   "identity": {
@@ -158,10 +164,10 @@ A developer-subscription System identity omits the account number:
 
 **Available System fields:**
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `cn` | string | Certificate Common Name (system UUID) |
-| `cert_type` | string | Certificate type (usually "system") |
+| Field       | Type   | Description                           |
+|-------------|--------|---------------------------------------|
+| `cn`        | string | Certificate Common Name (system UUID) |
+| `cert_type` | string | Certificate type (usually "system")   |
 
 ### ServiceAccount Identity
 
@@ -169,10 +175,12 @@ OAuth service accounts authenticated via JWT. Used when automated services or
 integrations access APIs using client credentials.
 
 **Identity extraction:**
+
 - `user_id`: From `identity.service_account.client_id`
 - `username`: From `identity.service_account.username`
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -193,31 +201,32 @@ integrations access APIs using client credentials.
 
 **Available ServiceAccount fields:**
 
-| Field | Type | Description |
-|-------|------|-------------|
+| Field       | Type   | Description                               |
+|-------------|--------|-------------------------------------------|
 | `client_id` | string | OAuth client identifier (used as user_id) |
-| `username` | string | Service account username |
+| `username`  | string | Service account username                  |
 
 ## Common Identity Fields
 
 All identity types share these top-level fields:
 
-| Field | Type | Description |
-|-------|------|-------------|
+| Field            | Type   | Description                                                                                       |
+|------------------|--------|---------------------------------------------------------------------------------------------------|
 | `account_number` | string | Red Hat account number (optional for System identities; may be empty for developer subscriptions) |
-| `org_id` | string | Organization ID (required for System identities) |
-| `type` | string | Identity type: "User", "System", or "ServiceAccount" |
+| `org_id`         | string | Organization ID (required for System identities)                                                  |
+| `type`           | string | Identity type: "User", "System", or "ServiceAccount"                                              |
 
 ## Entitlements
 
 Entitlements represent service subscriptions. Each entitlement has:
 
-| Field | Type | Description |
-|-------|------|-------------|
+| Field         | Type    | Description                              |
+|---------------|---------|------------------------------------------|
 | `is_entitled` | boolean | Whether the account has this entitlement |
-| `is_trial` | boolean | Whether this is a trial entitlement |
+| `is_trial`    | boolean | Whether this is a trial entitlement      |
 
 **Common entitlement names:**
+
 - `rhel` - Red Hat Enterprise Linux
 - `insights` - Red Hat Insights
 - `ansible` - Ansible Automation Platform
@@ -247,13 +256,13 @@ async def my_endpoint(request: Request):
 
 ### Available Methods
 
-| Method | Returns | Description |
-|--------|---------|-------------|
-| `get_user_id()` | `str` | User ID, system CN, or service account client_id |
-| `get_username()` | `str` | Username, account number, or service account username |
-| `get_org_id()` | `str` | Organization ID |
-| `has_entitlement(service)` | `bool` | Check single entitlement |
-| `has_entitlements(services)` | `bool` | Check ALL entitlements in list |
+| Method                       | Returns | Description                                           |
+|------------------------------|---------|-------------------------------------------------------|
+| `get_user_id()`              | `str`   | User ID, system CN, or service account client_id      |
+| `get_username()`             | `str`   | Username, account number, or service account username |
+| `get_org_id()`               | `str`   | Organization ID                                       |
+| `has_entitlement(service)`   | `bool`  | Check single entitlement                              |
+| `has_entitlements(services)` | `bool`  | Check ALL entitlements in list                        |
 
 ## Request Examples
 
@@ -342,33 +351,34 @@ curl http://localhost:8080/v1/query \
 
 ## Error Responses
 
-| Status | Condition | Response |
-|--------|-----------|----------|
-| 401 | Missing `x-rh-identity` header | `{"detail": "Missing x-rh-identity header"}` |
-| 400 | Invalid base64 encoding | `{"detail": "Invalid base64 encoding in x-rh-identity header"}` |
-| 400 | Invalid JSON | `{"detail": "Invalid JSON in x-rh-identity header"}` |
-| 400 | Missing `identity` field | `{"detail": "Missing 'identity' field"}` |
-| 400 | Missing identity `type` | `{"detail": "Missing identity 'type' field"}` |
-| 400 | Missing `user` for User type | `{"detail": "Missing 'user' field for User type"}` |
-| 400 | Missing `user_id` in user | `{"detail": "Missing 'user_id' in user data"}` |
-| 400 | Missing `username` in user | `{"detail": "Missing 'username' in user data"}` |
-| 400 | Missing `system` for System type | `{"detail": "Missing 'system' field for System type"}` |
-| 400 | Missing `cn` in system | `{"detail": "Missing 'cn' in system data"}` |
-| 400 | Missing `org_id` for System | `{"detail": "Missing 'org_id' for System type"}` |
-| 400 | Missing `service_account` for ServiceAccount type | `{"detail": "Invalid identity data"}` |
-| 400 | Missing `client_id` in service_account | `{"detail": "Invalid identity data"}` |
-| 400 | Missing `username` in service_account | `{"detail": "Invalid identity data"}` |
-| 400 | Unsupported identity type | `{"detail": "Unsupported identity type: X"}` |
-| 403 | Missing required entitlements | `{"detail": "Missing required entitlement: rhel"}` |
+| Status | Condition                                         | Response                                                        |
+|--------|---------------------------------------------------|-----------------------------------------------------------------|
+| 401    | Missing `x-rh-identity` header                    | `{"detail": "Missing x-rh-identity header"}`                    |
+| 400    | Invalid base64 encoding                           | `{"detail": "Invalid base64 encoding in x-rh-identity header"}` |
+| 400    | Invalid JSON                                      | `{"detail": "Invalid JSON in x-rh-identity header"}`            |
+| 400    | Missing `identity` field                          | `{"detail": "Missing 'identity' field"}`                        |
+| 400    | Missing identity `type`                           | `{"detail": "Missing identity 'type' field"}`                   |
+| 400    | Missing `user` for User type                      | `{"detail": "Missing 'user' field for User type"}`              |
+| 400    | Missing `user_id` in user                         | `{"detail": "Missing 'user_id' in user data"}`                  |
+| 400    | Missing `username` in user                        | `{"detail": "Missing 'username' in user data"}`                 |
+| 400    | Missing `system` for System type                  | `{"detail": "Missing 'system' field for System type"}`          |
+| 400    | Missing `cn` in system                            | `{"detail": "Missing 'cn' in system data"}`                     |
+| 400    | Missing `org_id` for System                       | `{"detail": "Missing 'org_id' for System type"}`                |
+| 400    | Missing `service_account` for ServiceAccount type | `{"detail": "Invalid identity data"}`                           |
+| 400    | Missing `client_id` in service_account            | `{"detail": "Invalid identity data"}`                           |
+| 400    | Missing `username` in service_account             | `{"detail": "Invalid identity data"}`                           |
+| 400    | Unsupported identity type                         | `{"detail": "Unsupported identity type: X"}`                    |
+| 403    | Missing required entitlements                     | `{"detail": "Missing required entitlement: rhel"}`              |
 
 ## Deployment Considerations
 
 ### Behind the Hybrid Cloud Console
 
 When deployed behind console.redhat.com or similar Red Hat infrastructure:
+
 1. The authentication proxy handles all authentication
-2. The `x-rh-identity` header is automatically injected
-3. Configure Lightspeed Stack to trust this header
+1. The `x-rh-identity` header is automatically injected
+1. Configure Lightspeed Stack to trust this header
 
 ### Security Notes
 
@@ -389,16 +399,17 @@ simpler local development.
 
 ### Common Issues
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| 401 errors | Header not being forwarded | Check proxy/ingress configuration |
-| 400 errors | Malformed header | Validate JSON structure, check base64 encoding |
-| 403 errors | Missing entitlements | Verify account has required subscriptions |
-| Wrong user ID | Using System identity | Check identity type in header |
+| Issue         | Cause                      | Solution                                       |
+|---------------|----------------------------|------------------------------------------------|
+| 401 errors    | Header not being forwarded | Check proxy/ingress configuration              |
+| 400 errors    | Malformed header           | Validate JSON structure, check base64 encoding |
+| 403 errors    | Missing entitlements       | Verify account has required subscriptions      |
+| Wrong user ID | Using System identity      | Check identity type in header                  |
 
 ### Debugging
 
 Enable debug logging to see identity extraction:
+
 ```yaml
 service:
   color_log: true
@@ -406,6 +417,7 @@ service:
 ```
 
 Look for log entries like:
-```
+
+```text
 RH Identity authenticated: user_id=abc123, username=user@example.com
 ```

@@ -16,14 +16,14 @@ Two rules apply to every slash command below:
 
 ## Summary
 
-| Agent | Where | How to trigger | What it does |
-| ---------- | ----------- | ---------------------------------------------------- | ------------------------------------------------ |
-| triage | Jira ticket | `ready-to-triage` label, or `/fs-triage` comment | Posts a triage assessment back to the ticket |
-| code | Jira ticket | `ready-to-code` label, or `/fs-code` comment | Implements the change and opens a GitHub PR |
-| review | GitHub PR | `/fs-review` comment | Posts a code review on the PR |
-| fix | GitHub PR | `/fs-fix` comment (plus an automatic path — see below) | Pushes fixes to the PR branch |
-| retro | — | **Disabled** (`enabled: false`) | — |
-| prioritize | — | **Disabled** (`enabled: false`) | — |
+| Agent      | Where       | How to trigger                                         | What it does                                 |
+|------------|-------------|--------------------------------------------------------|----------------------------------------------|
+| triage     | Jira ticket | `ready-to-triage` label, or `/fs-triage` comment       | Posts a triage assessment back to the ticket |
+| code       | Jira ticket | `ready-to-code` label, or `/fs-code` comment           | Implements the change and opens a GitHub PR  |
+| review     | GitHub PR   | `/fs-review` comment                                   | Posts a code review on the PR                |
+| fix        | GitHub PR   | `/fs-fix` comment (plus an automatic path — see below) | Pushes fixes to the PR branch                |
+| retro      | —           | **Disabled** (`enabled: false`)                        | —                                            |
+| prioritize | —           | **Disabled** (`enabled: false`)                        | —                                            |
 
 ## Jira agents: triage and code
 
@@ -35,10 +35,10 @@ doc).
 Typical ticket flow:
 
 1. Add the `repo:lightspeed-core/lightspeed-stack` label to the ticket.
-2. Comment **`/fs-triage`** (or add the `ready-to-triage` label). Triage reads
+1. Comment **`/fs-triage`** (or add the `ready-to-triage` label). Triage reads
    the ticket and posts an assessment comment. It does **not** automatically
    start the code agent — a human decides whether to proceed.
-3. After reviewing the triage summary, comment **`/fs-code`** (or add the
+1. After reviewing the triage summary, comment **`/fs-code`** (or add the
    `ready-to-code` label). The code agent implements the change and opens a
    GitHub pull request.
 

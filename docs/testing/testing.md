@@ -2,19 +2,19 @@
 
 <!-- vim-markdown-toc GFM -->
 
-* [Running tests](#running-tests)
-    * [Run all tests](#run-all-tests)
-    * [Select one group of tests](#select-one-group-of-tests)
-    * [Select individual test or group of tests to be run](#select-individual-test-or-group-of-tests-to-be-run)
-* [Unit tests](#unit-tests)
-    * [Unit tests structure](#unit-tests-structure)
-* [Integration tests](#integration-tests)
-* [End to end tests](#end-to-end-tests)
-* [Tips and hints](#tips-and-hints)
-    * [Developing unit tests](#developing-unit-tests)
-        * [Patching](#patching)
-        * [Verifying that some exception is thrown](#verifying-that-some-exception-is-thrown)
-        * [Checking what was printed and logged to stdout or stderr by the tested code](#checking-what-was-printed-and-logged-to-stdout-or-stderr-by-the-tested-code)
+- [Running tests](#running-tests)
+  - [Run all tests](#run-all-tests)
+  - [Select one group of tests](#select-one-group-of-tests)
+  - [Select individual test or group of tests to be run](#select-individual-test-or-group-of-tests-to-be-run)
+- [Unit tests](#unit-tests)
+  - [Unit tests structure](#unit-tests-structure)
+- [Integration tests](#integration-tests)
+- [End to end tests](#end-to-end-tests)
+- [Tips and hints](#tips-and-hints)
+  - [Developing unit tests](#developing-unit-tests)
+    - [Patching](#patching)
+    - [Verifying that some exception is thrown](#verifying-that-some-exception-is-thrown)
+    - [Checking what was printed and logged to stdout or stderr by the tested code](#checking-what-was-printed-and-logged-to-stdout-or-stderr-by-the-tested-code)
 
 <!-- vim-markdown-toc -->
 
@@ -23,8 +23,6 @@ Three groups of software tests are used in this repository, each group from the 
 1. Unit Tests
 1. Integration Tests
 1. End to end Tests
-
-
 
 ## Running tests
 
@@ -46,8 +44,6 @@ uv run make test-integration   Run integration tests
 uv run make test-e2e           Run end-to-end tests
 ```
 
-
-
 ### Select individual test or group of tests to be run
 
 ```bash
@@ -60,7 +56,6 @@ Or, if you prefer to see coverage information, use following command:
 uv run python -m pytest -vv tests/unit/utils/ --cov=src/utils/ --cov-report term-missing
 ```
 
-
 ## Unit tests
 
 Unit tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, use pytest fixtures and `pytest-mock`.
@@ -71,12 +66,9 @@ As specified in Definition of Done, new changes need to be covered by tests.
 
 [NOTE] Please do not mix pytest and unittest modules in new tests. Use pytest for new tests to keep the suite consistent.
 
-
-
 ### Unit tests structure
 
-* Defined in [tests/unit](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/unit)
-
+- Defined in [tests/unit](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/unit)
 
 ```
 ├── app
@@ -123,28 +115,22 @@ As specified in Definition of Done, new changes need to be covered by tests.
     └── test_types.py
 ```
 
-* Please note that the directory structure of unit tests is similar to source directory structure. It helps choosing just one test to be run.
-
-
+- Please note that the directory structure of unit tests is similar to source directory structure. It helps choosing just one test to be run.
 
 ## Integration tests
 
 Integration tests are based on the [Pytest framework](https://docs.pytest.org/en/) and code coverage is measured by the plugin [pytest-cov](https://github.com/pytest-dev/pytest-cov). For mocking and patching, use pytest fixtures and `pytest-mock`.
 
-* Defined in [tests/integration](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/integration)
-* **Integration or e2e?** Integration tests may touch `src/` (in-process pipelines, repo CLIs as subprocesses); e2e tests never do. See [Choosing the Test Layer](e2e_testing.md#choosing-the-test-layer-e2e-or-integration).
-
-
+- Defined in [tests/integration](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/integration)
+- **Integration or e2e?** Integration tests may touch `src/` (in-process pipelines, repo CLIs as subprocesses); e2e tests never do. See [Choosing the Test Layer](e2e_testing.md#choosing-the-test-layer-e2e-or-integration).
 
 ## End to end tests
 
 End to end tests are based on [Behave](https://behave.readthedocs.io/en/stable/) framework. Tests are specified in a form of [test scenarios](e2e_scenarios.md).
 
-* Defined in [tests/e2e](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/e2e)
-* **Comprehensive guide:** [e2e_testing.md](e2e_testing.md) — how to run E2E tests, environment variables, library-mode deployment, tags and hooks, Gherkin keywords, configuration, and troubleshooting.
-* **Granite Guardian locally:** CI uses the `mock-guardian` stub. To run `shields_granite_guardian.feature` against the real model, see [Granite Guardian: mock (CI) vs real model (local)](e2e_testing.md#granite-guardian-mock-ci-vs-real-model-local).
-
-
+- Defined in [tests/e2e](https://github.com/lightspeed-core/lightspeed-stack/tree/main/tests/e2e)
+- **Comprehensive guide:** [e2e_testing.md](e2e_testing.md) — how to run E2E tests, environment variables, library-mode deployment, tags and hooks, Gherkin keywords, configuration, and troubleshooting.
+- **Granite Guardian locally:** CI uses the `mock-guardian` stub. To run `shields_granite_guardian.feature` against the real model, see [Granite Guardian: mock (CI) vs real model (local)](e2e_testing.md#granite-guardian-mock-ci-vs-real-model-local).
 
 ## Tips and hints
 
@@ -169,11 +155,9 @@ def test_xyz():
 - `new=` allow us to use different function or class
 - `return_value=` allow us to define return value (no mock will be called)
 
-
 #### Verifying that some exception is thrown
 
 Sometimes it is needed to test whether some exception is thrown from a tested function or method. In this case `pytest.raises` can be used:
-
 
 ```python
 def test_conversation_cache_wrong_cache(invalid_cache_type_config):

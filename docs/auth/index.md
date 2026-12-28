@@ -18,7 +18,7 @@ authentication:
 ## Available Modules
 
 | Module | Use Case | Documentation |
-|--------|----------|---------------|
+| -------- | ---------- | --------------- |
 | `noop` | Development only - no security | [No-op Modules](noop.md) |
 | `noop-with-token` | Development with token passthrough | [No-op Modules](noop.md) |
 | `k8s` | Kubernetes/OpenShift deployments | [Kubernetes](kubernetes.md) |
@@ -42,7 +42,7 @@ authentication:
 
 ## Authentication Flow
 
-```
+```text
 Request → Authentication Module → User Identity → Role Resolution → Access Check → Endpoint
 ```
 
@@ -54,12 +54,12 @@ perform based on their assigned roles.
 
 All authentication modules return a consistent tuple containing:
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `user_id` | `str` | Unique identifier for the user |
-| `username` | `str` | Human-readable username |
-| `skip_userid_check` | `bool` | Whether to skip user ID validation |
-| `token` | `str` | Authentication token (if applicable) |
+| Field               | Type   | Description                          |
+|---------------------|--------|--------------------------------------|
+| `user_id`           | `str`  | Unique identifier for the user       |
+| `username`          | `str`  | Human-readable username              |
+| `skip_userid_check` | `bool` | Whether to skip user ID validation   |
+| `token`             | `str`  | Authentication token (if applicable) |
 
 This tuple is used by downstream components for authorization and audit logging.
 

@@ -290,20 +290,20 @@ Use the matching `lightspeed-stack-okp-*.yaml` for other scenarios (`-online`, t
 
 ## Environment Variables
 
-| Variable                        | Default     | Description                                                                                                                               |
-|---------------------------------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| `E2E_DEPLOYMENT_MODE`           | `library`   | Must stay `library` for this suite (`configuration/library-mode/`).                                                                       |
-| `E2E_LIGHTSPEED_CONFIG_DIR`     | see below   | Repo-relative folder for Prow/Konflux ConfigMap YAML sources. Konflux default: `tests/e2e/configuration/library-mode`.                      |
-| `E2E_LSC_HOSTNAME`              | `localhost` | Host of the Lightspeed Core Stack API (OGX is in-process on the same host/port).                                                          |
-| `E2E_LSC_PORT`                  | `8080`      | Port of the Lightspeed Core Stack API.                                                                                                    |
-| `E2E_DEFAULT_MODEL_OVERRIDE`    | —           | Override default LLM model id (e.g. `gpt-5.6-luna`).                                                                                       |
-| `E2E_DEFAULT_PROVIDER_OVERRIDE` | —           | Override default provider id (e.g. `openai`).                                                                                             |
-| `FAISS_VECTOR_STORE_ID`         | —           | Vector store id for FAISS-related scenarios.                                                                                              |
-| `RUNNING_PROW`                  | —           | Set in Prow/OpenShift; enables Prow config paths and pod/container ops.                                                                   |
+| Variable                        | Default         | Description                                                                                                                                   |
+|---------------------------------|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `E2E_DEPLOYMENT_MODE`           | `library`       | Must stay `library` for this suite (`configuration/library-mode/`).                                                                           |
+| `E2E_LIGHTSPEED_CONFIG_DIR`     | see below       | Repo-relative folder for Prow/Konflux ConfigMap YAML sources. Konflux default: `tests/e2e/configuration/library-mode`.                        |
+| `E2E_LSC_HOSTNAME`              | `localhost`     | Host of the Lightspeed Core Stack API (OGX is in-process on the same host/port).                                                              |
+| `E2E_LSC_PORT`                  | `8080`          | Port of the Lightspeed Core Stack API.                                                                                                        |
+| `E2E_DEFAULT_MODEL_OVERRIDE`    | —               | Override default LLM model id (e.g. `gpt-5.6-luna`).                                                                                          |
+| `E2E_DEFAULT_PROVIDER_OVERRIDE` | —               | Override default provider id (e.g. `openai`).                                                                                                 |
+| `FAISS_VECTOR_STORE_ID`         | —               | Vector store id for FAISS-related scenarios.                                                                                                  |
+| `RUNNING_PROW`                  | —               | Set in Prow/OpenShift; enables Prow config paths and pod/container ops.                                                                       |
 | `E2E_GUARDIAN_HOSTNAME`         | `mock-guardian` | Hostname of the Granite Guardian OpenAI-compatible endpoint used in shield YAML. CI and local Docker Compose use the `mock-guardian` service. |
-| `E2E_KONFLUX_E2E`               | —           | `1` in Konflux only. Unskips `@konflux-only` and deploys OKP as a pod.                                                                     |
-| `RH_SERVER_OKP`                 | —           | OKP base URL. Lightspeed appends `/mcp`. Local default `http://localhost:8081`. Konflux: `http://okp-service-svc:8080`.                     |
-| `OPENAI_API_KEY`                | —           | **Required.** Used by the app and OGX for LLM calls (e.g. OpenAI). The E2E tests and the stack will not run correctly without it. |
+| `E2E_KONFLUX_E2E`               | —               | `1` in Konflux only. Unskips `@konflux-only` and deploys OKP as a pod.                                                                        |
+| `RH_SERVER_OKP`                 | —               | OKP base URL. Lightspeed appends `/mcp`. Local default `http://localhost:8081`. Konflux: `http://okp-service-svc:8080`.                       |
+| `OPENAI_API_KEY`                | —               | **Required.** Used by the app and OGX for LLM calls (e.g. OpenAI). The E2E tests and the stack will not run correctly without it.             |
 
 
 For local Docker runs, defaults are usually enough. **You must set `OPENAI_API_KEY`** for the tests and the stack.
@@ -337,22 +337,22 @@ All tag behaviour is implemented in **`features/environment.py`**: the hooks (`b
 
 ### Scenario Tags
 
-| Tag                             | Effect                                                                                                                                                  |
-|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `@skip`                         | Scenario is skipped (reason: "Marked with @skip"). Use for broken or WIP scenarios.                                                                     |
-| `@vllm-matrix`                  | RHEL AI / RHOAI Konflux allowlist (`E2E_BEHAVE_TAG_EXPR`). OpenAI Konflux ignores this tag and runs `--tags=-skip`.                                    |
-| `@skip-on-vllm`                 | Runtime skip when `E2E_DEFAULT_PROVIDER_OVERRIDE=vllm`. Compatibility, not the RHEL budget filter.                                                      |
-| `@konflux-only`                 | Skipped unless `E2E_KONFLUX_E2E=1`. Used by `okp_rag.feature`.                                                                           |
+| Tag                             | Effect                                                                                                                                         |
+|---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| `@skip`                         | Scenario is skipped (reason: "Marked with @skip"). Use for broken or WIP scenarios.                                                            |
+| `@vllm-matrix`                  | RHEL AI / RHOAI Konflux allowlist (`E2E_BEHAVE_TAG_EXPR`). OpenAI Konflux ignores this tag and runs `--tags=-skip`.                            |
+| `@skip-on-vllm`                 | Runtime skip when `E2E_DEFAULT_PROVIDER_OVERRIDE=vllm`. Compatibility, not the RHEL budget filter.                                             |
+| `@konflux-only`                 | Skipped unless `E2E_KONFLUX_E2E=1`. Used by `okp_rag.feature`.                                                                                 |
 | `@cfg_okp`                      | OKP RAG via in-cluster RHOKP. Konflux deploys OKP in `before_feature`. Local: [Running OKP RAG tests locally](#running-okp-rag-tests-locally). |
-| `@local`                        | Skipped unless running in "local" mode (context flag).                                                                                                  |
-| `@InvalidFeedbackStorageConfig` | Before scenario: switch to invalid-feedback-storage config and restart container. After: restore feature config and restart.                            |
-| `@NoCacheConfig`                | Before scenario: switch to no-cache config and restart. After: restore and restart.                                                                     |
-| `@disable-shields`              | (If used) Before scenario: unregister shield via admin API; after: re-register.                                                             |
-| `@Authorized`                   | Feature-level: use auth-noop-token config for the whole feature; restore in after_feature.                                                              |
-| `@RBAC`                         | Feature-level: use RBAC config; restore in after_feature.                                                                                               |
-| `@RHIdentity`                   | Feature-level: use RH identity config; restore in after_feature.                                                                                        |
-| `@Feedback`                     | Feature-level: set feedback conversation list; after_feature deletes those conversations.                                                               |
-| `@MCP`                          | Feature-level: use MCP config; restore in after_feature.                                                                                                |
+| `@local`                        | Skipped unless running in "local" mode (context flag).                                                                                         |
+| `@InvalidFeedbackStorageConfig` | Before scenario: switch to invalid-feedback-storage config and restart container. After: restore feature config and restart.                   |
+| `@NoCacheConfig`                | Before scenario: switch to no-cache config and restart. After: restore and restart.                                                            |
+| `@disable-shields`              | (If used) Before scenario: unregister shield via admin API; after: re-register.                                                                |
+| `@Authorized`                   | Feature-level: use auth-noop-token config for the whole feature; restore in after_feature.                                                     |
+| `@RBAC`                         | Feature-level: use RBAC config; restore in after_feature.                                                                                      |
+| `@RHIdentity`                   | Feature-level: use RH identity config; restore in after_feature.                                                                               |
+| `@Feedback`                     | Feature-level: set feedback conversation list; after_feature deletes those conversations.                                                      |
+| `@MCP`                          | Feature-level: use MCP config; restore in after_feature.                                                                                       |
 
 
 ### Multiple Tags and Skip Comment
@@ -389,46 +389,46 @@ See `tests/e2e/configuration/README.md` for a short description of each config.
 
 Features run in **`tests/e2e/test_list.txt`** order (same list as [e2e_scenarios.md](e2e_scenarios.md)):
 
-| Feature file | What it tests |
-|---|---|
-| `authorized_noop.feature` | `/v1/authorized` with noop auth |
-| `health.feature` | Readiness and liveness |
-| `info.feature` | Info, OpenAPI, tools, metrics |
-| `models.feature` | Model list and filters |
-| `rest_api.feature` | OpenAPI endpoint |
-| `shields.feature` | `GET /v1/shields` catalog |
-| `shields_question_validity.feature` | `question_validity` shield (query / streaming) |
-| `shields_redaction.feature` | `redaction` shield (query / streaming) |
-| `shields_overrides.feature` | Per-request `shield_ids` |
-| `shields_granite_guardian.feature` | `granite_guardian` (mock in CI) |
-| `smoketests.feature` | Root endpoint reachability |
-| `inline_rag.feature` | Inline RAG registration and retrieval |
-| `authorized_noop_token.feature` | `/v1/authorized` with noop-with-token |
-| `faiss.feature` | FAISS vector store and `file_search` |
-| `opentelemetry.feature` | OTel export from responses |
-| `prompts.feature` | Stored prompt templates CRUD |
-| `query.feature` | Query API, attachments, 413 / validation |
-| `responses.feature` | Responses API (blocking) |
-| `responses_streaming.feature` | Responses API (SSE) |
-| `a2a.feature` | A2A agent card and tasks |
-| `rlsapi_v1.feature` | RHEL Lightspeed `rlsapi` v1 happy paths |
-| `streaming_query.feature` | Streaming query |
-| `vector_stores.feature` | Vector store API validation |
-| `conversation_cache_v2.feature` | Conversations v2 CRUD and topic summary |
-| `conversation-compaction.feature` | Context compaction across turns |
-| `quota.feature` | User/cluster quota and renewal |
-| `feedback.feature` | Feedback enable/disable and submit |
-| `http_401_unauthorized.feature` | Structured 401 across endpoints |
-| `rbac.feature` | JWK RBAC roles |
-| `rlsapi_v1_errors.feature` | `rlsapi` v1 error paths |
-| `skills.feature` | Agent skills |
-| `authorized_rh_identity.feature` | RH Identity on `/v1/authorized` |
-| `mcp_servers_api.feature` | MCP server registration API |
-| `mcp.feature` | MCP tools on query / streaming / responses |
-| `mcp_servers_api_auth.feature` | MCP server API auth |
-| `mcp_servers_api_no_config.feature` | MCP API when unset in config |
-| `byok_pdf.feature` | BYOK PDF ingestion |
-| `okp_rag.feature` | OKP RAG via in-cluster RHOKP (`@konflux-only` in CI) |
+| Feature file                        | What it tests                                        |
+|-------------------------------------|------------------------------------------------------|
+| `authorized_noop.feature`           | `/v1/authorized` with noop auth                      |
+| `health.feature`                    | Readiness and liveness                               |
+| `info.feature`                      | Info, OpenAPI, tools, metrics                        |
+| `models.feature`                    | Model list and filters                               |
+| `rest_api.feature`                  | OpenAPI endpoint                                     |
+| `shields.feature`                   | `GET /v1/shields` catalog                            |
+| `shields_question_validity.feature` | `question_validity` shield (query / streaming)       |
+| `shields_redaction.feature`         | `redaction` shield (query / streaming)               |
+| `shields_overrides.feature`         | Per-request `shield_ids`                             |
+| `shields_granite_guardian.feature`  | `granite_guardian` (mock in CI)                      |
+| `smoketests.feature`                | Root endpoint reachability                           |
+| `inline_rag.feature`                | Inline RAG registration and retrieval                |
+| `authorized_noop_token.feature`     | `/v1/authorized` with noop-with-token                |
+| `faiss.feature`                     | FAISS vector store and `file_search`                 |
+| `opentelemetry.feature`             | OTel export from responses                           |
+| `prompts.feature`                   | Stored prompt templates CRUD                         |
+| `query.feature`                     | Query API, attachments, 413 / validation             |
+| `responses.feature`                 | Responses API (blocking)                             |
+| `responses_streaming.feature`       | Responses API (SSE)                                  |
+| `a2a.feature`                       | A2A agent card and tasks                             |
+| `rlsapi_v1.feature`                 | RHEL Lightspeed `rlsapi` v1 happy paths              |
+| `streaming_query.feature`           | Streaming query                                      |
+| `vector_stores.feature`             | Vector store API validation                          |
+| `conversation_cache_v2.feature`     | Conversations v2 CRUD and topic summary              |
+| `conversation-compaction.feature`   | Context compaction across turns                      |
+| `quota.feature`                     | User/cluster quota and renewal                       |
+| `feedback.feature`                  | Feedback enable/disable and submit                   |
+| `http_401_unauthorized.feature`     | Structured 401 across endpoints                      |
+| `rbac.feature`                      | JWK RBAC roles                                       |
+| `rlsapi_v1_errors.feature`          | `rlsapi` v1 error paths                              |
+| `skills.feature`                    | Agent skills                                         |
+| `authorized_rh_identity.feature`    | RH Identity on `/v1/authorized`                      |
+| `mcp_servers_api.feature`           | MCP server registration API                          |
+| `mcp.feature`                       | MCP tools on query / streaming / responses           |
+| `mcp_servers_api_auth.feature`      | MCP server API auth                                  |
+| `mcp_servers_api_no_config.feature` | MCP API when unset in config                         |
+| `byok_pdf.feature`                  | BYOK PDF ingestion                                   |
+| `okp_rag.feature`                   | OKP RAG via in-cluster RHOKP (`@konflux-only` in CI) |
 
 
 If you add a new feature file, add it to **`tests/e2e/test_list.txt`** so it is included when you run the full E2E suite (e.g. `make test-e2e`). The order in that file is the run order.
@@ -464,7 +464,7 @@ Each line in a scenario is a **step**. The keyword indicates the step's role; Be
 
 | Keyword   | Meaning                                                                                                | Typical use in this project                                                            |
 |-----------|--------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| **Given** | Precondition or initial state.                                                                         | Service is started, system in default state, auth header set.                |
+| **Given** | Precondition or initial state.                                                                         | Service is started, system in default state, auth header set.                          |
 | **When**  | The action under test.                                                                                 | Call an endpoint (query, streaming_query, GET readiness), send a request body.         |
 | **Then**  | Expected outcome (assertion).                                                                          | Status code is 200, body contains text or matches schema, response has certain fields. |
 | **And**   | Continuation of the previous keyword. Same role as the last Given/When/Then, but reads more naturally. | "Given X **And** Y" = two preconditions; "Then A **And** B" = two assertions.          |
@@ -500,10 +500,10 @@ Here, **Given** sets state, **When** performs the HTTP call, **Then** and **And*
 
 ### Tags and comments
 
-| Syntax        | Meaning                                                                                                      | Example                                         |
-|---------------|--------------------------------------------------------------------------------------------------------------|-------------------------------------------------|
-| **@tag**      | Tag for filtering or hooks. Above Feature (applies to all scenarios) or above Scenario (that scenario only). | `@Authorized`, `@skip`, `@skip-in-prow`         |
-| **# comment** | Gherkin comment. Ignored by Behave. Use to explain why a scenario is skipped or to document a scenario.      | `# WIP` above `@skip`                             |
+| Syntax        | Meaning                                                                                                      | Example                                 |
+|---------------|--------------------------------------------------------------------------------------------------------------|-----------------------------------------|
+| **@tag**      | Tag for filtering or hooks. Above Feature (applies to all scenarios) or above Scenario (that scenario only). | `@Authorized`, `@skip`, `@skip-in-prow` |
+| **# comment** | Gherkin comment. Ignored by Behave. Use to explain why a scenario is skipped or to document a scenario.      | `# WIP` above `@skip`                   |
 
 
 ### Summary
@@ -523,11 +523,11 @@ Here, **Given** sets state, **When** performs the HTTP call, **Then** and **And*
 Before writing a scenario, decide whether it belongs here at all. The suite has
 three layers, and the boundary between the top two is strict:
 
-| Layer | Location | Talks to | May touch `src/`? |
-|---|---|---|---|
-| Unit | `tests/unit/` | one function or class, everything else mocked | yes |
-| Integration | `tests/integration/` (pytest) | real configuration loading, real database, real pipelines in-process; external services (OGX, LLM providers) mocked; repo CLIs as subprocesses | yes |
-| E2E | `tests/e2e/` (behave) | a deployed stack, through its public surfaces only: the HTTP API, container lifecycle and logs, configuration files the harness applies | **never** |
+| Layer       | Location                      | Talks to                                                                                                                                       | May touch `src/`? |
+|-------------|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|-------------------|
+| Unit        | `tests/unit/`                 | one function or class, everything else mocked                                                                                                  | yes               |
+| Integration | `tests/integration/` (pytest) | real configuration loading, real database, real pipelines in-process; external services (OGX, LLM providers) mocked; repo CLIs as subprocesses | yes               |
+| E2E         | `tests/e2e/` (behave)         | a deployed stack, through its public surfaces only: the HTTP API, container lifecycle and logs, configuration files the harness applies        | **never**         |
 
 The rule for e2e: **a step definition must not import from, invoke, or shell out
 to anything under `src/`.** The moment it does, the scenario stops proving what a

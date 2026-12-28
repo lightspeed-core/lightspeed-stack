@@ -293,3 +293,5 @@ untyped_calls_exclude = ["presidio_analyzer", "presidio_anonymizer", "authlib.jo
 [tool.coverage.run]
 omit = ["*/test_*.py"]
 
+[tool.markdownlint-cli2.config.MD013]
+tables = false
