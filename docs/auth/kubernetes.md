@@ -7,10 +7,11 @@ RBAC permissions.
 ## Overview
 
 The `k8s` authentication module:
+
 1. Validates bearer tokens via the Kubernetes TokenReview API
-2. Performs authorization checks using SubjectAccessReview (SAR)
-3. Checks access to a configured virtual path (default: `/ls-access`) with `get` verb
-4. Extracts user ID and username from token claims
+1. Performs authorization checks using SubjectAccessReview (SAR)
+1. Checks access to a configured virtual path (default: `/ls-access`) with `get` verb
+1. Extracts user ID and username from token claims
 
 ## RBAC Requirements
 
@@ -80,15 +81,15 @@ authentication:
 ### Token Validation
 
 1. Extract bearer token from `Authorization` header
-2. Submit token to Kubernetes TokenReview API
-3. Verify authentication success
-4. Extract user identity from token claims
+1. Submit token to Kubernetes TokenReview API
+1. Verify authentication success
+1. Extract user identity from token claims
 
 ### Authorization Check
 
 1. Create SubjectAccessReview for the virtual path
-2. Check if user has `get` permission on `/ls-access`
-3. Reject request if access is denied
+1. Check if user has `get` permission on `/ls-access`
+1. Reject request if access is denied
 
 ### Special Cases
 
@@ -121,11 +122,13 @@ curl http://localhost:8080/v1/query \
 ### Debugging
 
 Check token validity:
+
 ```bash
 kubectl auth can-i get /ls-access --as=system:serviceaccount:namespace:sa-name
 ```
 
 Check service account permissions:
+
 ```bash
 kubectl auth can-i --list --as=system:serviceaccount:namespace:sa-name
 ```

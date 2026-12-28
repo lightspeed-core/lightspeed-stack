@@ -11,8 +11,8 @@ Authentication → Role Resolution → Access Resolution → Action Allowed/Deni
 ```
 
 1. **Authentication**: User identity extracted (user_id, username)
-2. **Role Resolution**: Determine user's roles based on auth method
-3. **Access Resolution**: Check if any role grants the requested action
+1. **Role Resolution**: Determine user's roles based on auth method
+1. **Access Resolution**: Check if any role grants the requested action
 
 ## Role Resolution
 
@@ -21,6 +21,7 @@ Determines user roles based on the authentication method used.
 ### No-op/K8s Authentication
 
 Uses a no-op role resolver:
+
 - All users get the special `*` (everyone) role only
 - No additional roles assigned
 - Future versions may expand K8s role resolution
@@ -35,6 +36,7 @@ If no role rules are configured, falls back to the no-op resolver.
 ### Red Hat Identity Authentication
 
 Currently uses no-op role resolution:
+
 - All users get the `*` (everyone) role
 - Future versions may support org-based or entitlement-based roles
 
@@ -46,6 +48,7 @@ requested action.
 ### No-op Resolver
 
 Grants all users access to all actions. Used when:
+
 - No access rules are configured
 - No-op authentication is configured
 - K8s authentication is configured (currently)
@@ -230,6 +233,7 @@ permission are rejected with HTTP 403.
 ### Debugging
 
 Check which roles a user has:
+
 1. Enable debug logging
-2. Look for role resolution logs
-3. Verify JWT claims (for jwk-token) or identity header (for rh-identity)
+1. Look for role resolution logs
+1. Verify JWT claims (for jwk-token) or identity header (for rh-identity)

@@ -6,10 +6,11 @@ validation. Commonly used with OAuth2/OIDC identity providers.
 ## Overview
 
 The `jwk-token` module:
+
 1. Fetches the JWK set from a configured URL
-2. Validates JWT signatures against the JWK set
-3. Extracts user identity from configurable JWT claims
-4. Supports role extraction for authorization
+1. Validates JWT signatures against the JWK set
+1. Extracts user identity from configurable JWT claims
+1. Supports role extraction for authorization
 
 ## Configuration
 
@@ -55,10 +56,10 @@ authentication:
 ### Token Validation
 
 1. Extract bearer token from `Authorization` header
-2. Decode JWT and extract key ID (`kid`)
-3. Find matching key in JWK set
-4. Validate signature using the key
-5. Extract user identity from claims
+1. Decode JWT and extract key ID (`kid`)
+1. Find matching key in JWK set
+1. Validate signature using the key
+1. Extract user identity from claims
 
 ### Guest Access
 

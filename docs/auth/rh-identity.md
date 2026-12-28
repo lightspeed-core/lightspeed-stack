@@ -7,11 +7,12 @@ validates the `x-rh-identity` header provided by Red Hat's authentication proxy.
 ## Overview
 
 The `rh-identity` module:
+
 1. Extracts the `x-rh-identity` header from incoming requests
-2. Base64 decodes and parses the JSON payload
-3. Validates the identity structure based on type (User, System, or ServiceAccount)
-4. Optionally validates service entitlements
-5. Extracts user identity for downstream use
+1. Base64 decodes and parses the JSON payload
+1. Validates the identity structure based on type (User, System, or ServiceAccount)
+1. Optionally validates service entitlements
+1. Extracts user identity for downstream use
 
 ## Architecture
 
@@ -71,10 +72,12 @@ Console users authenticated via Red Hat SSO. Used when humans access services
 through the Hybrid Cloud Console.
 
 **Identity extraction:**
+
 - `user_id`: From `identity.user.user_id`
 - `username`: From `identity.user.username`
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -113,6 +116,7 @@ Certificate-authenticated RHEL systems. Used when RHEL hosts access services
 directly (e.g., Insights client, subscription-manager).
 
 **Identity extraction:**
+
 - `user_id`: From `identity.system.cn` (certificate Common Name)
 - `username`: From `identity.account_number` when present and non-empty,
   otherwise falls back to `identity.system.cn`
@@ -123,6 +127,7 @@ empty `account_number` with a populated `org_id`. A System identity is rejected
 only when `org_id` or `system.cn` is empty or absent.
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -141,6 +146,7 @@ only when `org_id` or `system.cn` is empty or absent.
 ```
 
 A developer-subscription System identity omits the account number:
+
 ```json
 {
   "identity": {
@@ -169,10 +175,12 @@ OAuth service accounts authenticated via JWT. Used when automated services or
 integrations access APIs using client credentials.
 
 **Identity extraction:**
+
 - `user_id`: From `identity.service_account.client_id`
 - `username`: From `identity.service_account.username`
 
 **Header structure:**
+
 ```json
 {
   "identity": {
@@ -218,6 +226,7 @@ Entitlements represent service subscriptions. Each entitlement has:
 | `is_trial` | boolean | Whether this is a trial entitlement |
 
 **Common entitlement names:**
+
 - `rhel` - Red Hat Enterprise Linux
 - `insights` - Red Hat Insights
 - `ansible` - Ansible Automation Platform
@@ -366,9 +375,10 @@ curl http://localhost:8080/v1/query \
 ### Behind the Hybrid Cloud Console
 
 When deployed behind console.redhat.com or similar Red Hat infrastructure:
+
 1. The authentication proxy handles all authentication
-2. The `x-rh-identity` header is automatically injected
-3. Configure Lightspeed Stack to trust this header
+1. The `x-rh-identity` header is automatically injected
+1. Configure Lightspeed Stack to trust this header
 
 ### Security Notes
 
@@ -399,6 +409,7 @@ simpler local development.
 ### Debugging
 
 Enable debug logging to see identity extraction:
+
 ```yaml
 service:
   color_log: true
@@ -406,6 +417,7 @@ service:
 ```
 
 Look for log entries like:
+
 ```
 RH Identity authenticated: user_id=abc123, username=user@example.com
 ```

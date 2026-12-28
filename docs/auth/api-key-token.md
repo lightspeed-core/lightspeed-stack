@@ -26,13 +26,14 @@ authentication:
 ## Behavior
 
 1. Extracts bearer token from the `Authorization` header
-2. Compares token against configured `api_key`
-3. Rejects request if token doesn't match
-4. Uses same user ID and username handling as `noop` module
+1. Compares token against configured `api_key`
+1. Rejects request if token doesn't match
+1. Uses same user ID and username handling as `noop` module
 
 ### User Identity
 
 Since API key authentication doesn't carry user identity information:
+
 - `user_id`: Defaults to `00000000-0000-0000-0000-000` or from query parameter
 - `username`: Fixed as `lightspeed-user`
 
@@ -50,11 +51,13 @@ curl http://localhost:8080/v1/query \
 ### Best Practices
 
 1. **Use strong, random API keys**: Generate keys with sufficient entropy
+
    ```bash
    openssl rand -hex 32
    ```
 
-2. **Store keys securely**: Use environment variables or secret management
+1. **Store keys securely**: Use environment variables or secret management
+
    ```yaml
    authentication:
      module: api-key-token
@@ -62,9 +65,9 @@ curl http://localhost:8080/v1/query \
        api_key: ${API_KEY}  # From environment variable
    ```
 
-3. **Rotate keys regularly**: Implement key rotation procedures
+1. **Rotate keys regularly**: Implement key rotation procedures
 
-4. **Use HTTPS**: Always use TLS in production to protect keys in transit
+1. **Use HTTPS**: Always use TLS in production to protect keys in transit
 
 ### Limitations
 
