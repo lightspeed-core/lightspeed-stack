@@ -26,4 +26,3 @@ LCore also provides **safety shields** such as topic validation and PII redactio
 ### Components Overview
 
 ![Overview Stack as service](./overview.svg)
-

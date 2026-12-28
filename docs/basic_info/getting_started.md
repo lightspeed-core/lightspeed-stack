@@ -93,13 +93,13 @@ authentication:
 ## Start LCS
 
 1. Export OpenAI key by using the following command:
-    ```bash
-    export OPENAI_API_KEY="sk-foo-bar-baz"
-    ```
+   ```bash
+   export OPENAI_API_KEY="sk-foo-bar-baz"
+   ```
 1. Run the following command
-    ```bash
-    uv run src/lightspeed_stack.py -c lightspeed-stack.yaml
-    ```
+   ```bash
+   uv run src/lightspeed_stack.py -c lightspeed-stack.yaml
+   ```
 1. Wait for the startup log line that says the application is ready.
 
 ## Check If The Service Runs
@@ -133,9 +133,11 @@ Each MCP server provides a list of tools along with structured metadata, includi
 The following step-by-step guide shows how to set up and integrate MCP servers into LCS:
 
 #### Step 1: Run your MCP servers
+
 MCP servers host one or more tools and expose them over a network endpoint. They can be run locally for development or hosted externally for production.
 
 #### Step 2: Configure LCS to know about your MCP servers
+
 MCP servers must be defined in the `mcp_servers` section of your `lightspeed-stack.yaml`.
 Example (all MCP servers running locally):
 
@@ -167,6 +169,7 @@ curl -X POST "http://localhost:8080/v1/query" \
 ```
 
 #### Step 4: Verify connectivity
+
 After starting the MCP servers and updating `lightspeed-stack.yaml`, test by sending a prompt to the AI agent. LCS evaluates the prompt against available tools' metadata, selects the appropriate tool, calls the corresponding MCP server, and uses the result to generate more accurate agent response.
 
 ### Dynamic MCP Server Management via API
@@ -174,6 +177,7 @@ After starting the MCP servers and updating `lightspeed-stack.yaml`, test by sen
 In addition to static configuration in `lightspeed-stack.yaml`, MCP servers can be registered, listed, and removed at runtime through the REST API. This is useful for development, testing, or scenarios where MCP servers are provisioned dynamically.
 
 When authorization is enabled, callers need the following permissions:
+
 - `REGISTER_MCP_SERVER` for `POST /v1/mcp-servers`
 - `LIST_MCP_SERVERS` for `GET /v1/mcp-servers`
 - `DELETE_MCP_SERVER` for `DELETE /v1/mcp-servers/{name}`
@@ -191,6 +195,7 @@ curl -X POST "http://localhost:8080/v1/mcp-servers" \
 ```
 
 Response (201 Created):
+
 ```json
 {
   "name": "my-dynamic-tools",
@@ -201,6 +206,7 @@ Response (201 Created):
 ```
 
 Optional fields in the request body:
+
 - `authorization_headers` (object): Headers to send to the MCP server (e.g., `{"Authorization": "Bearer token123"}`).
 - `headers` (array): List of HTTP header names to forward from incoming requests to this MCP server.
 - `timeout` (integer): Request timeout in seconds.
@@ -212,6 +218,7 @@ curl "http://localhost:8080/v1/mcp-servers"
 ```
 
 Response (200 OK):
+
 ```json
 {
   "servers": [
@@ -240,6 +247,7 @@ curl -X DELETE "http://localhost:8080/v1/mcp-servers/my-dynamic-tools"
 ```
 
 Response (200 OK):
+
 ```json
 {
   "name": "my-dynamic-tools",
