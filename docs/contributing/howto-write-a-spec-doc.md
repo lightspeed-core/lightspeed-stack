@@ -1,8 +1,8 @@
 # How to write a spec doc
 
-A spec doc is the permanent in-repo feature specification.  It is the single
-source of truth for what the feature does and how it works.  All implementation
-JIRAs reference it.  Agentic coding tools read it for guidance.
+A spec doc is the permanent in-repo feature specification. It is the single
+source of truth for what the feature does and how it works. All implementation
+JIRAs reference it. Agentic coding tools read it for guidance.
 
 **Claude Code shortcut**: `/spec-doc` creates one interactively.
 
@@ -33,12 +33,12 @@ Place the spec doc at `docs/design/<feature>/<feature>.md`.
 
 **Why**: The problem it solves.
 
-**Requirements (Rx)**: Numbered requirements.  For each requirement it should be
+**Requirements (Rx)**: Numbered requirements. For each requirement it should be
 easy to provide clear acceptance criteria.
 
 **Use Cases (Ux)**: "As a [role], I want [X], so that [Y]."
 
-**Architecture**: Flow diagram, then subsections for each component.  Include
+**Architecture**: Flow diagram, then subsections for each component. Include
 where things live (file paths), function signatures, schemas, configuration.
 Architecture sub-sections marked `if_applicable` in
 [`feature-design.config`](feature-design.config) (Trigger mechanism, Storage
@@ -58,14 +58,14 @@ Rate limiting / quotas. All `if_applicable` — include only when the
 feature genuinely has the concern. Delete sub-sections that don't apply.
 
 **Implementation Suggestions**: File paths, insertion points, code patterns,
-test patterns.  Be specific — this section is read by both humans and agentic
+test patterns. Be specific — this section is read by both humans and agentic
 coding tools.
 
-**Open Questions**: Things explicitly deferred, and why.  Each item must
+**Open Questions**: Things explicitly deferred, and why. Each item must
 trace back to its origin (a spike decision, a PoC finding, or a reviewer
 comment) so the rationale survives over time.
 
-**Changelog**: Record significant changes after initial creation.  Date, what
+**Changelog**: Record significant changes after initial creation. Date, what
 changed, why.
 
 **Appendices**: PoC evidence, API comparisons, reference sources.
@@ -78,7 +78,8 @@ The spec doc records the approved decisions.
 
 ### Keeping it up to date
 
-The spec doc is a living document.  Update it when:
+The spec doc is a living document. Update it when:
+
 - A decision is changed.
 - Implementation reveals something the spec didn't anticipate.
 - A reviewer raises a point that changes the design.

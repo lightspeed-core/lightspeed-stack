@@ -20,23 +20,23 @@ read it during review and the spike doc preserves the salient findings.
    `summary.txt` — pick what fits), it must be the first thing a reviewer
    opens, and it must stand alone.
 
-2. **Order files by usefulness for the human reviewer**, not by the order
+1. **Order files by usefulness for the human reviewer**, not by the order
    you produced them. If naming conventions help (numeric prefixes,
    descriptive names), use them — but don't reorder for the sake of
    uniformity.
 
-3. **Separate human-readable summary from machine-readable raw data.** A
+1. **Separate human-readable summary from machine-readable raw data.** A
    summary that interleaves prose findings with 50KB of raw JSON is
    unreviewable.
 
-4. **Plain text where humans read; structured formats where machines read.**
+1. **Plain text where humans read; structured formats where machines read.**
    Markdown / `.txt` for prose; `.json` / `.yaml` / `.csv` for data.
 
-5. **Show, don't just claim.** When a PoC proves "X works", include
+1. **Show, don't just claim.** When a PoC proves "X works", include
    evidence: command output, response payload, before/after diff,
    screenshot, etc.
 
-6. **Cross-reference the spike doc.** Each significant finding in the
+1. **Cross-reference the spike doc.** Each significant finding in the
    spike doc's "PoC results" or "Findings discovered during the PoC"
    section should link back to a specific file in `poc-results/`.
 

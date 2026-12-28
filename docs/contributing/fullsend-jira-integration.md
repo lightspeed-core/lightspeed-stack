@@ -1,7 +1,7 @@
 # Fullsend Jira integration
 
 [Fullsend](https://fullsend.sh/docs) is an agentic assistant onboarded to this repository. This document
-describes how its Jira integration works, what does and does not trigger an agent, 
+describes how its Jira integration works, what does and does not trigger an agent,
 and how to interact with it safely.
 
 ## Overview
@@ -38,9 +38,9 @@ then, the schedule is a no-op.
 
 ## What triggers an agent
 
-| Agent  | Dispatches when…                                                                 | Result |
-| ------ | -------------------------------------------------------------------------------- | ------ |
-| triage | the `ready-to-triage` label is added, **or** a comment's first line is `/fs-triage` | reads the issue and posts an assessment back to Jira |
+| Agent  | Dispatches when…                                                                    | Result                                                |
+|--------|-------------------------------------------------------------------------------------|-------------------------------------------------------|
+| triage | the `ready-to-triage` label is added, **or** a comment's first line is `/fs-triage` | reads the issue and posts an assessment back to Jira  |
 | code   | the `ready-to-code` label is added, **or** a comment's first line is `/fs-code`     | implements the change and opens a GitHub pull request |
 
 Both require the ticket to carry the `repo:lightspeed-core/lightspeed-stack`
