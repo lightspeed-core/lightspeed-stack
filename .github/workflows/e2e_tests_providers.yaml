@@ -225,8 +225,20 @@ jobs:
         env:
           HF_HOME: /tmp/hf-cache
         run: |
-          pip install -q sentence-transformers
-          python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-mpnet-base-v2')"
+          ok=0
+          for attempt in 1 2 3; do
+            if pip install -q sentence-transformers && \
+               python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-mpnet-base-v2')"; then
+              ok=1
+              break
+            fi
+            echo "Attempt $attempt/3 failed (likely transient network error); retrying in 15s..."
+            sleep 15
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "Failed to install sentence-transformers or download embedding model after 3 attempts"
+            exit 1
+          fi
           echo "HF_CACHE_PATH=/tmp/hf-cache" >> $GITHUB_ENV
 
       - name: Create dummy GCP keys directory

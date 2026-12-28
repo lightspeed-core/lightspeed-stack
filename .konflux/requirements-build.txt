@@ -38,6 +38,18 @@ hatch-vcs==0.5.0
 hatchling==1.33.0
     # via
     #   hatch-vcs
+    #   opentelemetry-distro
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-grpc
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-exporter-prometheus
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-proto
+    #   opentelemetry-sdk
     #   pydantic-ai
     #   pydantic-ai-harness
     #   pydantic-ai-skills
