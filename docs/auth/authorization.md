@@ -6,7 +6,7 @@ determines what actions they can perform.
 
 ## Overview
 
-```
+```text
 Authentication → Role Resolution → Access Resolution → Action Allowed/Denied
 ```
 
@@ -85,46 +85,46 @@ authorization:
 
 ### Special Roles
 
-| Role | Description |
-|------|-------------|
-| `*` | Everyone - matches all authenticated users |
+| Role | Description                                |
+|------|--------------------------------------------|
+| `*`  | Everyone - matches all authenticated users |
 
 ### Special Actions
 
-| Action | Description |
-|--------|-------------|
+| Action  | Description                                     |
+|---------|-------------------------------------------------|
 | `admin` | Grants unrestricted access to ALL other actions |
 
 ## Available Actions
 
-| Action | Description | Endpoints |
-|--------|-------------|-----------|
-| `admin` | Full administrative access | All endpoints |
-| `query` | Submit queries | `/v1/query` |
-| `streaming_query` | Submit streaming queries | `/v1/streaming_query` |
-| `info` | Access service info | `/`, `/info`, `/readiness`, `/liveness` |
-| `get_config` | View configuration | `/v1/config`, `/v1/saved-prompts/config` |
-| `get_models` | List available models | `/models` |
-| `get_tools` | List available tools | `/tools`, `/mcp-auth/client-options` |
-| `get_shields` | List safety shields | `/shields` |
-| `get_metrics` | Access metrics | `/metrics` |
-| `feedback` | Submit feedback | `/feedback` |
-| `model_override` | Override model in queries | N/A (permission flag) |
-| `read_prompts` | List and get prompts | `/v1/prompts`, `/v1/prompts/{prompt_id}` |
-| `manage_prompts` | Manage prompts | `/v1/prompts`, `/v1/prompts/{prompt_id}` |
-| `manage_saved_prompts` | Manage own saved prompts | `/v1/saved-prompts`, `/v1/saved-prompts/{prompt_id}` |
+| Action                 | Description                | Endpoints                                            |
+|------------------------|----------------------------|------------------------------------------------------|
+| `admin`                | Full administrative access | All endpoints                                        |
+| `query`                | Submit queries             | `/v1/query`                                          |
+| `streaming_query`      | Submit streaming queries   | `/v1/streaming_query`                                |
+| `info`                 | Access service info        | `/`, `/info`, `/readiness`, `/liveness`              |
+| `get_config`           | View configuration         | `/v1/config`, `/v1/saved-prompts/config`             |
+| `get_models`           | List available models      | `/models`                                            |
+| `get_tools`            | List available tools       | `/tools`, `/mcp-auth/client-options`                 |
+| `get_shields`          | List safety shields        | `/shields`                                           |
+| `get_metrics`          | Access metrics             | `/metrics`                                           |
+| `feedback`             | Submit feedback            | `/feedback`                                          |
+| `model_override`       | Override model in queries  | N/A (permission flag)                                |
+| `read_prompts`         | List and get prompts       | `/v1/prompts`, `/v1/prompts/{prompt_id}`             |
+| `manage_prompts`       | Manage prompts             | `/v1/prompts`, `/v1/prompts/{prompt_id}`             |
+| `manage_saved_prompts` | Manage own saved prompts   | `/v1/saved-prompts`, `/v1/saved-prompts/{prompt_id}` |
 
 ### Conversation Actions
 
-| Action | Description |
-|--------|-------------|
-| `list_conversations` | List own conversations |
-| `list_other_conversations` | List other users' conversations |
-| `get_conversation` | Get own conversation details |
-| `read_other_conversations` | Read other users' conversations |
-| `delete_conversation` | Delete own conversations |
+| Action                       | Description                       |
+|------------------------------|-----------------------------------|
+| `list_conversations`         | List own conversations            |
+| `list_other_conversations`   | List other users' conversations   |
+| `get_conversation`           | Get own conversation details      |
+| `read_other_conversations`   | Read other users' conversations   |
+| `delete_conversation`        | Delete own conversations          |
 | `delete_other_conversations` | Delete other users' conversations |
-| `query_other_conversations` | Query other users' conversations |
+| `query_other_conversations`  | Query other users' conversations  |
 
 ## Example Configurations
 
@@ -185,7 +185,7 @@ authorization:
 
 ## Authorization Flow
 
-```
+```text
 1. Request arrives
    ↓
 2. Authentication extracts user identity
@@ -224,11 +224,11 @@ permission are rejected with HTTP 403.
 
 ### Common Issues
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| 403 on all requests | No access rules configured | Add `access_rules` section |
-| 403 for specific action | Role doesn't have action | Add action to role's actions list |
-| Admin can't access endpoint | Using wrong role name | Use `admin` action, not role |
+| Issue                       | Cause                      | Solution                          |
+|-----------------------------|----------------------------|-----------------------------------|
+| 403 on all requests         | No access rules configured | Add `access_rules` section        |
+| 403 for specific action     | Role doesn't have action   | Add action to role's actions list |
+| Admin can't access endpoint | Using wrong role name      | Use `admin` action, not role      |
 
 ### Debugging
 

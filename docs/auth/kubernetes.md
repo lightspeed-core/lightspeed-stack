@@ -70,11 +70,11 @@ authentication:
 
 ### Configuration Options
 
-| Option | Required | Description |
-|--------|----------|-------------|
-| `k8s_cluster_api` | No | Kubernetes API server URL (auto-detected in-cluster) |
-| `k8s_ca_cert_path` | No | Path to CA certificate for TLS verification |
-| `skip_tls_verification` | No | Skip TLS verification (insecure, not recommended) |
+| Option                  | Required | Description                                          |
+|-------------------------|----------|------------------------------------------------------|
+| `k8s_cluster_api`       | No       | Kubernetes API server URL (auto-detected in-cluster) |
+| `k8s_ca_cert_path`      | No       | Path to CA certificate for TLS verification          |
+| `skip_tls_verification` | No       | Skip TLS verification (insecure, not recommended)    |
 
 ## Behavior
 
@@ -112,12 +112,12 @@ curl http://localhost:8080/v1/query \
 
 ### Common Issues
 
-| Error | Cause | Solution |
-|-------|-------|----------|
-| 401 Unauthorized | Invalid or expired token | Refresh token or check service account |
-| 403 Forbidden | Missing RBAC permissions | Add ClusterRoleBinding for user/SA |
-| Connection refused | Wrong API server URL | Check `k8s_cluster_api` setting |
-| Certificate error | TLS verification failed | Check `k8s_ca_cert_path` or use valid certs |
+| Error              | Cause                    | Solution                                    |
+|--------------------|--------------------------|---------------------------------------------|
+| 401 Unauthorized   | Invalid or expired token | Refresh token or check service account      |
+| 403 Forbidden      | Missing RBAC permissions | Add ClusterRoleBinding for user/SA          |
+| Connection refused | Wrong API server URL     | Check `k8s_cluster_api` setting             |
+| Certificate error  | TLS verification failed  | Check `k8s_ca_cert_path` or use valid certs |
 
 ### Debugging
 

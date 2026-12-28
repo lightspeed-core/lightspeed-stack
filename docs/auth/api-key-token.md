@@ -19,9 +19,9 @@ authentication:
 
 ### Configuration Options
 
-| Option | Required | Description |
-|--------|----------|-------------|
-| `api_key` | Yes | The API key that clients must provide |
+| Option    | Required | Description                           |
+|-----------|----------|---------------------------------------|
+| `api_key` | Yes      | The API key that clients must provide |
 
 ## Behavior
 

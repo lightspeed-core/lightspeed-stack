@@ -38,12 +38,12 @@ authentication:
 
 ### Configuration Options
 
-| Option | Required | Default | Description |
-|--------|----------|---------|-------------|
-| `url` | Yes | - | URL to fetch JWK set |
-| `user_id_claim` | No | `sub` | JWT claim for user ID |
-| `username_claim` | No | `preferred_username` | JWT claim for username |
-| `role_rules` | No | `[]` | Rules for extracting roles from JWT |
+| Option           | Required | Default              | Description                         |
+|------------------|----------|----------------------|-------------------------------------|
+| `url`            | Yes      | -                    | URL to fetch JWK set                |
+| `user_id_claim`  | No       | `sub`                | JWT claim for user ID               |
+| `username_claim` | No       | `preferred_username` | JWT claim for username              |
+| `role_rules`     | No       | `[]`                 | Rules for extracting roles from JWT |
 
 ## Behavior
 
@@ -102,22 +102,22 @@ authentication:
 
 ### Rule Fields
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `jsonpath` | Yes | JSONPath expression to extract values from JWT |
-| `operator` | Yes | Comparison operator (see below) |
-| `value` | Yes | Value(s) to compare against |
-| `roles` | Yes | Roles to assign if rule matches |
-| `negate` | No | Invert match result (default: false) |
+| Field      | Required | Description                                    |
+|------------|----------|------------------------------------------------|
+| `jsonpath` | Yes      | JSONPath expression to extract values from JWT |
+| `operator` | Yes      | Comparison operator (see below)                |
+| `value`    | Yes      | Value(s) to compare against                    |
+| `roles`    | Yes      | Roles to assign if rule matches                |
+| `negate`   | No       | Invert match result (default: false)           |
 
 ### Operators
 
-| Operator | Description |
-|----------|-------------|
-| `equals` | Exact match between extracted and configured values |
-| `contains` | Extracted value contains the configured string |
-| `in` | Extracted value is in the configured list |
-| `match` | Regex pattern match (uses pre-compiled patterns) |
+| Operator   | Description                                         |
+|------------|-----------------------------------------------------|
+| `equals`   | Exact match between extracted and configured values |
+| `contains` | Extracted value contains the configured string      |
+| `in`       | Extracted value is in the configured list           |
+| `match`    | Regex pattern match (uses pre-compiled patterns)    |
 
 > **Note**: JSONPath expressions always yield a list of values, even for
 > single-value expressions. Comparisons should account for this.
