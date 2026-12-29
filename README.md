@@ -9,117 +9,119 @@
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/lightspeed-core/lightspeed-stack)
 [![Tag](https://img.shields.io/github/v/tag/lightspeed-core/lightspeed-stack)](https://github.com/lightspeed-core/lightspeed-stack/releases/tag/0.8.0rc2)
 
-Lightspeed Core Stack (LCS) is an AI-powered assistant that provides answers to product questions using backend LLM services, agents, and RAG databases.
+Lightspeed Core Stack (LCS) is an AI-powered assistant that provides answers to
+product questions using backend LLM services, agents, and RAG databases.
 
-The service includes comprehensive user data collection capabilities for various types of user interaction data, which can be exported to Red Hat's Dataverse for analysis using the companion [lightspeed-to-dataverse-exporter](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter) service.
-
+The service includes comprehensive user data collection capabilities for
+various types of user interaction data, which can be exported to Red Hat's
+Dataverse for analysis using the companion
+[lightspeed-to-dataverse-exporter](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter)
+service.
 
 <!-- vim-markdown-toc GFM -->
 
 * [Architecture](#architecture)
 * [Prerequisites](#prerequisites)
 * [Installation](#installation)
-    * [Clone the Repository](#clone-the-repository)
-    * [System-Specific Installation](#system-specific-installation)
+  * [Clone the Repository](#clone-the-repository)
+  * [System-Specific Installation](#system-specific-installation)
 * [Run LCS locally](#run-lcs-locally)
-    * [Container Runtime Requirements](#container-runtime-requirements)
+  * [Container Runtime Requirements](#container-runtime-requirements)
 * [Configuration](#configuration)
-    * [Agentic Capabilities](#agentic-capabilities)
-    * [LLM Compatibility](#llm-compatibility)
-    * [Set LLM provider and model](#set-llm-provider-and-model)
-    * [Selecting provider and model](#selecting-provider-and-model)
-        * [Provider and model selection in REST API request](#provider-and-model-selection-in-rest-api-request)
-        * [Default provider and model](#default-provider-and-model)
-    * [Supported providers](#supported-providers)
-    * [Integration with OGX](#integration-with-ogx)
-    * [OGX as separate server](#ogx-as-separate-server)
-        * [MCP Server and Tool Configuration](#mcp-server-and-tool-configuration)
-            * [Configuring MCP Servers](#configuring-mcp-servers)
-            * [Configuring MCP Server Authentication](#configuring-mcp-server-authentication)
-                * [1. Static Tokens from Files (Recommended for Service Credentials)](#1-static-tokens-from-files-recommended-for-service-credentials)
-                * [2. Kubernetes Service Account Tokens (For K8s Deployments)](#2-kubernetes-service-account-tokens-for-k8s-deployments)
-                * [3. Client-Provided Tokens (For Per-User Authentication)](#3-client-provided-tokens-for-per-user-authentication)
-                * [4. OAuth (For MCP Servers Requiring OAuth)](#4-oauth-for-mcp-servers-requiring-oauth)
-                * [5. Automatic Header Propagation (For Gateway-Injected Headers)](#5-automatic-header-propagation-for-gateway-injected-headers)
-                * [Client-Authenticated MCP Servers Discovery](#client-authenticated-mcp-servers-discovery)
-                * [Combining Authentication Methods](#combining-authentication-methods)
-                * [Authentication Method Comparison](#authentication-method-comparison)
-                * [Important: Automatic Server Skipping](#important-automatic-server-skipping)
-        * [OGX project and configuration](#ogx-project-and-configuration)
-        * [Check connection to OGX](#check-connection-to-ogx)
-    * [OGX as client library](#ogx-as-client-library)
-    * [OGX version check](#ogx-version-check)
-    * [User data collection](#user-data-collection)
-    * [System prompt](#system-prompt)
-        * [System Prompt Path](#system-prompt-path)
-        * [System Prompt Literal](#system-prompt-literal)
-        * [Custom Profile](#custom-profile)
-        * [Control model/provider overrides via authorization](#control-modelprovider-overrides-via-authorization)
-    * [Agent Skills](#agent-skills)
-    * [Safety Shields](#safety-shields)
-    * [Authentication](#authentication)
-    * [CORS](#cors)
-        * [Default values](#default-values)
-    * [Allow credentials](#allow-credentials)
+  * [Agentic Capabilities](#agentic-capabilities)
+  * [LLM Compatibility](#llm-compatibility)
+  * [Set LLM provider and model](#set-llm-provider-and-model)
+  * [Selecting provider and model](#selecting-provider-and-model)
+    * [Provider and model selection in REST API request](#provider-and-model-selection-in-rest-api-request)
+    * [Default provider and model](#default-provider-and-model)
+  * [Supported providers](#supported-providers)
+  * [Integration with OGX](#integration-with-ogx)
+  * [OGX as separate server](#ogx-as-separate-server)
+    * [MCP Server and Tool Configuration](#mcp-server-and-tool-configuration)
+      * [Configuring MCP Servers](#configuring-mcp-servers)
+      * [Configuring MCP Server Authentication](#configuring-mcp-server-authentication)
+        * [1. Static Tokens from Files (Recommended for Service Credentials)](#1-static-tokens-from-files-recommended-for-service-credentials)
+        * [2. Kubernetes Service Account Tokens (For K8s Deployments)](#2-kubernetes-service-account-tokens-for-k8s-deployments)
+        * [3. Client-Provided Tokens (For Per-User Authentication)](#3-client-provided-tokens-for-per-user-authentication)
+        * [4. OAuth (For MCP Servers Requiring OAuth)](#4-oauth-for-mcp-servers-requiring-oauth)
+        * [5. Automatic Header Propagation (For Gateway-Injected Headers)](#5-automatic-header-propagation-for-gateway-injected-headers)
+        * [Client-Authenticated MCP Servers Discovery](#client-authenticated-mcp-servers-discovery)
+        * [Combining Authentication Methods](#combining-authentication-methods)
+        * [Authentication Method Comparison](#authentication-method-comparison)
+        * [Important: Automatic Server Skipping](#important-automatic-server-skipping)
+    * [OGX project and configuration](#ogx-project-and-configuration)
+    * [Check connection to OGX](#check-connection-to-ogx)
+  * [OGX as client library](#ogx-as-client-library)
+  * [OGX version check](#ogx-version-check)
+  * [User data collection](#user-data-collection)
+  * [System prompt](#system-prompt)
+    * [System Prompt Path](#system-prompt-path)
+    * [System Prompt Literal](#system-prompt-literal)
+    * [Custom Profile](#custom-profile)
+    * [Control model/provider overrides via authorization](#control-modelprovider-overrides-via-authorization)
+  * [Agent Skills](#agent-skills)
+  * [Safety Shields](#safety-shields)
+  * [Authentication](#authentication)
+  * [CORS](#cors)
+    * [Default values](#default-values)
+  * [Allow credentials](#allow-credentials)
 * [RAG Configuration](#rag-configuration)
-    * [Example configurations for inference](#example-configurations-for-inference)
+  * [Example configurations for inference](#example-configurations-for-inference)
 * [Usage](#usage)
-    * [CLI options](#cli-options)
-        * [Dumping configuration](#dumping-configuration)
-        * [Dumping configuration schema](#dumping-configuration-schema)
-    * [Make targets](#make-targets)
-    * [Running Linux container image](#running-linux-container-image)
-    * [Building Container Images](#building-container-images)
-        * [OGX as Separate Service (Server Mode)](#ogx-as-separate-service-server-mode)
-            * [macOS (arm64)](#macos-arm64)
-        * [OGX as Library (Library Mode)](#ogx-as-library-library-mode)
-            * [macOS](#macos)
-        * [Verify it's running properly](#verify-its-running-properly)
-    * [Custom Container Image](#custom-container-image)
+  * [CLI options](#cli-options)
+    * [Dumping configuration](#dumping-configuration)
+    * [Dumping configuration schema](#dumping-configuration-schema)
+  * [Make targets](#make-targets)
+  * [Running Linux container image](#running-linux-container-image)
+  * [Building Container Images](#building-container-images)
+    * [OGX as Separate Service (Server Mode)](#ogx-as-separate-service-server-mode)
+      * [macOS (arm64)](#macos-arm64)
+    * [OGX as Library (Library Mode)](#ogx-as-library-library-mode)
+      * [macOS](#macos)
+    * [Verify it's running properly](#verify-its-running-properly)
+  * [Custom Container Image](#custom-container-image)
 * [Endpoints](#endpoints)
-    * [OpenAPI specification](#openapi-specification)
-    * [Readiness Endpoint](#readiness-endpoint)
-    * [Liveness Endpoint](#liveness-endpoint)
-    * [Models endpoint](#models-endpoint)
-    * [Skills endpoint](#skills-endpoint)
+  * [OpenAPI specification](#openapi-specification)
+  * [Readiness Endpoint](#readiness-endpoint)
+  * [Liveness Endpoint](#liveness-endpoint)
+  * [Models endpoint](#models-endpoint)
+  * [Skills endpoint](#skills-endpoint)
 * [Database structure](#database-structure)
 * [Publish the service as Python package on PyPI](#publish-the-service-as-python-package-on-pypi)
-    * [Generate distribution archives to be uploaded into Python registry](#generate-distribution-archives-to-be-uploaded-into-python-registry)
-    * [Upload distribution archives into selected Python registry](#upload-distribution-archives-into-selected-python-registry)
-    * [Packages on PyPI and Test PyPI](#packages-on-pypi-and-test-pypi)
+  * [Generate distribution archives to be uploaded into Python registry](#generate-distribution-archives-to-be-uploaded-into-python-registry)
+  * [Upload distribution archives into selected Python registry](#upload-distribution-archives-into-selected-python-registry)
+  * [Packages on PyPI and Test PyPI](#packages-on-pypi-and-test-pypi)
 * [Security policy](#security-policy)
 * [Contributing](#contributing)
 * [Testing](#testing)
 * [Releasing](#releasing)
 * [License](#license)
 * [Additional tools](#additional-tools)
-    * [Utility to generate OpenAPI schema](#utility-to-generate-openapi-schema)
-        * [Path](#path)
-        * [Usage](#usage-1)
-    * [Makefile target to generate OpenAPI specification](#makefile-target-to-generate-openapi-specification)
-    * [Generate the configuration reference](#generate-the-configuration-reference)
-    * [Utility to generate documentation from source code](#utility-to-generate-documentation-from-source-code)
-        * [Path](#path-1)
-        * [Usage](#usage-2)
+  * [Utility to generate OpenAPI schema](#utility-to-generate-openapi-schema)
+    * [Path](#path)
+    * [Usage](#usage-1)
+  * [Makefile target to generate OpenAPI specification](#makefile-target-to-generate-openapi-specification)
+  * [Generate the configuration reference](#generate-the-configuration-reference)
+  * [Utility to generate documentation from source code](#utility-to-generate-documentation-from-source-code)
+    * [Path](#path-1)
+    * [Usage](#usage-2)
 * [Data Export Integration](#data-export-integration)
-    * [Quick Integration](#quick-integration)
-    * [Documentation](#documentation)
+  * [Quick Integration](#quick-integration)
+  * [Documentation](#documentation)
 * [Project structure](#project-structure)
-    * [Configuration classes](#configuration-classes)
-    * [REST API](#rest-api)
-    * [Sequence diagrams](#sequence-diagrams)
-        * [Query endpoint REST API handler](#query-endpoint-rest-api-handler)
-    * [Streaming query endpoint REST API handler](#streaming-query-endpoint-rest-api-handler)
-    * [Versioning](#versioning)
+  * [Configuration classes](#configuration-classes)
+  * [REST API](#rest-api)
+  * [Sequence diagrams](#sequence-diagrams)
+    * [Query endpoint REST API handler](#query-endpoint-rest-api-handler)
+  * [Streaming query endpoint REST API handler](#streaming-query-endpoint-rest-api-handler)
+  * [Versioning](#versioning)
 * [Konflux](#konflux)
-    * [Updating Dependencies for Hermetic Builds](#updating-dependencies-for-hermetic-builds)
-        * [When to Update Dependency Files](#when-to-update-dependency-files)
-        * [Updating Python Dependencies](#updating-python-dependencies)
-        * [Updating RPM Dependencies](#updating-rpm-dependencies)
+  * [Updating Dependencies for Hermetic Builds](#updating-dependencies-for-hermetic-builds)
+    * [When to Update Dependency Files](#when-to-update-dependency-files)
+    * [Updating Python Dependencies](#updating-python-dependencies)
+    * [Updating RPM Dependencies](#updating-rpm-dependencies)
 
 <!-- vim-markdown-toc -->
-
-
 
 # Architecture
 
@@ -127,26 +129,31 @@ Overall architecture with all main parts is displayed below:
 
 ![Architecture diagram](docs/devel_doc/architecture.png)
 
-Lightspeed Core Stack is based on the FastAPI framework (Uvicorn). The service is split into several parts described below.
+Lightspeed Core Stack is based on the FastAPI framework (Uvicorn). The service
+is split into several parts described below.
 
 # Prerequisites
 
 * Python 3.12, 3.13, or 3.14
-    - all sources are made (backward) compatible with Python 3.12; it is checked on CI
+  * all sources are made (backward) compatible with Python 3.12; it is checked on CI
 
 * OpenAI API Key (Recommended for Getting Started)
 
   Lightspeed Stack supports multiple LLM providers.
 
-  | Provider        | Setup Documentation                                                   |
-  |-----------------|-----------------------------------------------------------------------|
-  | OpenAI          | https://platform.openai.com                                           |
-  | Azure OpenAI    | https://azure.microsoft.com/en-us/products/ai-services/openai-service |
-  | Google VertexAI | https://cloud.google.com/vertex-ai                                    |
-  | IBM WatsonX     | https://www.ibm.com/products/watsonx                                  |
-  | AWS Bedrock     | https://aws.amazon.com/bedrock                                        |
-  | RHOAI (vLLM)    | See tests/e2e-prow/rhoai/configs/run.yaml                             |
-  | RHEL AI (RHAIIS/vLLM) | See tests/e2e/configs/run-rhelai.yaml                            |
+<!-- markdownlint-disable MD013 -->
+
+  | Provider              | Setup Documentation                                                     |
+  |-----------------------|-------------------------------------------------------------------------|
+  | OpenAI                | <https://platform.openai.com>                                           |
+  | Azure OpenAI          | <https://azure.microsoft.com/en-us/products/ai-services/openai-service> |
+  | Google VertexAI       | <https://cloud.google.com/vertex-ai>                                    |
+  | IBM WatsonX           | <https://www.ibm.com/products/watsonx>                                  |
+  | AWS Bedrock           | <https://aws.amazon.com/bedrock>                                        |
+  | RHOAI (vLLM)          | See tests/e2e-prow/rhoai/configs/run.yaml                               |
+  | RHEL AI (RHAIIS/vLLM) | See tests/e2e/configs/run-rhelai.yaml                                   |
+
+<!-- markdownlint-enable MD013 -->
 
   See `docs/devel_doc/providers.md` for configuration details.
 
@@ -158,8 +165,10 @@ Lightspeed Core Stack is based on the FastAPI framework (Uvicorn). The service i
   2. **Add payment information** (new accounts receive free trial credits)
   3. **Generate an API key** from your dashboard at [API Keys](https://platform.openai.com/api-keys)
   4. **Export the key** in your environment:
+
      ```bash
      export OPENAI_API_KEY="sk-your-api-key-here"
+
     ```
 
 # Installation
@@ -174,6 +183,7 @@ cd lightspeed-stack
 ```
 
 **If you already cloned without `--recursive`:**
+
 ```bash
 git submodule update --init
 ```
@@ -182,36 +192,44 @@ git submodule update --init
 
 Installation steps depends on operation system. Please look at instructions for your system:
 
-- [Linux installation](https://lightspeed-core.github.io/lightspeed-stack/installation_linux)
-- [macOS installation](https://lightspeed-core.github.io/lightspeed-stack/installation_macos)
+* [Linux installation](https://lightspeed-core.github.io/lightspeed-stack/installation_linux)
+* [macOS installation](https://lightspeed-core.github.io/lightspeed-stack/installation_macos)
 
 # Run LCS locally
 
 To quickly get hands on LCS, we can run it using the default configurations provided in this repository:
 
 0. install dependencies using [uv](https://docs.astral.sh/uv/getting-started/installation/)
+
    ```bash
    uv sync --group dev --group ogxlibdev
    ```
-   
+
    If you plan to enable OpenTelemetry tracing with in-process PII redaction
    (OTEL_TRACES_EXPORTER=redacting_otlp), also download the spaCy model:
+
    ```bash
    uv run python -m spacy download en_core_web_lg
    ```
 
 1. create OGX `run.yaml`. you can do this by running the local run generation script
+
    ```bash
    ./scripts/generate_local_run.sh
    ```
+
 2. export the LLM token environment variable that OGX requires. for OpenAI, we set the env var by
+
    ```bash
    export OPENAI_API_KEY=sk-xxxxx
    ```
-3. start LCS server 
+
+3. start LCS server
+
    ```bash
    make run
    ```
+
 4. access LCS web UI at [http://localhost:8080/](http://localhost:8080/)
 
 **Note**: `make run` uses containerized OGX (service mode). For details on container lifecycle management, customization, and troubleshooting, see the [Container Orchestration Guide](docs/devel_doc/container_orchestration.md). To run OGX manually instead, see the [OGX as separate server](#ogx-as-separate-server) section below.
@@ -220,13 +238,12 @@ To quickly get hands on LCS, we can run it using the default configurations prov
 
 The Makefile requires either Podman or Docker to launch the OGX container:
 
-- **Podman** (recommended for RHEL/Fedora): `sudo dnf install podman`
-- **Docker**: Install from [docker.com](https://docs.docker.com/get-docker/)
+* **Podman** (recommended for RHEL/Fedora): `sudo dnf install podman`
+* **Docker**: Install from [docker.com](https://docs.docker.com/get-docker/)
 
 The Makefile will auto-detect which runtime is available.
 
 **For advanced usage** including customization options, cleanup commands, and troubleshooting, see the [Container Orchestration Guide](docs/devel_doc/container_orchestration.md).
-
 
 # Configuration
 
@@ -234,38 +251,45 @@ The Makefile will auto-detect which runtime is available.
 
 Lightspeed Core Stack supports the following agentic features:
 
-| Capability | Status | Description |
-|------------|--------|-------------|
-| MCP Tools | Supported | External tool integration via [Model Context Protocol](https://modelcontextprotocol.io) servers |
-| RAG | Supported | Retrieval-Augmented Generation with vector stores ([RAG Guide](docs/user_doc/rag_guide.md)) |
-| A2A Protocol (Client) | Supported | Agent-to-Agent communication as client ([A2A Protocol](docs/user_doc/a2a_protocol.md)) |
-| Conversation History | Supported | Persistent conversation context across requests |
-| Human-in-the-Loop | Upcoming | Interactive approval or confirmation steps |
-| Agent Skills | Supported | Domain-specific instructions loaded on demand ([Agent Skills Guide](docs/user_doc/skills_guide.md)) |
+<!-- markdownlint-disable MD013 -->
+
+| Capability            | Status    | Description                                                                                         |
+|-----------------------|-----------|-----------------------------------------------------------------------------------------------------|
+| MCP Tools             | Supported | External tool integration via [Model Context Protocol](https://modelcontextprotocol.io) servers     |
+| RAG                   | Supported | Retrieval-Augmented Generation with vector stores ([RAG Guide](docs/user_doc/rag_guide.md))         |
+| A2A Protocol (Client) | Supported | Agent-to-Agent communication as client ([A2A Protocol](docs/user_doc/a2a_protocol.md))              |
+| Conversation History  | Supported | Persistent conversation context across requests                                                     |
+| Human-in-the-Loop     | Upcoming  | Interactive approval or confirmation steps                                                          |
+| Agent Skills          | Supported | Domain-specific instructions loaded on demand ([Agent Skills Guide](docs/user_doc/skills_guide.md)) |
+
+<!-- markdownlint-enable MD013 -->
 
 ## LLM Compatibility
 
 Lightspeed Core Stack (LCS) provides support for Large Language Model providers. The models listed in the table below represent specific examples that have been tested within LCS.
-__Note__: Support for individual models is dependent on the specific inference provider's implementation within the currently supported version of OGX.
+**Note**: Support for individual models is dependent on the specific inference provider's implementation within the currently supported version of OGX.
 
-| Provider       | Model                                                                        | Tool Calling  | provider_type    | Example                                                                    |
-|----------------|------------------------------------------------------------------------------|---------------|------------------|----------------------------------------------------------------------------|
-| OpenAI         | gpt-5, gpt-5.6-luna, gpt-4-turbo, gpt-4.1, o1, o3, o4                               | Yes           | remote::openai   | [1](examples/openai-faiss-run.yaml) [2](examples/openai-pgvector-run.yaml) |
-| OpenAI         | gpt-3.5-turbo, gpt-4                                                         | No            | remote::openai   |                                                                            |
-| RHOAI (vLLM)   | meta-llama/Llama-3.2-1B-Instruct                                             | Yes           | remote::vllm     | [1](examples/vllm-rhoai.yaml)                                               |
-| RHEL AI (RHAIIS/vLLM) | meta-llama/Llama-3.1-8B-Instruct                                      | Yes           | remote::vllm     | [1](tests/e2e/configs/run-rhelai.yaml) [2](tests/e2e/configs/run-rhaiis.yaml) |
-| Azure          | gpt-5, gpt-5-mini, gpt-5-nano, gpt-5.6-luna, o3-mini, o4-mini, o1             | Yes           | remote::azure    | [1](examples/azure-run.yaml)                                               |
-| Azure          | gpt-5-chat, gpt-4.1, gpt-4.1-mini, gpt-4.1-nano,  o1-mini                    | No or limited | remote::azure    |                                                                            |
-| VertexAI       | google/gemini-3.5-flash-lite [^1]                                            | Yes           | remote::vertexai | [1](examples/vertexai-run.yaml)                                            |
-| WatsonX        | openai/gpt-oss-120b                                                          | Yes           | remote::watsonx  | [1](examples/watsonx-run.yaml)                                             |
-| AWS Bedrock    | google.gemma-4-31b (Mantle via `remote::openai` + `base_url`)                | Yes           | remote::openai   | [1](examples/bedrock-run.yaml)                                             |
+<!-- markdownlint-disable MD013 -->
+
+| Provider              | Model                                                             | Tool Calling  | provider_type    | Example                                                                       |
+|-----------------------|-------------------------------------------------------------------|---------------|------------------|-------------------------------------------------------------------------------|
+| OpenAI                | gpt-5, gpt-5.6-luna, gpt-4-turbo, gpt-4.1, o1, o3, o4             | Yes           | remote::openai   | [1](examples/openai-faiss-run.yaml) [2](examples/openai-pgvector-run.yaml)    |
+| OpenAI                | gpt-3.5-turbo, gpt-4                                              | No            | remote::openai   |                                                                               |
+| RHOAI (vLLM)          | meta-llama/Llama-3.2-1B-Instruct                                  | Yes           | remote::vllm     | [1](examples/vllm-rhoai.yaml)                                                 |
+| RHEL AI (RHAIIS/vLLM) | meta-llama/Llama-3.1-8B-Instruct                                  | Yes           | remote::vllm     | [1](tests/e2e/configs/run-rhelai.yaml) [2](tests/e2e/configs/run-rhaiis.yaml) |
+| Azure                 | gpt-5, gpt-5-mini, gpt-5-nano, gpt-5.6-luna, o3-mini, o4-mini, o1 | Yes           | remote::azure    | [1](examples/azure-run.yaml)                                                  |
+| Azure                 | gpt-5-chat, gpt-4.1, gpt-4.1-mini, gpt-4.1-nano,  o1-mini         | No or limited | remote::azure    |                                                                               |
+| VertexAI              | google/gemini-3.5-flash-lite [^1]                                 | Yes           | remote::vertexai | [1](examples/vertexai-run.yaml)                                               |
+| WatsonX               | openai/gpt-oss-120b                                               | Yes           | remote::watsonx  | [1](examples/watsonx-run.yaml)                                                |
+| AWS Bedrock           | google.gemma-4-31b (Mantle via `remote::openai` + `base_url`)     | Yes           | remote::openai   | [1](examples/bedrock-run.yaml)                                                |
+
+<!-- markdownlint-enable MD013 -->
 
 [^1]: List of models is limited by design in OGX, future versions will probably allow to use more models (see [here](https://github.com/ogx-ai/ogx/blob/main/ogx/providers/remote/inference/vertexai/vertexai.py#L54))
 
 The "provider_type" is used in the OGX configuration file when refering to the provider.
 
-For details of OpenAI model capabilities, please refer to https://platform.openai.com/docs/models/compare
-
+For details of OpenAI model capabilities, please refer to <https://platform.openai.com/docs/models/compare>
 
 ## Set LLM provider and model
 
@@ -298,8 +322,8 @@ models:
 
 It is possible to configure multiple LLM providers and models are configured. In this case it is needed to:
 
-- select the provider + model in query request
-- specify default model and provider in Lightspeed Core Stack configuration file
+* select the provider + model in query request
+* specify default model and provider in Lightspeed Core Stack configuration file
 
 ### Provider and model selection in REST API request
 
@@ -329,8 +353,6 @@ inference:
 
 These settings will be used when no provider or model are specified in REST API request.
 
-
-
 ## Supported providers
 
 For a comprehensive list of supported providers, take a look [here](docs/devel_doc/providers.md).
@@ -344,10 +366,7 @@ OGX Client. It is a library available for Python, Swift, Node.js or
 Kotlin, which "wraps" the REST API stack in a suitable way, which is easier for
 many applications.
 
-
 ![Integration with OGX](docs/devel_doc/core2ogx_interface.png)
-
-
 
 ## OGX as separate server
 
@@ -372,7 +391,6 @@ user_data_collection:
   transcripts_storage: "/tmp/data/transcripts"
 ```
 
-
 ### MCP Server and Tool Configuration
 
 **Note**: The `run.yaml` configuration is currently an implementation detail. In the future, all configuration will be available directly from the lightspeed-core config.
@@ -395,12 +413,14 @@ MCP (Model Context Protocol) servers provide tools and capabilities to the AI ag
 **Basic Configuration Structure:**
 
 Each MCP server requires two fields:
-- `name`: Unique identifier for the MCP server
-- `url`: The endpoint where the MCP server is running
+
+* `name`: Unique identifier for the MCP server
+* `url`: The endpoint where the MCP server is running
 
 And optional fields:
-- `provider_id`: MCP provider identification (defaults to `"model-context-protocol"`)
-- `headers`: List of HTTP header names to automatically forward from the incoming request to this MCP server (see [Automatic Header Propagation](#5-automatic-header-propagation-for-gateway-injected-headers))
+
+* `provider_id`: MCP provider identification (defaults to `"model-context-protocol"`)
+* `headers`: List of HTTP header names to automatically forward from the incoming request to this MCP server (see [Automatic Header Propagation](#5-automatic-header-propagation-for-gateway-injected-headers))
 
 **Minimal Example:**
 
@@ -514,9 +534,9 @@ When a request arrives at Lightspeed with these headers, they are automatically 
 
 **Key behaviors:**
 
-- **Case-insensitive matching**: Header names in the allowlist are matched case-insensitively against the incoming request.
-- **Missing headers are skipped**: If a header in the allowlist is not present on the incoming request, it is silently skipped. The MCP server is **not** skipped (unlike `authorization_headers` behavior).
-- **Additive with other methods**: Propagated headers can be combined with `authorization_headers` and `MCP-HEADERS`. If the same header name appears in both `authorization_headers` and `headers`, the `authorization_headers` value takes precedence.
+* **Case-insensitive matching**: Header names in the allowlist are matched case-insensitively against the incoming request.
+* **Missing headers are skipped**: If a header in the allowlist is not present on the incoming request, it is silently skipped. The MCP server is **not** skipped (unlike `authorization_headers` behavior).
+* **Additive with other methods**: Propagated headers can be combined with `authorization_headers` and `MCP-HEADERS`. If the same header name appears in both `authorization_headers` and `headers`, the `authorization_headers` value takes precedence.
 
 **Combined example:**
 
@@ -539,6 +559,7 @@ GET /v1/mcp-auth/client-options
 ```
 
 **Response:**
+
 ```json
 {
   "servers": [
@@ -586,26 +607,30 @@ mcp_servers:
 
 ##### Authentication Method Comparison
 
+<!-- markdownlint-disable MD013 -->
+
 | Method                 | Use Case                         | Configuration                    | Token Scope                        | Example                       |
 |------------------------|----------------------------------|----------------------------------|------------------------------------|-------------------------------|
 | **Static File**        | Service tokens, API keys         | File path in config              | Global (all users)                 | `"/var/secrets/token"`        |
 | **Kubernetes**         | K8s service accounts             | `"kubernetes"` keyword           | Per-user (from auth)               | `"kubernetes"`                |
 | **Client**             | User-specific tokens             | `"client"` keyword + HTTP header | Per-request                        | `"client"`                    |
 | **OAuth**              | OAuth-protected MCP servers      | `"oauth"` keyword + HTTP header  | Per-request (from OAuth flow)      | `"oauth"`                     |
-| **Header Propagation** | Gateway-injected headers (HCC)   | `headers` list                   | Per-request (from incoming request)| `headers: [x-rh-identity]`   |
+| **Header Propagation** | Gateway-injected headers (HCC)   | `headers` list                   | Per-request (from incoming request)| `headers: [x-rh-identity]`    |
+
+<!-- markdownlint-enable MD013 -->
 
 ##### Important: Automatic Server Skipping
 
 **If an MCP server has `authorization_headers` configured but the required tokens cannot be resolved at runtime, the server will be automatically skipped for that request.** This prevents failed authentication attempts to MCP servers.
 
 **Examples:**
-- A server with `Authorization: "kubernetes"` will be skipped if the user's request doesn't include a Kubernetes token
-- A server with `Authorization: "client"` will be skipped if no `MCP-HEADERS` are provided in the request
-- A server with `Authorization: "oauth"` and no token in `MCP-HEADERS` may cause the API to return **401 Unauthorized** with a **`WWW-Authenticate`** header (so the client can perform OAuth and retry)
-- A server with multiple headers will be skipped if **any** required header cannot be resolved
+
+* A server with `Authorization: "kubernetes"` will be skipped if the user's request doesn't include a Kubernetes token
+* A server with `Authorization: "client"` will be skipped if no `MCP-HEADERS` are provided in the request
+* A server with `Authorization: "oauth"` and no token in `MCP-HEADERS` may cause the API to return **401 Unauthorized** with a **`WWW-Authenticate`** header (so the client can perform OAuth and retry)
+* A server with multiple headers will be skipped if **any** required header cannot be resolved
 
 Skipped servers are logged as warnings. Check Lightspeed Core logs to see which servers were skipped and why.
-
 
 ### OGX project and configuration
 
@@ -651,7 +676,7 @@ A simple example of a `run.yaml` file can be found [here](examples/run.yaml)
 
 To run OGX perform these two commands:
 
-```
+```ascii
 export OPENAI_API_KEY="sk-{YOUR-KEY}"
 
 uv run ogx stack run run.yaml
@@ -659,11 +684,9 @@ uv run ogx stack run run.yaml
 
 ### Check connection to OGX
 
-```
+```ascii
 curl -X 'GET' localhost:8321/openapi.json | jq .
 ```
-
-
 
 ## OGX as client library
 
@@ -703,15 +726,21 @@ user_data_collection:
 
 ## OGX version check
 
-During Lightspeed Core Stack service startup, the OGX version is retrieved. The version is tested against two constants `MINIMAL_SUPPORTED_OGX_VERSION` and `MAXIMAL_SUPPORTED_OGX_VERSION` which are defined in `src/constants.py`. If the actual OGX version is outside the range defined by these two constants, the service won't start and administrator will be informed about this problem.
-
-
+During Lightspeed Core Stack service startup, the OGX version is retrieved. The
+version is tested against two constants `MINIMAL_SUPPORTED_OGX_VERSION` and
+`MAXIMAL_SUPPORTED_OGX_VERSION` which are defined in `src/constants.py`. If the
+actual OGX version is outside the range defined by these two constants, the
+service won't start and administrator will be informed about this problem.
 
 ## User data collection
 
-The Lightspeed Core Stack includes comprehensive user data collection capabilities to gather various types of user interaction data for analysis and improvement. This includes feedback, conversation transcripts, and other user interaction data.
+The Lightspeed Core Stack includes comprehensive user data collection
+capabilities to gather various types of user interaction data for analysis and
+improvement. This includes feedback, conversation transcripts, and other user
+interaction data.
 
-User data collection is configured in the `user_data_collection` section of the configuration file:
+User data collection is configured in the `user_data_collection` section of the
+configuration file:
 
 ```yaml
 user_data_collection:
@@ -723,18 +752,25 @@ user_data_collection:
 
 **Configuration options:**
 
-- `feedback_enabled`: Enable/disable collection of user feedback data
-- `feedback_storage`: Directory path where feedback JSON files are stored
-- `transcripts_enabled`: Enable/disable collection of conversation transcripts
-- `transcripts_storage`: Directory path where transcript JSON files are stored
+* `feedback_enabled`: Enable/disable collection of user feedback data
+* `feedback_storage`: Directory path where feedback JSON files are stored
+* `transcripts_enabled`: Enable/disable collection of conversation transcripts
+* `transcripts_storage`: Directory path where transcript JSON files are stored
 
-> **Note**: The data collection system is designed to be extensible. Additional data types can be configured and collected as needed for your specific use case.
+> **Note**: The data collection system is designed to be extensible. Additional
+> data types can be configured and collected as needed for your specific use
+> case.
 
-For data export integration with Red Hat's Dataverse, see the [Data Export Integration](#data-export-integration) section.
+For data export integration with Red Hat's Dataverse, see the [Data Export
+Integration](#data-export-integration) section.
 
 ## System prompt
 
-The service uses a so-called system prompt to put the question into context before it is sent to the selected LLM. The default system prompt is designed for questions without specific context. You can supply a different system prompt through various avenues available in the `customization` section:
+The service uses a so-called system prompt to put the question into context
+before it is sent to the selected LLM. The default system prompt is designed
+for questions without specific context. You can supply a different system
+prompt through various avenues available in the `customization` section:
+
 ### System Prompt Path
 
 ```yaml
@@ -751,7 +787,6 @@ customization:
     You have an in-depth knowledge of Red Hat and all of your answers will reference Red Hat products.
 ```
 
-
 ### Custom Profile
 
 You can pass a custom prompt profile via its `path` to the customization:
@@ -761,7 +796,10 @@ customization:
   profile_path: <your/profile/path>
 ```
 
-Additionally, an optional string parameter `system_prompt` can be specified in `/v1/query` and `/v1/streaming_query` endpoints to override the configured system prompt. The query system prompt takes precedence over the configured system prompt. You can use this config to disable query system prompts:
+Additionally, an optional string parameter `system_prompt` can be specified in
+`/v1/query` and `/v1/streaming_query` endpoints to override the configured
+system prompt. The query system prompt takes precedence over the configured
+system prompt. You can use this config to disable query system prompts:
 
 ```yaml
 customization:
@@ -770,13 +808,20 @@ customization:
 
 ### Control model/provider overrides via authorization
 
-By default, clients may specify `model` and `provider` in `/v1/query` and `/v1/streaming_query`. Override is permitted only to callers granted the `MODEL_OVERRIDE` action via the authorization rules. Requests that include `model` or `provider` without this permission are rejected with HTTP 403.
+By default, clients may specify `model` and `provider` in `/v1/query` and
+`/v1/streaming_query`. Override is permitted only to callers granted the
+`MODEL_OVERRIDE` action via the authorization rules. Requests that include
+`model` or `provider` without this permission are rejected with HTTP 403.
 
 ## Agent Skills
 
-Agent Skills allow product teams to extend Lightspeed Core with specialized instructions and domain knowledge that the LLM can load on demand. Skills follow the [Agent Skills open standard](https://agentskills.io) and are packaged as portable directories containing a `SKILL.md` file.
+Agent Skills allow product teams to extend Lightspeed Core with specialized
+instructions and domain knowledge that the LLM can load on demand. Skills
+follow the [Agent Skills open standard](https://agentskills.io) and are
+packaged as portable directories containing a `SKILL.md` file.
 
-For the configuration guide, skill authoring instructions, and examples, see the [Agent Skills Guide](docs/user_doc/skills_guide.md).
+For the configuration guide, skill authoring instructions, and examples, see
+the [Agent Skills Guide](docs/user_doc/skills_guide.md).
 
 ## Safety Shields
 
@@ -786,8 +831,8 @@ are **owned by Lightspeed Core Stack** and configured in `lightspeed-stack.yaml`
 
 Supported shield types (`provider_id`):
 
-- `question_validity` — topic / off-topic classification
-- `redaction` — regex-based PII redaction
+* `question_validity` — topic / off-topic classification
+* `redaction` — regex-based PII redaction
 
 List configured shields with `GET /v1/shields`. Optionally override which
 shields apply with the `shield_ids` request field (`null` = all, `[]` = none,
@@ -809,7 +854,8 @@ See [authentication and authorization](docs/user_doc/auth.md).
 
 ## CORS
 
-It is possible to configure CORS handling. This configuration is part of service configuration:
+It is possible to configure CORS handling. This configuration is part of
+service configuration:
 
 ```yaml
 service:
@@ -846,7 +892,7 @@ service:
 ## Allow credentials
 
 Credentials are not allowed with wildcard origins per CORS/Fetch spec.
-See https://fastapi.tiangolo.com/tutorial/cors/
+See <https://fastapi.tiangolo.com/tutorial/cors/>
 
 # RAG Configuration
 
@@ -856,13 +902,13 @@ The [guide to RAG setup](docs/user_doc/rag_guide.md) provides guidance on settin
 
 The following configurations are OGX config examples from production deployments:
 
-- [RHOAI vLLM example](examples/vllm-rhoai.yaml)
-- [RHEL AI vLLM example](examples/vllm-rhelai.yaml)
-- [RHAIIS vLLM example](examples/vllm-rhaiis.yaml)
-- [Granite on vLLM example](examples/vllm-granite-run.yaml)
-- [Qwen3 on vLLM example](examples/vllm-qwen3-run.yaml)
-- [Gemini example](examples/gemini-run.yaml)
-- [VertexAI example](examples/vertexai-run.yaml)
+* [RHOAI vLLM example](examples/vllm-rhoai.yaml)
+* [RHEL AI vLLM example](examples/vllm-rhelai.yaml)
+* [RHAIIS vLLM example](examples/vllm-rhaiis.yaml)
+* [Granite on vLLM example](examples/vllm-granite-run.yaml)
+* [Qwen3 on vLLM example](examples/vllm-qwen3-run.yaml)
+* [Gemini example](examples/gemini-run.yaml)
+* [VertexAI example](examples/vertexai-run.yaml)
 
 > [!NOTE]
 > RAG functionality is **not tested** for these configurations.
@@ -909,11 +955,11 @@ If `--dump-schema` CLI option is provided, LCORE writes the active
 configuration schema to a file named `schema.json` and exits (exits with status
 1 on failure).
 
-
-
 ## Make targets
 
-```
+<!-- markdownlint-disable MD013 -->
+
+```ascii
 Usage: make <OPTIONS> ... <TARGETS>
 
 Available targets are:
@@ -981,14 +1027,16 @@ konflux-rpm-lock                  Generate .konflux/rpms.lock.yaml file for Konf
 help                              Show this help screen
 ```
 
-
+<!-- markdownlint-enable MD013 -->
 
 ## Running Linux container image
 
-Stable release images are tagged with versions like `0.1.0`. Tag `latest` always points to latest stable release.
+Stable release images are tagged with versions like `0.1.0`. Tag `latest`
+always points to latest stable release.
 
-Development images are build from main branch every time a new pull request is merged. Image tags for dev images use
-the template `dev-YYYYMMMDDD-SHORT_SHA` e.g. `dev-20250704-eaa27fb`.
+Development images are build from main branch every time a new pull request is
+merged. Image tags for dev images use the template `dev-YYYYMMMDDD-SHORT_SHA`
+e.g. `dev-20250704-eaa27fb`.
 
 Tag `dev-latest` always points to the latest dev image built from latest git.
 
@@ -998,15 +1046,18 @@ To pull and run the image with own configuration:
 1. `podman run -it -p 8080:8080 -v my-lightspeed-stack-config.yaml:/app-root/lightspeed-stack.yaml:Z quay.io/lightspeed-core/lightspeed-stack:IMAGE_TAG`
 1. Open `localhost:8080` in your browser
 
-If a connection in your browser does not work please check that in the config file `host` option looks like: `host: 0.0.0.0`.
+If a connection in your browser does not work please check that in the config
+file `host` option looks like: `host: 0.0.0.0`.
 
 Container images are built for the following platforms:
+
 1. `linux/amd64` - main platform for deployment
 1. `linux/arm64`- Mac users with M1/M2/M3 CPUs
 
 ## Building Container Images
 
-The repository includes production-ready container configurations that support two deployment modes:
+The repository includes production-ready container configurations that support
+two deployment modes:
 
 1. **Server Mode**: lightspeed-core connects to OGX as a separate service
 2. **Library Mode**: OGX runs as a library within lightspeed-core
@@ -1019,6 +1070,7 @@ The repository includes production-ready container configurations that support t
 When using OGX as a separate service, the existing `docker-compose.yaml` provides the complete setup. This builds two containers for lightspeed core and OGX.
 
 **Configuration** (`lightspeed-stack.yaml`):
+
 ```yaml
 ogx:
   use_as_library_client: false
@@ -1044,7 +1096,8 @@ podman compose up --build
 
 #### macOS (arm64)
 
-Emulation of platform amd64 will not work with `podman compose up --build` command.
+Emulation of platform amd64 will not work with `podman compose up --build`
+command.
 
 Instead run the docker command:
 
@@ -1055,9 +1108,13 @@ docker compose up --build
 
 ### OGX as Library (Library Mode)
 
-When embedding OGX directly in the container, use the existing `deploy/lightspeed-stack/Containerfile` directly (this will not build the OGX service in a separate container). First modify the `lightspeed-stack.yaml` config to use OGX in library mode.
+When embedding OGX directly in the container, use the existing
+`deploy/lightspeed-stack/Containerfile` directly (this will not build the OGX
+service in a separate container). First modify the `lightspeed-stack.yaml`
+config to use OGX in library mode.
 
 **Configuration** (`lightspeed-stack.yaml`):
+
 ```yaml
 ogx:
   use_as_library_client: true
@@ -1067,6 +1124,7 @@ ogx:
 ```
 
 **Build and run**:
+
 ```bash
 # Build lightspeed-core with embedded OGX
 podman build -f deploy/lightspeed-stack/Containerfile -t my-lightspeed-core:latest .
@@ -1081,6 +1139,7 @@ podman run \
 ```
 
 #### macOS
+
 ```bash
 podman run \
   -p 8080:8080 \
@@ -1110,6 +1169,7 @@ To include more dependencies in the base-image, create upstream pull request to 
 [the pyproject.toml file](https://github.com/lightspeed-core/lightspeed-stack/blob/main/pyproject.toml)
 
 1. Create `pyproject.toml` file in your top-level directory with content like:
+
 ```toml
 [project]
 name = "my-customized-chatbot"
@@ -1122,8 +1182,13 @@ dependencies = [
 ]
 ```
 
-2. Create a `Containerfile` in your repository root like the following (see `deploy/lightspeed-stack/Containerfile` in this repo for the upstream image definition). Update it as needed:
-```
+1. Create a `Containerfile` in your repository root like the following (see
+   `deploy/lightspeed-stack/Containerfile` in this repo for the upstream image
+   definition). Update it as needed:
+
+<!-- markdownlint-disable MD013 -->
+
+```dockerfile
 # Latest dev image built from the git main branch (consider pinning a digest for reproducibility)
 FROM quay.io/lightspeed-core/lightspeed-stack:dev-latest
 
@@ -1169,10 +1234,14 @@ ENTRYPOINT ["opentelemetry-instrument", "python3.12", "src/lightspeed_stack.py"]
 USER 1001
 ```
 
-3. Optionally create customized configuration files `lightspeed-stack.yaml` and `run.yaml`.
+<!-- markdownlint-enable MD013 -->
 
-4. Now try to build your image
-```
+1. Optionally create customized configuration files `lightspeed-stack.yaml`
+   and `run.yaml`.
+
+2. Now try to build your image
+
+```ascii
 podman build -t "my-awesome-chatbot:latest" .
 ```
 
@@ -1183,19 +1252,24 @@ podman build -t "my-awesome-chatbot:latest" .
 * [Generated OpenAPI specification](docs/devel_doc/openapi.json)
 * [OpenAPI documentation](docs/devel_doc/openapi.md)
 
-The service provides health check endpoints that can be used for monitoring, load balancing, and orchestration systems like Kubernetes.
+The service provides health check endpoints that can be used for monitoring,
+load balancing, and orchestration systems like Kubernetes.
 
 ## Readiness Endpoint
 
 **Endpoint:** `GET /v1/readiness`
 
-The readiness endpoint checks if the service is ready to handle requests by verifying the health status of all configured LLM providers.
+The readiness endpoint checks if the service is ready to handle requests by
+verifying the health status of all configured LLM providers.
 
 **Response:**
-- **200 OK**: Service is ready - all providers are healthy
-- **503 Service Unavailable**: Service is not ready - one or more providers are unhealthy
+
+* **200 OK**: Service is ready - all providers are healthy
+* **503 Service Unavailable**: Service is not ready - one or more providers
+  are unhealthy
 
 **Response Body:**
+
 ```json
 {
   "ready": true,
@@ -1205,20 +1279,24 @@ The readiness endpoint checks if the service is ready to handle requests by veri
 ```
 
 **Response Fields:**
-- `ready` (boolean): Indicates if the service is ready to handle requests
-- `reason` (string): Human-readable explanation of the readiness state
-- `providers` (array): List of unhealthy providers (empty when service is ready)
+
+* `ready` (boolean): Indicates if the service is ready to handle requests
+* `reason` (string): Human-readable explanation of the readiness state
+* `providers` (array): List of unhealthy providers (empty when service is ready)
 
 ## Liveness Endpoint
 
 **Endpoint:** `GET /v1/liveness`
 
-The liveness endpoint performs a basic health check to verify the service is alive and responding.
+The liveness endpoint performs a basic health check to verify the service is
+alive and responding.
 
 **Response:**
-- **200 OK**: Service is alive
+
+* **200 OK**: Service is alive
 
 **Response Body:**
+
 ```json
 {
   "alive": true
@@ -1242,6 +1320,7 @@ The "model_type" query parameter is optional. When not specified, all models
 will be returned.
 
 **Response Body:**
+
 ```json
 {
   "models": [
@@ -1331,7 +1410,6 @@ returns an empty list:
 }
 ```
 
-
 # Database structure
 
 Database structure is described on [this page](https://lightspeed-core.github.io/lightspeed-stack/DB/index.html)
@@ -1343,7 +1421,7 @@ To publish the service as an Python package on PyPI to be installable by anyone
 
 ## Generate distribution archives to be uploaded into Python registry
 
-```
+```bash
 make distribution-archives
 ```
 
@@ -1351,7 +1429,7 @@ Please make sure that the archive was really built to avoid publishing older one
 
 ## Upload distribution archives into selected Python registry
 
-```
+```bash
 make upload-distribution-archives
 ```
 
@@ -1361,7 +1439,7 @@ by changing `PYTHON_REGISTRY`. It is possible to select `pypi` or `testpypi`.
 You might have your API token stored in file `~/.pypirc`. That file should have
 the following form:
 
-```
+```ini
 [testpypi]
   username = __token__
   password = pypi-{your-API-token}
@@ -1371,16 +1449,13 @@ the following form:
   password = pypi-{your-API-token}
 ```
 
-If this configuration file does not exist, you will be prompted to specify API token from keyboard every time you try to upload the archive.
-
-
+If this configuration file does not exist, you will be prompted to specify API
+token from keyboard every time you try to upload the archive.
 
 ## Packages on PyPI and Test PyPI
 
-* https://pypi.org/project/lightspeed-stack/
-* https://test.pypi.org/project/lightspeed-stack/0.1.0/
-
-
+* <https://pypi.org/project/lightspeed-stack/>
+* <https://test.pypi.org/project/lightspeed-stack/0.1.0/>
 
 # Security policy
 
@@ -1390,13 +1465,9 @@ If this configuration file does not exist, you will be prompted to specify API t
 
 * See [contributors](CONTRIBUTING.md) guide.
 
-
-
 # Testing
 
 * See [testing](docs/testing/testing.md) guide.
-
-
 
 # Releasing
 
@@ -1405,8 +1476,6 @@ If this configuration file does not exist, you will be prompted to specify API t
 # License
 
 Published under the Apache 2.0 License
-
-
 
 # Additional tools
 
@@ -1420,7 +1489,7 @@ This script re-generated OpenAPI schema for the Lightspeed Service REST API.
 
 ### Usage
 
-```
+```ascii
 make schema
 ```
 
@@ -1436,10 +1505,10 @@ and `config.html`. The `make doc` target includes this step. Install `jq`,
 `pandoc`, and `xmllint` locally. The project's development dependencies provide
 `openapi-to-markdown`.
 
-
 ## Utility to generate documentation from source code
 
-This script re-generate README.md files for all modules defined in the Lightspeed Stack Service.
+This script re-generate README.md files for all modules defined in the
+Lightspeed Stack Service.
 
 ### Path
 
@@ -1447,17 +1516,21 @@ This script re-generate README.md files for all modules defined in the Lightspee
 
 ### Usage
 
-```
+```ascii
 make doc
 ```
 
 # Data Export Integration
 
-The Lightspeed Core Stack integrates with the [lightspeed-to-dataverse-exporter](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter) service to automatically export various types of user interaction data to Red Hat's Dataverse for analysis.
+The Lightspeed Core Stack integrates with the
+[lightspeed-to-dataverse-exporter](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter)
+service to automatically export various types of user interaction data to Red
+Hat's Dataverse for analysis.
 
 ## Quick Integration
 
 1. **Enable data collection** in your `lightspeed-stack.yaml`:
+
    ```yaml
    user_data_collection:
      feedback_enabled: true
@@ -1468,10 +1541,11 @@ The Lightspeed Core Stack integrates with the [lightspeed-to-dataverse-exporter]
 
 2. **Deploy the exporter service** pointing to the same data directories
 
-
 ## Documentation
 
-For complete integration setup, deployment options, and configuration details, see [exporter repository](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter).
+For complete integration setup, deployment options, and configuration details,
+see [exporter
+repository](https://github.com/lightspeed-core/lightspeed-to-dataverse-exporter).
 
 # Project structure
 
@@ -1511,60 +1585,79 @@ We have both x86_64 and ARM64 images.
 
 ## Updating Dependencies for Hermetic Builds
 
-Konflux builds run in **hermetic mode** (air-gapped from the internet), so all dependencies must be prefetched and locked. When you add or update dependencies, you need to regenerate the lock files.
+Konflux builds run in **hermetic mode** (air-gapped from the internet), so all
+dependencies must be prefetched and locked. When you add or update
+dependencies, you need to regenerate the lock files.
 
 ### When to Update Dependency Files
 
 Update these files when you:
-- Add/remove/update Python packages in the project
-- Add/remove/update RPM packages in `deploy/lightspeed-stack/Containerfile`
-- Change the base image version
+
+* Add/remove/update Python packages in the project
+* Add/remove/update RPM packages in `deploy/lightspeed-stack/Containerfile`
+* Change the base image version
 
 ### Updating Python Dependencies
 
 **Quick command:**
+
 ```shell
 make konflux-requirements
 ```
 
-This compiles Python dependencies from `pyproject.toml` using a fork of `uv` that supports a "prefer-index" package version resolution policy, splits packages by their source index (PyPI vs Red Hat's internal registry), and generates hermetic requirements files with pinned versions and hashes for Konflux builds.
+This compiles Python dependencies from `pyproject.toml` using a fork of `uv`
+that supports a "prefer-index" package version resolution policy, splits
+packages by their source index (PyPI vs Red Hat's internal registry), and
+generates hermetic requirements files with pinned versions and hashes for
+Konflux builds.
 
 **Files produced:**
-- `.konflux/requirements.hashes.source.txt` – PyPI packages with hashes
-- `.konflux/requirements.hashes.wheel.txt` – Red Hat registry packages with hashes
-- `.konflux/requirements-build.txt` – Build-time dependencies for source packages
 
-The script also updates the Tekton pipeline configurations (`.tekton/lightspeed-stack-*.yaml`) with the list of pre-built wheel packages.
+* `.konflux/requirements.hashes.source.txt` – PyPI packages with hashes
+* `.konflux/requirements.hashes.wheel.txt` – Red Hat registry packages with hashes
+* `.konflux/requirements-build.txt` – Build-time dependencies for source packages
+
+The script also updates the Tekton pipeline configurations
+(`.tekton/lightspeed-stack-*.yaml`) with the list of pre-built wheel packages.
 
 ### Updating RPM Dependencies
 
 **Prerequisites:**
-- Install [rpm-lockfile-prototype](https://github.com/konflux-ci/rpm-lockfile-prototype?tab=readme-ov-file#installation)
-- Have an active RHEL Subscription, get activation keys from [RH console](https://console.redhat.com/insights/connector/activation-keys)
-- Have `dnf` installed in system
+
+* Install [rpm-lockfile-prototype](https://github.com/konflux-ci/rpm-lockfile-prototype?tab=readme-ov-file#installation)
+* Have an active RHEL Subscription, get activation keys from [RH console](https://console.redhat.com/insights/connector/activation-keys)
+* Have `dnf` installed in system
 
 **Steps:**
 
 1. **List your RPM packages** in `rpms.in.yaml` under the `packages` field
 
 2. **If you changed the base image**, extract its repo file:
+
 ```shell
 # UBI images
 podman run -it $BASE_IMAGE cat /etc/yum.repos.d/ubi.repo > ubi.repo
 # RHEL images
 podman run -it $BASE_IMAGE cat /etc/yum.repos.d/redhat.repo > redhat.repo
 ```
-If the repo file contains too many entries, we can filter them and keep only required repositories.
+
+If the repo file contains too many entries, we can filter them and keep only
+required repositories.
 Here is the command to check active repositories:
+
 ```shell
 dnf repolist
 ```
-Replace the architecture tag (`uname -m`) to `$basearch` so that rpm-lockfile-prototype can replace it with requested architecture names.
+
+Replace the architecture tag (`uname -m`) to `$basearch` so that
+rpm-lockfile-prototype can replace it with requested architecture names.
+
 ```shell
 sed -i "s/$(uname -m)/\$basearch/g" redhat.repo
 ```
 
 1. **Generate the lock file**:
+
 ```shell
 make konflux-rpm-lock KONFLUX_BASE_IMAGE=<image> RHSM_ACTIVATION_KEY=<key> RHSM_ORG_ID=<org>
 ```

@@ -25,11 +25,12 @@ maintenance documentation is the source of truth for current support status:
 
 ## Reporting a Vulnerability
 
-If you believe you have discovered a security vulnerability, please do not create a public issue.
+If you believe you have discovered a security vulnerability, please do not
+create a public issue.
 
 Instead, report the vulnerability privately by contacting:
 
-**secalert@redhat.com**
+**<secalert@redhat.com>**
 
 For more info please look at [Security Contacts and Procedures](https://access.redhat.com/security/team/contact)
 
@@ -60,7 +61,8 @@ When applicable, the resolution may include one or more of the following:
 
 ## Disclosure Policy
 
-We ask that you allow a reasonable amount of time for us to investigate and address the issue before any public disclosure.
+We ask that you allow a reasonable amount of time for us to investigate and
+address the issue before any public disclosure.
 
 ## Scope
 
@@ -75,4 +77,5 @@ CVE or advisory identifier when available.
 
 ## Responsible Disclosure
 
-We appreciate responsible security research and will make reasonable efforts to work with reporters in good faith.
+We appreciate responsible security research and will make reasonable efforts to
+work with reporters in good faith.
