@@ -2,30 +2,33 @@
 
 ## Workflow Rules
 
-### CI/Quality Checks Before Completion
-After making code changes, proactively run the full CI/linting pipeline before presenting changes as complete. Do not wait for the user to report CI failures.
+### Completion Checklist
 
-**Required checks:**
-- `uv run make format` - Black formatting
-- `uv run make verify` - All linters (pylint, pyright, ruff, docstyle)
-- `uv run make test-unit` - Unit tests
-- OpenAPI schema regeneration if models changed
+1. Add or update unit tests for new or changed behavior.
+2. Run `uv run make format` for Black formatting and Ruff fixes.
+3. Run `uv run make schema` to regenerate OpenAPI if models changed.
+4. Run `uv run make verify`. It runs Black, Pylint, Pyright, Ruff, pydocstyle,
+   mypy for source and tests, and Spectral for OpenAPI. The local OpenAPI lint
+   target skips Spectral when `npx` is unavailable.
+5. Run `uv run make test-unit` for the full unit suite.
 
-Only report work as complete after all checks pass.
+Report code changes as complete only after the applicable checks pass.
 
 ## Project Overview
-Lightspeed Core Stack (LCS) is an AI-powered assistant built on FastAPI that provides answers using LLM services, agents, and RAG databases. It integrates with OGX for AI operations.
+
+Lightspeed Core Stack (LCS) is an AI-powered assistant built on FastAPI
+thatprovides answers using LLM services, agents, and RAG databases. It
+integrates with OGX for AI operations.
 
 ## Development Environment
+
 - **Python**: Check `pyproject.toml` for supported Python versions
 - **Package Manager**: uv (use `uv run` for all commands)
-- **Required Commands**:
-  - `uv run make format` - Format code (black + ruff)
-  - `uv run make verify` - Run all linters (black, pylint, pyright, ruff, docstyle, check-types)
 
 ## Environment & Dependencies
 
-This project uses Python with uv for dependency management. When debugging dependency/import issues, check:
+This project uses Python with uv for dependency management. When debugging
+dependency/import issues, check:
 
 1. **Which Python binary is being invoked** (system vs venv)
    - Run `which python` to verify the active Python
@@ -43,7 +46,9 @@ Do not suggest generic venv activation without checking these first.
 
 ### Project Structure
 
-```
+<!-- markdownlint-disable MD013 -->
+
+```ascii
 src/
 ├── app/                                          # FastAPI application
 │   ├── endpoints/                                # REST API endpoints
@@ -51,8 +56,8 @@ src/
 │   │   ├── a2a.py                                # Handler for A2A (Agent-to-Agent) protocol endpoints using Responses API
 │   │   ├── authorized.py                         # Handler for REST API call to authorized endpoint
 │   │   ├── config.py                             # Handler for REST API call to retrieve service configuration
-│   │   ├── conversations_v1.py                   # Handler for REST API calls to manage conversation history using Conversations API
 │   │   ├── conversations_v2.py                   # Handler for REST API calls to manage conversation history
+│   │   ├── conversations_v3.py                   # Handler for REST API calls to manage agentic display-history conversations
 │   │   ├── feedback.py                           # Handler for REST API endpoint for user feedback
 │   │   ├── health.py                             # Handlers for health REST API endpoints
 │   │   ├── info.py                               # Handler for REST API call to provide info
@@ -258,17 +263,24 @@ src/
 └── version.py                                    # Service version that is read by project manager tools
 ```
 
+<!-- markdownlint-enable MD013 -->
+
 ### Coding Standards
 
 #### Imports & Dependencies
+
 - Use absolute imports for internal modules: `from authentication import get_auth_dependency`
-- FastAPI dependencies: `from fastapi import APIRouter, HTTPException, Request, status, Depends`
+- FastAPI dependencies: `from fastapi import APIRouter, HTTPException, Request,
+  status, Depends`
 - OGX imports: `from ogx_client import AsyncOgxClient`
-- **ALWAYS** check `pyproject.toml` for existing dependencies before adding new ones
-- **ALWAYS** verify current library versions in `pyproject.toml` rather than assuming versions
+- **ALWAYS** check `pyproject.toml` for existing dependencies before adding new
+  ones
+- **ALWAYS** verify current library versions in `pyproject.toml` rather than
+  assuming versions
 - Check `constants.py` for shared constants before defining new ones
 
 #### Module Standards
+
 - All modules start with descriptive docstrings explaining purpose
 - Use `logger = get_logger(__name__)` from `log.py` for module logging
 - Package `__init__.py` files contain brief package descriptions
@@ -277,19 +289,24 @@ src/
 - Use Final[type] as type hint for all constants
 
 #### Configuration
+
 - All config uses Pydantic models extending `ConfigurationBase`
 - Base class sets `extra="forbid"` to reject unknown fields
 - Use `@field_validator` and `@model_validator` for custom validation
 - Type hints: `Optional[FilePath]`, `PositiveInt`, `SecretStr`
 
 #### Function Standards
+
 - **Documentation**: All functions require docstrings with brief descriptions
 - **Type Annotations**: Complete type annotations for parameters and return types
   - Use `typing_extensions.Self` for model validators
+  - Use `TypedDict` instead of plain `dict` where possible.
   - Union types: `str | int` (modern syntax)
   - Optional: `Optional[Type]`
-- **Naming**: Use snake_case with descriptive, action-oriented names (get_, validate_, check_)
+- **Naming**: Use snake_case with descriptive, action-oriented names (get_,
+  validate_, check_)
 - **Return Values**: **CRITICAL** - Avoid in-place parameter modification anti-patterns:
+
   ```python
   # ❌ BAD: Modifying parameter in-place
   def process_data(input_data: Any, result_dict: dict) -> None:
@@ -301,12 +318,14 @@ src/
       result_dict[key] = value
       return result_dict
   ```
+
 - **Async Functions**: Use `async def` for I/O operations and external API calls
 - **Error Handling**:
   - Use FastAPI `HTTPException` with appropriate status codes for API endpoints
   - Handle `APIConnectionError` from OGX
 
 #### Logging Standards
+
 - Use `from log import get_logger` and module logger pattern: `logger = get_logger(__name__)`
 - Standard log levels with clear purposes:
   - `logger.debug()` - Detailed diagnostic information
@@ -315,19 +334,24 @@ src/
   - `logger.error()` - Serious problems that prevented function execution
 
 #### Class Standards
-- **Documentation**: All classes require descriptive docstrings explaining purpose
+
+- **Documentation**: All classes require descriptive docstrings explaining
+  purpose
 - **Naming**: Use PascalCase with descriptive names and standard suffixes:
   - `Configuration` for config classes
   - `Error`/`Exception` for custom exceptions
   - `Resolver` for strategy pattern implementations
   - `Interface` for abstract base classes
-- **Pydantic Models**: Extend `ConfigurationBase` for config, `BaseModel` for data models
+- **Pydantic Models**: Extend `ConfigurationBase` for config, `BaseModel` for
+  data models
 - **Abstract Classes**: Use ABC for interfaces with `@abstractmethod` decorators
 - **Validation**: Use `@model_validator` and `@field_validator` for Pydantic models
-- **Type Hints**: Complete type annotations for all class attributes, use specific types, not `Any`
+- **Type Hints**: Complete type annotations for all class attributes, use
+  specific types, not `Any`
 
 #### Docstring Standards
-- Follow Google Python docstring conventions: https://google.github.io/styleguide/pyguide.html
+
+- Follow Google Python docstring conventions: <https://google.github.io/styleguide/pyguide.html>
 - Required for all modules, classes, and functions
 - Include brief description and detailed sections as needed:
   - `Parameters:` for function parameters
@@ -335,11 +359,11 @@ src/
   - `Raises:` for exceptions that may be raised
   - `Attributes:` for class attributes (Pydantic models)
 
-
 ## Testing Framework
 
 ### Test Structure
-```
+
+```ascii
 tests/
 ├── unit/                # Unit tests (pytest)
 ├── integration/         # Integration tests (pytest)
@@ -348,14 +372,17 @@ tests/
 ```
 
 ### Testing Framework Requirements
+
 - **Required**: Use pytest for all unit and integration tests
 - **Forbidden**: Do not use unittest - pytest is the standard for this project
 - **E2E Tests**: Use behave (BDD) framework for end-to-end testing
 
 ### Unit Tests (pytest)
+
 - **Fixtures**: Use `conftest.py` for shared fixtures
 - **Mocking**: `pytest-mock` for AsyncMock objects
 - **Common Pattern**:
+
   ```python
   @pytest.fixture(name="prepare_agent_mocks")
   def prepare_agent_mocks_fixture(mocker):
@@ -364,32 +391,54 @@ tests/
       mock_agent._agent_id = "test_agent_id"
       return mock_client, mock_agent
   ```
+
 - **Auth Mock**: `MOCK_AUTH = ("mock_user_id", "mock_username", False, "mock_token")`
-- **Coverage**: Unit tests require 60% coverage, integration 10%
 - **Async tests**: Use marker `pytest.mark.asyncio`
 
 ### E2E Tests (behave)
+
 - **Framework**: Behave (BDD) with Gherkin feature files
 - **Step Definitions**: In `tests/e2e/features/steps/`
 - **Common Steps**: Service status, authentication, HTTP requests
 - **Test List**: Maintained in `tests/e2e/test_list.txt`
 
 ### Test Commands
+
 ```bash
 uv run make test-unit        # Unit tests with coverage
 uv run make test-integration # Integration tests
 uv run make test-e2e         # End-to-end tests
 ```
 
+### Focused Coverage
+
+Run from the repository root and pass the importable module name to `--cov`.
+
+```bash
+uv run python -m pytest tests/unit/cache/test_in_memory_cache.py \
+  --cov=cache.in_memory_cache --cov-branch --cov-report=term-missing \
+  --cov-report=json:tests/test_results/coverage_focused.json
+```
+
+Save the baseline report and rerun with the same test selection and coverage
+options after making changes. Compare the JSON reports and report statement and
+branch coverage separately. Use N/A for branch coverage when the module has
+zero branches.
+
+The Makefile enforces suite-wide statement coverage thresholds of 60% for unit
+tests and 10% for integration tests.
+
 ## Quality Assurance
 
 ### Required Before Completion
+
 1. `uv run make format` - Auto-format code
 2. `uv run make verify` - Run all linters
 3. Create unit tests for new code
 4. Ensure tests pass
 
 ### Linting Tools
+
 - **black**: Code formatting
 - **pylint**: Static analysis (`source-roots = "src"`)
 - **pyright**: Type checking
@@ -398,12 +447,16 @@ uv run make test-e2e         # End-to-end tests
 - **mypy**: Additional type checking
 
 ### Security
+
 - **bandit**: Security issue detection
 - Never commit secrets/keys
 - Use environment variables for sensitive data
 
 ## Key Dependencies
-**IMPORTANT**: Always check `pyproject.toml` for current versions rather than relying on this list:
+
+**IMPORTANT**: Always check `pyproject.toml` for current versions rather than
+relying on this list:
+
 - **FastAPI**: Web framework
 - **OGX**: AI integration
 - **Pydantic**: Data validation/serialization
@@ -412,17 +465,21 @@ uv run make test-e2e         # End-to-end tests
 
 ## Pull Request Requirements
 
-**PR titles MUST start with a JIRA issue key prefix.** CI enforces this via `pr-title-checker` (config: `.github/pr-title-checker-config.json`).
+**PR titles MUST start with a JIRA issue key prefix.** CI enforces this via
+`pr-title-checker` (config: `.github/pr-title-checker-config.json`).
 
-Allowed prefixes: `LCORE-`, `RSPEED-`, `MGTM-`, `OLS-`, `RHIDP-`, `LEADS-`, `CWFHEALTH-`, `[release/`
+Allowed prefixes: `LCORE-`, `RSPEED-`, `MGTM-`, `OLS-`, `RHIDP-`, `LEADS-`,
+`CWFHEALTH-`, `[release/`
 
 - ✅ `RSPEED-2849: add user_agent to ResponsesEventData`
 - ❌ `feat(observability): add user_agent to ResponsesEventData`
 
 ## Development Workflow
+
 1. Use `uv sync --group dev --group ogxlibdev` for dependencies
 2. Always use `uv run` prefix for commands
-3. **ALWAYS** check `pyproject.toml` for existing dependencies and versions before adding new ones
+3. **ALWAYS** check `pyproject.toml` for existing dependencies and versions
+   before adding new ones
 4. Follow existing code patterns in the module you're modifying
 5. Write unit tests covering new functionality
 6. Run format and verify before completion
@@ -441,12 +498,13 @@ single PR to avoid iterative CI failures.
 > changing version constraints) and the sandbox cannot run `uv lock` due to
 > network restrictions, do NOT include the `pyproject.toml` change in your
 > commit. Instead:
+>
 > 1. Complete the non-`pyproject.toml` changes (docs, config, scripts) in the PR.
 > 2. Note the needed `pyproject.toml` change in the PR body as a follow-up item
 >    requiring manual lockfile regeneration.
 > 3. Do not present the work as complete if `uv lock` could not run.
 
-3. **Regenerate Konflux requirement files** — run
+1. **Regenerate Konflux requirement files** — run
    `python3 scripts/konflux_resolve.py --profile cpu` to regenerate the hashed
    requirement files under `.konflux/`:
    - `.konflux/requirements.hashes.wheel.txt` (RHOAI wheels)
@@ -457,16 +515,16 @@ single PR to avoid iterative CI failures.
    This script requires `podman` and network access. See
    `scripts/konflux_resolve.py --help` for additional options (`--verbose`,
    `--quiet`). Build profiles are defined in `.konflux/profiles.toml`.
-4. **Verify `.tekton/*.yaml` prefetch package lists** — the resolve script
+2. **Verify `.tekton/*.yaml` prefetch package lists** — the resolve script
    patches the `"packages"` field in the Tekton pipeline files listed in
    `.konflux/profiles.toml` (`tekton_files`). Confirm that the package list in
    `.tekton/lightspeed-stack-0-8-pull-request.yaml` and
    `.tekton/lightspeed-stack-0-8-push.yaml` reflects the updated dependency set
    (packages added or removed as needed).
-5. **Check for dropped transitive dependencies** — if a dependency is removed
+3. **Check for dropped transitive dependencies** — if a dependency is removed
    or downgraded, verify that no source files import packages that were only
    available as transitive dependencies of the removed/changed package.
-6. **Run `uv run make verify`** to confirm linting and type checking pass with
+4. **Run `uv run make verify`** to confirm linting and type checking pass with
    the updated dependencies.
 
 ### Dependency Removal Cleanup
@@ -477,11 +535,13 @@ references:
 
 1. **Grep the entire repo for the removed package name** to find stale
    references in source files, docs, scripts, configs, and examples:
+
    ```bash
    grep -rn '<package_name>' --include='*.py' --include='*.md' \
      --include='*.yaml' --include='*.yml' --include='*.toml' \
      --include='*.txt' --include='Makefile' --include='Containerfile'
    ```
+
 2. **Check for package-specific environment variables** — removed packages
    often have env vars that should also be cleaned up (e.g., `LITELLM_DROP_PARAMS`
    for litellm). Search for these across the repo.
