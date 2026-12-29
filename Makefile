@@ -367,6 +367,9 @@ shellcheck: ## Run shellcheck
 	shellcheck --version
 	shellcheck -- */*.sh
 
+docs-check:	## Run checks against documentation
+	markdownlint-cli2 --config pyproject.toml --configPointer /tool/markdownlint-cli2 "**/*.md"
+
 black:	## Check source code using Black code formatter
 	uv run black --check --line-length 88 src tests
 
