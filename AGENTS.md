@@ -2,16 +2,17 @@
 
 ## Workflow Rules
 
-### CI/Quality Checks Before Completion
-After making code changes, proactively run the full CI/linting pipeline before presenting changes as complete. Do not wait for the user to report CI failures.
+### Completion Checklist
 
-**Required checks:**
-- `uv run make format` - Black formatting
-- `uv run make verify` - All linters (pylint, pyright, ruff, docstyle)
-- `uv run make test-unit` - Unit tests
-- OpenAPI schema regeneration if models changed
+1. Add or update unit tests for new or changed behavior.
+2. Run `uv run make format` for Black formatting and Ruff fixes.
+3. Run `uv run make schema` to regenerate OpenAPI if models changed.
+4. Run `uv run make verify`. It runs Black, Pylint, Pyright, Ruff, pydocstyle,
+   mypy for source and tests, and Spectral for OpenAPI. The local OpenAPI lint
+   target skips Spectral when `npx` is unavailable.
+5. Run `uv run make test-unit` for the full unit suite.
 
-Only report work as complete after all checks pass.
+Report code changes as complete only after the applicable checks pass.
 
 ## Project Overview
 Lightspeed Core Stack (LCS) is an AI-powered assistant built on FastAPI that provides answers using LLM services, agents, and RAG databases. It integrates with OGX for AI operations.
@@ -19,9 +20,6 @@ Lightspeed Core Stack (LCS) is an AI-powered assistant built on FastAPI that pro
 ## Development Environment
 - **Python**: Check `pyproject.toml` for supported Python versions
 - **Package Manager**: uv (use `uv run` for all commands)
-- **Required Commands**:
-  - `uv run make format` - Format code (black + ruff)
-  - `uv run make verify` - Run all linters (black, pylint, pyright, ruff, docstyle, check-types)
 
 ## Environment & Dependencies
 
@@ -51,8 +49,8 @@ src/
 │   │   ├── a2a.py                                # Handler for A2A (Agent-to-Agent) protocol endpoints using Responses API
 │   │   ├── authorized.py                         # Handler for REST API call to authorized endpoint
 │   │   ├── config.py                             # Handler for REST API call to retrieve service configuration
-│   │   ├── conversations_v1.py                   # Handler for REST API calls to manage conversation history using Conversations API
 │   │   ├── conversations_v2.py                   # Handler for REST API calls to manage conversation history
+│   │   ├── conversations_v3.py                   # Handler for REST API calls to manage agentic display-history conversations
 │   │   ├── feedback.py                           # Handler for REST API endpoint for user feedback
 │   │   ├── health.py                             # Handlers for health REST API endpoints
 │   │   ├── info.py                               # Handler for REST API call to provide info
@@ -286,6 +284,7 @@ src/
 - **Documentation**: All functions require docstrings with brief descriptions
 - **Type Annotations**: Complete type annotations for parameters and return types
   - Use `typing_extensions.Self` for model validators
+  - Use `TypedDict` instead of plain `dict` where possible.
   - Union types: `str | int` (modern syntax)
   - Optional: `Optional[Type]`
 - **Naming**: Use snake_case with descriptive, action-oriented names (get_, validate_, check_)
@@ -365,7 +364,6 @@ tests/
       return mock_client, mock_agent
   ```
 - **Auth Mock**: `MOCK_AUTH = ("mock_user_id", "mock_username", False, "mock_token")`
-- **Coverage**: Unit tests require 60% coverage, integration 10%
 - **Async tests**: Use marker `pytest.mark.asyncio`
 
 ### E2E Tests (behave)
@@ -380,6 +378,24 @@ uv run make test-unit        # Unit tests with coverage
 uv run make test-integration # Integration tests
 uv run make test-e2e         # End-to-end tests
 ```
+
+### Focused Coverage
+
+Run from the repository root and pass the importable module name to `--cov`.
+
+```bash
+uv run python -m pytest tests/unit/cache/test_in_memory_cache.py \
+  --cov=cache.in_memory_cache --cov-branch --cov-report=term-missing \
+  --cov-report=json:tests/test_results/coverage_focused.json
+```
+
+Save the baseline report and rerun with the same test selection and coverage
+options after making changes. Compare the JSON reports and report statement and
+branch coverage separately. Use N/A for branch coverage when the module has
+zero branches.
+
+The Makefile enforces suite-wide statement coverage thresholds of 60% for unit
+tests and 10% for integration tests.
 
 ## Quality Assurance
 
