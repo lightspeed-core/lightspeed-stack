@@ -7,41 +7,41 @@
 * [Before you start](#before-you-start)
 * [New feature requests](#new-feature-requests)
 * [Prerequisites](#prerequisites)
-    * [Tooling installation](#tooling-installation)
+  * [Tooling installation](#tooling-installation)
 * [Setting up your development environment](#setting-up-your-development-environment)
 * [Local validation](#local-validation)
 * [PR description](#pr-description)
 * [Pull request size](#pull-request-size)
 * [Backports](#backports)
-    * [Installation](#installation)
-    * [Usage](#usage)
+  * [Installation](#installation)
+  * [Usage](#usage)
 * [Definition of Done](#definition-of-done)
-    * [A deliverable is considered done when](#a-deliverable-is-considered-done-when)
+  * [A deliverable is considered done when](#a-deliverable-is-considered-done-when)
 * [AI assistants](#ai-assistants)
-    * [Mark substantial AI-generated content](#mark-substantial-ai-generated-content)
-    * [Copyright and licence notices](#copyright-and-licence-notices)
+  * [Mark substantial AI-generated content](#mark-substantial-ai-generated-content)
+  * [Copyright and licence notices](#copyright-and-licence-notices)
 * [Automation](#automation)
-    * [Pre-commit hook settings](#pre-commit-hook-settings)
+  * [Pre-commit hook settings](#pre-commit-hook-settings)
 * [Code coverage measurement](#code-coverage-measurement)
 * [Linters](#linters)
-    * [OpenAPI (Spectral)](#openapi-spectral)
-    * [Type hints checks](#type-hints-checks)
-    * [Ruff](#ruff)
-    * [Pylint](#pylint)
-    * [Security checks](#security-checks)
+  * [OpenAPI (Spectral)](#openapi-spectral)
+  * [Type hints checks](#type-hints-checks)
+  * [Ruff](#ruff)
+  * [Pylint](#pylint)
+  * [Security checks](#security-checks)
 * [Code style](#code-style)
-    * [Function standards](#function-standards)
-        * [Documentation](#documentation)
-        * [Type annotations](#type-annotations)
-        * [Naming conventions](#naming-conventions)
-        * [Async functions](#async-functions)
-        * [Error handling](#error-handling)
-    * [Formatting rules](#formatting-rules)
-    * [Docstrings style](#docstrings-style)
+  * [Function standards](#function-standards)
+    * [Documentation](#documentation)
+    * [Type annotations](#type-annotations)
+    * [Naming conventions](#naming-conventions)
+    * [Async functions](#async-functions)
+    * [Error handling](#error-handling)
+  * [Formatting rules](#formatting-rules)
+  * [Docstrings style](#docstrings-style)
 
 <!-- vim-markdown-toc -->
 
-## TLDR;
+## TLDR
 
 1. Create an RFE for new features before implementation work starts.
 2. Fork the repository and make your changes in a topic branch.
@@ -76,11 +76,11 @@ into feature work.
 
 ## Prerequisites
 
-- `git`
-- Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
-- `pip`
-- `uv`
-- Node.js 18 or newer, including `npm` and `npx`
+* `git`
+* Python 3.12, 3.13, or 3.14, as defined by `pyproject.toml`
+* `pip`
+* `uv`
+* Node.js 18 or newer, including `npm` and `npx`
 
 The project requires Python 3.12 or newer. Python 3.12 brought performance and
 typing improvements that are useful for modern ML, AI, LLM, and asynchronous
@@ -195,17 +195,17 @@ uv run make schema
 
 ## PR description
 
-- PR titles must start with a JIRA issue key prefix or the target branch of a
+* PR titles must start with a JIRA issue key prefix or the target branch of a
   backport in brackets. CI enforces this with `pr-title-checker` using
   `.github/pr-title-checker-config.json`.
-- Allowed prefixes are `LCORE-`, `RSPEED-`, `MGTM-`, `OLS-`, `RHIDP-`,
+* Allowed prefixes are `LCORE-`, `RSPEED-`, `MGTM-`, `OLS-`, `RHIDP-`,
   `LEADS-`, `CWFHEALTH-`, and `[release/`.
-- Example: `LCORE-740: add type hints for model unit tests`.
-- Fill in the relevant parts of the pull request template. Remove sections that
+* Example: `LCORE-740: add type hints for model unit tests`.
+* Fill in the relevant parts of the pull request template. Remove sections that
   do not apply so reviewers can focus on the actual change.
-- Describe what changed, why it changed, how it was tested, and any rollout,
+* Describe what changed, why it changed, how it was tested, and any rollout,
   migration, compatibility, or follow-up concerns.
-- CodeRabbitAI may add an automated PR summary. Treat it as supplemental; the
+* CodeRabbitAI may add an automated PR summary. Treat it as supplemental; the
   human-written PR description is still the source of review context.
 
 ## Pull request size
@@ -249,8 +249,6 @@ uv run make schema
   separate large refactors or formatting changes into their own PRs, and add
   concise descriptions that state the PR’s intent and any necessary migration
   or rollout steps.
-
-
 
 ## Backports
 
@@ -309,16 +307,16 @@ branching strategy and release workflow.
 
 ### A deliverable is considered done when
 
-- Code is complete, reviewed, and merged to the relevant branch.
-- User-facing documentation has been updated where relevant.
-- Acceptance criteria in the related Jira ticket are verified.
-- The pull request title and commits include the Jira number where required.
-- Unit tests pass in CI for relevant changes.
-- Integration tests pass in CI for relevant changes.
-- End-to-end tests pass in CI for relevant changes.
-- Linters and type checks pass in CI.
-- The change has been reviewed by at least one peer.
-- The change has been acknowledged by at least one project owner when required.
+* Code is complete, reviewed, and merged to the relevant branch.
+* User-facing documentation has been updated where relevant.
+* Acceptance criteria in the related Jira ticket are verified.
+* The pull request title and commits include the Jira number where required.
+* Unit tests pass in CI for relevant changes.
+* Integration tests pass in CI for relevant changes.
+* End-to-end tests pass in CI for relevant changes.
+* Linters and type checks pass in CI.
+* The change has been reviewed by at least one peer.
+* The change has been acknowledged by at least one project owner when required.
 
 ## AI assistants
 
@@ -467,9 +465,9 @@ the behavior, parameters, return values, or raised exceptions.
 Use complete type annotations for function parameters, return values, and class
 attributes.
 
-- Use `typing_extensions.Self` for Pydantic model validators.
-- Prefer modern union syntax such as `str | int`.
-- Use `Optional[Type]` where the surrounding codebase already follows that
+* Use `typing_extensions.Self` for Pydantic model validators.
+* Prefer modern union syntax such as `str | int`.
+* Use `Optional[Type]` where the surrounding codebase already follows that
   convention.
 
 #### Naming conventions
@@ -485,9 +483,9 @@ helpers synchronous when they only transform local data.
 
 #### Error handling
 
-- Use FastAPI `HTTPException` with appropriate status codes in endpoint code.
-- Handle `APIConnectionError` from OGX where appropriate.
-- Preserve useful context in logs without exposing secrets or credentials.
+* Use FastAPI `HTTPException` with appropriate status codes in endpoint code.
+* Handle `APIConnectionError` from OGX where appropriate.
+* Preserve useful context in logs without exposing secrets or credentials.
 
 ### Formatting rules
 
