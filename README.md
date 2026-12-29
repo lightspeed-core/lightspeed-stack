@@ -965,6 +965,7 @@ docs/models/database.svg          Generate a SVG with database data models
 docs/config.puml                  Generate PlantUML class diagram for configuration
 docs/config.png                   Generate an image with configuration graph
 docs/config.svg                   Generate an SVG with configuration graph
+docs-check                        Run checks against documentation
 shellcheck                        Run shellcheck
 black                             Check source code using Black code formatter
 pylint                            Check source code using Pylint static code analyser
