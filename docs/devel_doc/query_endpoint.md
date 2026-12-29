@@ -308,7 +308,9 @@ Cancels an in-progress streaming query.
 | `interrupted` | boolean | Whether an active stream was interrupted (`false` if already completed) |
 | `message` | string | Human-readable status message |
 
-When a stream is interrupted, any partial response is persisted to conversation history and token consumption for the answer is skipped. The summarization calls conversation compaction made for the request were charged when they were made (see [Quota and Token Counting](#quota-and-token-counting)).
+When a stream is interrupted, any partial response is persisted to conversation history. The SSE stream ends with an `interrupted` event (there is no `end` event). Usage from model calls that completed before the cancellation is charged; an interrupt before any completed model call consumes nothing for that answer turn. Summarization or compaction work that already ran for the request was charged when it ran (see [Quota and Token Counting](#quota-and-token-counting)).
+
+Successful interrupt (`interrupted: true`) returns `message`: `"Streaming request interrupted"`. When the stream is already stopped, `interrupted: false` and `message`: `"Streaming request already completed; nothing to interrupt"`.
 
 ---
 
@@ -365,7 +367,7 @@ If the server configuration sets `disable_query_system_prompt` to `true`, reques
 - **Post-response:** `consume_query_tokens()` deducts the input and output tokens of the answer from configured quota limiters
 - **Compaction:** each LLM call that summarizes older turns is charged by `consume_summarization_tokens()` as soon as it returned, so also when the turn is then blocked, fails or is interrupted. The `input_tokens` and `output_tokens` the response reports include these calls
 - **Available quotas:** Remaining balances per limiter are included in the response (`available_quotas` field in sync, `end` event in streaming)
-- **Stream interruption:** Token consumption is skipped for interrupted streams, except for the summarization calls, which were charged before the answer started
+- **Stream interruption:** Completed model calls for the answer turn are charged when the stream is cancelled; if no model call finished before the interrupt, nothing is charged for that turn. Summarization or compaction that already ran was charged when it ran (see stream interruption above)
 
 ---
 
@@ -526,6 +528,6 @@ curl -X POST http://localhost:8090/v1/streaming_query/interrupt \
 {
   "request_id": "req-456",
   "interrupted": true,
-  "message": "Stream interrupted successfully"
+  "message": "Streaming request interrupted"
 }
 ```

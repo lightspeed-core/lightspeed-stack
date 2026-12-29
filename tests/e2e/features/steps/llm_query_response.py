@@ -440,12 +440,16 @@ def _parse_streaming_response(response_text: str) -> dict:
     """Parse streaming SSE response and reconstruct the full message."""
     lines = response_text.strip().split("\n")
     conversation_id = None
+    request_id = None
     full_response = ""
     full_response_split: list[str] = []
     tool_calls: list[dict[str, Any]] = []
     tool_results: list[dict[str, Any]] = []
     referenced_documents: list[dict[str, Any]] = []
     finished = False
+    interrupted = False
+    has_end_event = False
+    has_error_event = False
     stream_error = (
         None  # {"status_code": int, "response": str, "cause": str} if event "error"
     )
@@ -458,7 +462,9 @@ def _parse_streaming_response(response_text: str) -> dict:
 
                 match event:
                     case "start":
-                        conversation_id = data["data"]["conversation_id"]
+                        start_data = data.get("data") or {}
+                        conversation_id = start_data.get("conversation_id")
+                        request_id = start_data.get("request_id")
                     case "token":
                         full_response_split.append(data["data"]["token"])
                     case "tool_call":
@@ -469,22 +475,31 @@ def _parse_streaming_response(response_text: str) -> dict:
                         full_response = data["data"]["token"]
                     case "end":
                         finished = True
+                        has_end_event = True
                         end_data = data.get("data") or {}
                         referenced_documents = end_data.get(
                             "referenced_documents", referenced_documents
                         )
+                    case "interrupted":
+                        interrupted = True
+                        finished = True
                     case "error":
+                        has_error_event = True
                         stream_error = data.get("data") or {}
             except json.JSONDecodeError:
                 continue  # Skip malformed lines
 
     return {
         "conversation_id": conversation_id,
+        "request_id": request_id,
         "response": "".join(full_response_split),
         "response_complete": full_response,
         "tool_calls": tool_calls,
         "tool_results": tool_results,
         "referenced_documents": referenced_documents,
         "finished": finished,
+        "interrupted": interrupted,
+        "has_end_event": has_end_event,
+        "has_error_event": has_error_event,
         "stream_error": stream_error,
     }

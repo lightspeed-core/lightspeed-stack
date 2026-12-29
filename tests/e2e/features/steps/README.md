@@ -72,6 +72,10 @@ Step definitions for RBAC E2E tests.
 
 Behave steps for POST /v1/responses (LCORE Responses API) multi-turn tests.
 
+## [stream_interrupt.py](stream_interrupt.py)
+
+Behave steps for POST /v1/streaming_query/interrupt and in-flight streaming_query flows.
+
 ## [rlsapi_v1.py](rlsapi_v1.py)
 
 rlsapi v1 endpoint test steps.
