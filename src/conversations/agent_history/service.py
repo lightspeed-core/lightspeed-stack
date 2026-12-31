@@ -11,6 +11,9 @@ from pydantic_ai_harness.step_persistence import (
     StepStore,
 )
 
+from conversations.agent_history.step_persistence import (
+    DeferredAwareStepPersistence,
+)
 from log import get_logger
 from models.config import (
     AgentStepPersistenceConfiguration,
@@ -69,6 +72,9 @@ class AgentHistoryService(metaclass=Singleton):
     def step_persistence(self) -> Optional[StepPersistence[object]]:
         """Return the harness StepPersistence capability for Pydantic AI agents.
 
+        The capability also saves runs that end on a deferred tool call, so
+        the request carrying the tool result continues from their history.
+
         Returns:
             StepPersistence wrapping the active store, or None when persistence
             is disabled.
@@ -76,4 +82,4 @@ class AgentHistoryService(metaclass=Singleton):
         """
         if self._store is None:
             return None
-        return StepPersistence(store=self._store)
+        return DeferredAwareStepPersistence(store=self._store)

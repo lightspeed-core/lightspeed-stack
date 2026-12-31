@@ -20,3 +20,7 @@ Data for resolving the next agent run.
 
 Process-local harness step store lifecycle for PAI agent history.
 
+## [step_persistence.py](step_persistence.py)
+
+StepPersistence that also saves runs paused on deferred tool calls.
+

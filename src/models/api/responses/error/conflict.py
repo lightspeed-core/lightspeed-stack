@@ -57,6 +57,28 @@ class ConflictResponse(AbstractErrorResponse):
                         ),
                     },
                 },
+                {
+                    "label": "run id",
+                    "detail": {
+                        "response": "Run already exists",
+                        "cause": (
+                            "Run '123e4567-e89b-12d3-a456-426614174000' already "
+                            "exists. Use a new run id for each run."
+                        ),
+                    },
+                },
+                {
+                    "label": "thread",
+                    "detail": {
+                        "response": "Thread conflict",
+                        "cause": (
+                            "Thread 123e4567-e89b-12d3-a456-426614174000 cannot "
+                            "continue from run resp_abc123: parent run is not the "
+                            "latest run in this thread; branch into a new "
+                            "thread_id instead"
+                        ),
+                    },
+                },
             ]
         }
     }
@@ -111,6 +133,35 @@ class ConflictResponse(AbstractErrorResponse):
                 "Remove the client file_search to use the server's configuration."
             ),
         )
+
+    @classmethod
+    def run_id(cls, run_id: str) -> Self:
+        """Create a ConflictResponse for a client run id that is already in use.
+
+        Args:
+            run_id: The reused run id.
+
+        Returns:
+            A response with a cause describing the run id conflict.
+
+        """
+        return cls._from_cause(
+            response="Run already exists",
+            cause=f"Run '{run_id}' already exists. Use a new run id for each run.",
+        )
+
+    @classmethod
+    def run_thread(cls, cause: str) -> Self:
+        """Create a ConflictResponse for a thread that cannot continue a parent run.
+
+        Args:
+            cause: Why the thread and parent run are incompatible.
+
+        Returns:
+            A response with the given cause.
+
+        """
+        return cls._from_cause(response="Thread conflict", cause=cause)
 
     @classmethod
     def _from_cause(cls, *, response: str, cause: str) -> Self:
