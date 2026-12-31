@@ -518,6 +518,45 @@ Feature: HTTP 401 Unauthorized
     Then The status code of the response is 401
     And The body of the response contains No Authorization header found
 
+  # --- AG-UI ---
+
+
+  @skip @cfg_authorized @AGUI
+  Scenario: AG-UI request without credentials is rejected with 401
+    Given The service uses the lightspeed-stack-authorized.yaml configuration
+    And The service is restarted
+    When I use "agui" to ask question
+    """
+    {
+      "threadId": "conv_e49b92534f651bab8d0d3f41045de499b1cd6bbffcc5631c",
+      "runId": "run-1",
+      "messages": [
+        {
+          "id": "msg-1",
+          "role": "user",
+          "content": "What is the capital of France? Reply with the city name."
+        }
+      ],
+      "state": {},
+      "tools": [],
+      "context": [],
+      "forwardedProps": {
+        "provider": "{PROVIDER}",
+        "model": "{MODEL}"
+      }
+    }
+    """
+    Then The status code of the response is 401
+    And The body of the response is the following
+    """
+    {
+      "detail": {
+        "response": "Missing or invalid credentials provided by client",
+        "cause": "No Authorization header found"
+      }
+    }
+    """
+
   # --- feedback ---
 
 
