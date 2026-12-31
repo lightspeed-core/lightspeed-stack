@@ -4,8 +4,10 @@ from fastapi import FastAPI
 
 from agent.types.errors.mcp import MCPError
 from agent.types.errors.output import AgentOutputError
+from agui.errors import AGUIError
 from app.exceptions.mappings import (
     agent_output_exception_handler,
+    agui_exception_handler,
     conversation_exception_handler,
     inference_exception_handler,
     knowledge_exception_handler,
@@ -49,3 +51,4 @@ def register_application_exception_handlers(app: FastAPI) -> None:
         AgentOutputError,
         agent_output_exception_handler,
     )
+    app.add_exception_handler(AGUIError, agui_exception_handler)
