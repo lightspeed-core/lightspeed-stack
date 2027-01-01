@@ -7,7 +7,7 @@ import os
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import pytest
 from pytest_mock import MockerFixture
@@ -16,7 +16,7 @@ from scripts import print_ec_failures
 
 
 @pytest.fixture(name="_workdir_fixture")
-def workdir() -> Generator:
+def workdir() -> Generator[None, None, None]:
     """Run each test in a temporary working directory and restore cwd afterward."""
     with tempfile.TemporaryDirectory() as directory:
         previous_directory = Path.cwd()
@@ -28,12 +28,14 @@ def workdir() -> Generator:
 
 
 @pytest.fixture(name="report_fixture")
-def report() -> dict[str, Any]:
+def report() -> dict[str, object]:
     """Provide a minimal valid EC report payload containing one component violation."""
     return {"components": [{"name": "café", "violations": [{"msg": "échec"}]}]}
 
 
-def run_report(report_fixture, export=False, *, mocker):
+def run_report(
+    report_fixture: object, export: bool = False, *, mocker: MockerFixture
+) -> tuple[int, str, str]:
     """Write a test report, run the CLI, and capture its exit code plus stdout/stderr."""
     Path("input.log").write_text(
         "ignored\n[report-json]"
@@ -52,7 +54,7 @@ def run_report(report_fixture, export=False, *, mocker):
 
 
 def test_default_prints_utf8_without_export(
-    _workdir_fixture, report_fixture, mocker: MockerFixture
+    _workdir_fixture: None, report_fixture: dict[str, object], mocker: MockerFixture
 ) -> None:
     """Verify the CLI prints UTF-8 output and does not create an export by default."""
     result, output, error = run_report(report_fixture, mocker=mocker)
@@ -64,7 +66,9 @@ def test_default_prints_utf8_without_export(
     assert not Path("logs.json").exists()
 
 
-def test_opt_in_export(_workdir_fixture, report_fixture, mocker: MockerFixture) -> None:
+def test_opt_in_export(
+    _workdir_fixture: None, report_fixture: dict[str, object], mocker: MockerFixture
+) -> None:
     """Verify JSON export is written when explicitly requested."""
     result, output, error = run_report(report_fixture, export=True, mocker=mocker)
     assert result == 0
@@ -74,7 +78,7 @@ def test_opt_in_export(_workdir_fixture, report_fixture, mocker: MockerFixture) 
 
 
 def test_existing_export_is_preserved_and_results_print(
-    _workdir_fixture, report_fixture, mocker: MockerFixture
+    _workdir_fixture: None, report_fixture: dict[str, object], mocker: MockerFixture
 ) -> None:
     """Verify an existing export file is preserved if writing the report fails."""
     Path("logs.json").write_bytes(b"keep me")
@@ -100,7 +104,7 @@ def test_existing_export_is_preserved_and_results_print(
 )
 @pytest.mark.parametrize("existing", [False, True])
 def test_invalid_shapes_never_create_or_modify_export(
-    _workdir_fixture, report, existing, mocker: MockerFixture
+    _workdir_fixture: None, report: object, existing: bool, mocker: MockerFixture
 ) -> None:
     """Verify invalid report shapes do not create or overwrite the export file."""
     destination = Path("logs.json")
@@ -119,12 +123,12 @@ def test_invalid_shapes_never_create_or_modify_export(
 
 
 def test_unwritable_export_does_not_prevent_terminal_report(
-    _workdir_fixture, report_fixture, mocker: MockerFixture
+    _workdir_fixture: None, report_fixture: dict[str, object], mocker: MockerFixture
 ) -> None:
     """Verify export write failures still allow the terminal report to print."""
     original_open = Path.open
 
-    def open_with_denied_export(path, *args, **kwargs):
+    def open_with_denied_export(path: Path, *args: Any, **kwargs: Any) -> IO[Any]:
         """Simulate a permission error when opening the export file."""
         if path == Path("logs.json"):
             raise PermissionError("read-only working directory")
@@ -139,7 +143,7 @@ def test_unwritable_export_does_not_prevent_terminal_report(
 
 
 def test_write_failure_does_not_prevent_terminal_report(
-    _workdir_fixture, report_fixture, mocker: MockerFixture
+    _workdir_fixture: None, report_fixture: dict[str, object], mocker: MockerFixture
 ) -> None:
     """Verify JSON serialization/write failures still emit the terminal report."""
     mocker.patch.object(
@@ -152,7 +156,7 @@ def test_write_failure_does_not_prevent_terminal_report(
     assert "Unable to write JSON report:" in error
 
 
-def test_empty_components_valid(_workdir_fixture, mocker: MockerFixture) -> None:
+def test_empty_components_valid(_workdir_fixture: None, mocker: MockerFixture) -> None:
     """Verify an empty components list is treated as valid and produces no output."""
     result, output, error = run_report({"components": []}, mocker=mocker)
     assert (result, output, error) == (0, "", "")
