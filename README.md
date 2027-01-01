@@ -983,6 +983,7 @@ test-e2e-tagged-local             Same as test-e2e-tagged without script wrapper
 benchmarks                        Run benchmarks
 check-types-src                   Check type hints in sources only
 check-types-tests                 Check type hints in tests only
+check-types-scripts               Check type hints in scripts only
 check-types                       Checks type hints in sources and tests
 security-check                    Check the project for security issues
 format                            Format the code into unified format
