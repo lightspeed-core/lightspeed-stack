@@ -177,6 +177,7 @@ dev = [
     "pygaljs>=1.0.2",
     "pdm>=2.29.2",
     "pandas>=2.2.3",
+    "svgwrite>=1.4.3",
 ]
 ogxlibdev = [
     # To check OGX API provider dependecies:
