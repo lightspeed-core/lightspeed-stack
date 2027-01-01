@@ -53,8 +53,8 @@ def align_markdown_table(lines: list[str], start: int) -> tuple[str, int]:
     rows = []
     end = start
     while end < len(lines) and lines[end].startswith("|"):
-        row, end = collect_table_row(lines, end)
-        cells = split_table_line(row)
+        row_text, end = collect_table_row(lines, end)
+        cells = split_table_line(row_text)
         # Drop the empty segments created by the outer pipes. Empty cells
         # between delimiters are part of the table.
         cells = cells[1:] if cells[-1] else cells[1:-1]

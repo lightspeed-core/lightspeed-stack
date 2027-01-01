@@ -197,7 +197,10 @@ check-types-src: ## Check type hints in sources only
 check-types-tests: ## Check type hints in tests only
 	uv run mypy -n10 --explicit-package-bases --disallow-untyped-calls --disallow-untyped-defs --disallow-incomplete-defs --ignore-missing-imports --disable-error-code attr-defined tests/unit tests/integration tests/e2e/
 
-check-types:	check-types-src check-types-tests ## Checks type hints in sources and tests
+check-types-scripts: ## Check type hints in scripts only
+	uv run mypy -n10 --explicit-package-bases --disallow-untyped-calls --disallow-untyped-defs --disallow-incomplete-defs --ignore-missing-imports --disable-error-code attr-defined scripts
+
+check-types:	check-types-src check-types-tests check-types-scripts ## Checks type hints in sources and tests
 
 security-check: ## Check the project for security issues
 	uv run bandit -c pyproject.toml -r src tests
