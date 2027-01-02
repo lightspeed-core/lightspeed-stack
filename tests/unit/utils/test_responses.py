@@ -13,9 +13,16 @@ from ogx_api.openai_responses import (
     AllowedToolsFilter,
     OpenAIResponseInputToolChoiceAllowedTools,
     OpenAIResponseMessage,
+    OpenAIResponseObject,
     OpenAIResponseReasoning,
 )
 from ogx_api.openai_responses import ApprovalFilter as OgxApprovalFilter
+from ogx_api.openai_responses import (
+    OpenAIResponseInputMessageContentFile as InputFilePart,
+)
+from ogx_api.openai_responses import (
+    OpenAIResponseInputMessageContentText as InputTextPart,
+)
 from ogx_api.openai_responses import (
     OpenAIResponseInputToolChoiceFileSearch as ToolChoiceFileSearch,
 )
@@ -63,6 +70,7 @@ import constants
 from models.api.requests import QueryRequest
 from models.common.query import Attachment
 from models.common.responses.types import InputTool, InputToolMCP
+from models.common.turn_summary import TurnSummary
 from models.config import (
     ApprovalFilter,
     InferenceConfiguration,
@@ -70,6 +78,7 @@ from models.config import (
     RagStore,
     SkillsConfiguration,
 )
+from models.database.conversations import UserConversation
 from tests.unit.conftest import (
     make_openai_model,
     make_openai_models_list_response,
@@ -81,10 +90,15 @@ from utils.responses import (
     _build_chunk_attributes,
     _build_okp_doc_url,
     _merge_tools,
+    apply_mcp_headers_to_explicit_tools,
     apply_reasoning_for_resolved_tools,
     build_mcp_tool_call_from_arguments_done,
     build_tool_call_summary,
     build_tool_result_from_mcp_output_item_done,
+    build_turn_summary,
+    check_model_configured,
+    create_new_conversation,
+    extract_attachments_text,
     extract_rag_chunks_from_file_search_item,
     extract_shield_moderation_text,
     extract_text_from_response_item,
@@ -97,10 +111,12 @@ from utils.responses import (
     get_shield_moderation_input,
     get_topic_summary,
     get_vector_store_ids,
+    get_zero_usage,
     is_server_deployed_output,
     maybe_get_topic_summary,
     model_reasoning_enabled_by_default,
     parse_arguments_string,
+    parse_rag_chunks,
     parse_referenced_documents,
     prepare_responses_params,
     prepare_tools,
@@ -108,6 +124,7 @@ from utils.responses import (
     resolve_source_for_result,
     resolve_tool_choice,
     resolve_vector_store_ids,
+    select_model_for_responses,
 )
 
 
@@ -323,6 +340,18 @@ def test_extract_text_with_refusal_content() -> None:
 
 class TestGetVectorStoreIds:
     """Tests for vector store discovery."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("store_ids", [[], ["vs-1"]])
+    async def test_explicit_ids_skip_backend_listing(
+        self, store_ids: list[str], mocker: MockerFixture
+    ) -> None:
+        """Use request IDs directly, including an explicit empty list."""
+        client = mocker.Mock()
+        client.vector_stores.list = mocker.AsyncMock()
+
+        assert await get_vector_store_ids(client, store_ids) == store_ids
+        client.vector_stores.list.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_lists_stores_when_ids_are_omitted(
@@ -1070,10 +1099,6 @@ class TestInputToolMCPTypeDiscriminator:
         self, mocker: MockerFixture
     ) -> None:
         """apply_mcp_headers_to_explicit_tools must keep 'type' explicitly set."""
-        from utils.responses import (  # pylint: disable=import-outside-toplevel
-            apply_mcp_headers_to_explicit_tools,
-        )
-
         servers = [
             ModelContextProtocolServer(
                 name="okp", url="http://okp.example.com", provider_id="mcp"
@@ -1110,10 +1135,6 @@ class TestInputToolMCPTypeDiscriminator:
         ``authorization`` field, or the MCP server receives a duplicated
         ``Bearer Bearer <token>`` header.
         """
-        from utils.responses import (  # pylint: disable=import-outside-toplevel
-            apply_mcp_headers_to_explicit_tools,
-        )
-
         servers = [
             ModelContextProtocolServer(
                 name="subscription-watch",
@@ -1140,6 +1161,25 @@ class TestInputToolMCPTypeDiscriminator:
 
         assert len(out) == 1
         assert out[0].authorization == "user-jwt-token"
+
+
+def test_explicit_mcp_tool_without_required_auth_is_omitted(
+    mocker: MockerFixture,
+) -> None:
+    """Omit the MCP tool when a required header cannot be resolved."""
+    server = ModelContextProtocolServer(
+        name="private",
+        url="https://mcp.example.com",
+        authorization_headers={"X-Token": "client"},
+        provider_id="mcp",
+    )
+    mocker.patch("utils.responses.configuration", mocker.Mock(mcp_servers=[server]))
+    private_tool = InputToolMCP(server_label=server.name, server_url=str(server.url))
+    file_search = InputToolFileSearch(vector_store_ids=["vs-1"])
+
+    assert apply_mcp_headers_to_explicit_tools([private_tool, file_search]) == [
+        file_search
+    ]
 
 
 class TestGetTopicSummary:
@@ -1392,6 +1432,17 @@ class TestApplyReasoningForResolvedTools:
                 None, self._sample_tools(), self._OPT_IN_MODEL, None
             )
             is None
+        )
+
+    def test_preserves_reasoning_when_model_cannot_disable_it(self) -> None:
+        """Preserve supported reasoning effort when tools are present on o3."""
+        reasoning = OpenAIResponseReasoning(effort="medium")
+
+        assert (
+            apply_reasoning_for_resolved_tools(
+                reasoning, self._sample_tools(), "openai/o3", None
+            )
+            == reasoning
         )
 
     def test_sets_none_effort_when_tools_present_and_reasoning_missing(self) -> None:
@@ -1966,7 +2017,10 @@ class TestFilterToolsByAllowedEntries:
         assert isinstance(out[0], InputToolMCP)
         assert out[0].allowed_tools == ["gamma"]
 
-    def test_mcp_server_without_name_in_allowlist_skips_projection(self) -> None:
+    @pytest.mark.parametrize("unrestricted_first", [True, False])
+    def test_mcp_server_without_name_in_allowlist_skips_projection(
+        self, unrestricted_first: bool
+    ) -> None:
         """Any MCP entry without ``name`` for that server disables name narrowing."""
         tools = cast(
             "list[InputTool]",
@@ -1978,13 +2032,13 @@ class TestFilterToolsByAllowedEntries:
                 ),
             ],
         )
-        out = filter_tools_by_allowed_entries(
-            tools,
-            [
-                {"type": "mcp", "server_label": "s"},
-                {"type": "mcp", "server_label": "s", "name": "a"},
-            ],
-        )
+        allowed_entries = [
+            {"type": "mcp", "server_label": "s"},
+            {"type": "mcp", "server_label": "s", "name": "a"},
+        ]
+        if not unrestricted_first:
+            allowed_entries.reverse()
+        out = filter_tools_by_allowed_entries(tools, allowed_entries)
         assert out is not None
         assert len(out) == 1
         assert isinstance(out[0], InputToolMCP)
@@ -2323,8 +2377,133 @@ class TestPrepareToolsVectorStoreResolution:
         assert result is None
 
 
+class TestModelSelection:
+    """Tests for model selection and availability checks."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("request_model", "last_provider", "expected"),
+        [
+            ("request/model", "previous", "request/model"),
+            (None, "previous", "previous/model"),
+            (None, "", "default/model"),
+        ],
+    )
+    async def test_selection_precedence(
+        self,
+        request_model: str | None,
+        last_provider: str,
+        expected: str,
+        mocker: MockerFixture,
+    ) -> None:
+        """Prefer the requested model, then complete history, then the default."""
+        client = mock_async_ogx_client(mocker)
+        mocker.patch(
+            "utils.responses.configuration",
+            mocker.Mock(
+                inference=InferenceConfiguration(
+                    default_provider="default", default_model="model"
+                )
+            ),
+        )
+        conversation = UserConversation(
+            last_used_model="model", last_used_provider=last_provider
+        )
+
+        assert (
+            await select_model_for_responses(request_model, client, conversation)
+            == expected
+        )
+        client.openai.list.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_selects_watsonx_resource_id(self, mocker: MockerFixture) -> None:
+        """Skip embeddings and use the first LLM's Watsonx resource ID."""
+        client = mock_async_ogx_client(mocker)
+        client.openai.list.return_value = make_openai_models_list_response(
+            make_openai_model(model_id="provider/embedding", model_type="embedding"),
+            make_openai_model(
+                model_id="openai/gpt-oss-120b",
+                provider_id="watsonx",
+                provider_resource_id="watsonx/openai/gpt-oss-120b",
+            ),
+            make_openai_model(model_id="provider/second-llm"),
+        )
+        mocker.patch("utils.responses.configuration", mocker.Mock(inference=None))
+
+        assert (
+            await select_model_for_responses(None, client, None)
+            == "watsonx/openai/gpt-oss-120b"
+        )
+
+    @pytest.mark.asyncio
+    async def test_no_llm_available(self, mocker: MockerFixture) -> None:
+        """Return a 404 when the catalog contains only embedding models."""
+        client = mock_async_ogx_client(mocker)
+        client.openai.list.return_value = make_openai_models_list_response(
+            make_openai_model(model_type="embedding")
+        )
+        mocker.patch("utils.responses.configuration", mocker.Mock(inference=None))
+
+        with pytest.raises(HTTPException) as exc_info:
+            await select_model_for_responses(None, client, None)
+
+        assert exc_info.value.status_code == 404
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("model_id", "available"),
+        [("watsonx/openai/gpt-oss-120b", True), ("watsonx/openai/other", False)],
+    )
+    async def test_checks_watsonx_catalog_id(
+        self, model_id: str, available: bool, mocker: MockerFixture
+    ) -> None:
+        """Match the full model name even if OGX omits the Watsonx prefix."""
+        client = mock_async_ogx_client(mocker)
+        client.openai.list.return_value = make_openai_models_list_response(
+            make_openai_model(model_id="openai/gpt-oss-120b", provider_id="watsonx")
+        )
+
+        assert await check_model_configured(client, model_id) is available
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("backend_status", "http_status"), [(None, 503), (400, 500)]
+    )
+    async def test_translates_catalog_errors(
+        self, backend_status: int | None, http_status: int, mocker: MockerFixture
+    ) -> None:
+        """Distinguish an unavailable backend from a catalog API error."""
+        client = mock_async_ogx_client(mocker)
+        client.openai.list.side_effect = ApiException(status=backend_status)
+
+        with pytest.raises(HTTPException) as exc_info:
+            await check_model_configured(client, "provider/model")
+
+        assert exc_info.value.status_code == http_status
+
+
 class TestPrepareResponsesParams:
     """Tests for prepare_responses_params function."""
+
+    @pytest.mark.asyncio
+    async def test_requested_model_missing_from_catalog(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Reject an unknown requested model before creating a conversation."""
+        client = mock_async_ogx_client(mocker)
+        client.openai.list.return_value = make_openai_models_list_response(
+            make_openai_model()
+        )
+        request = QueryRequest.model_validate(
+            {"query": "test", "provider": "provider", "model": "missing"}
+        )
+
+        with pytest.raises(HTTPException) as exc_info:
+            await prepare_responses_params(client, request, None, "token")
+
+        assert exc_info.value.status_code == 404
+        client.conversations.create.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_prepare_responses_params_with_conversation_id(
@@ -2771,6 +2950,174 @@ class TestPrepareResponsesParams:
         assert isinstance(result.input, str)
         assert "log output" in result.input
         assert image_data not in result.input
+
+
+class TestBuildTurnSummary:
+    """Tests for aggregating output from one Responses API turn."""
+
+    def test_missing_response_returns_empty_summary(self) -> None:
+        """Return empty fields without recording an LLM call."""
+        assert (
+            build_turn_summary(None, "provider/model", "/v1/responses") == TurnSummary()
+        )
+
+    @pytest.mark.parametrize("filter_server_tools", [True, False])
+    def test_collects_output_and_filters_client_tools(
+        self, filter_server_tools: bool, mocker: MockerFixture
+    ) -> None:
+        """Aggregate response text, citations, chunks, tools, and token usage."""
+        mocker.patch("utils.responses.recording")
+        response = OpenAIResponseObject.model_validate(
+            {
+                "id": "resp-1",
+                "created_at": 0,
+                "model": "provider/model",
+                "status": "completed",
+                "store": False,
+                "output": [
+                    {
+                        "type": "function_call",
+                        "call_id": "client-call",
+                        "name": "lookup",
+                        "arguments": '{"name": "example"}',
+                    },
+                    {
+                        "type": "file_search_call",
+                        "id": "search-call",
+                        "queries": ["example"],
+                        "status": "completed",
+                        "results": [
+                            {
+                                "attributes": {"title": "Guide"},
+                                "file_id": "file-1",
+                                "filename": "guide.txt",
+                                "score": 0.9,
+                                "text": "Relevant passage",
+                            }
+                        ],
+                    },
+                    {"type": "message", "role": "assistant", "content": "Answer"},
+                ],
+                "usage": {
+                    "input_tokens": 10,
+                    "output_tokens": 4,
+                    "total_tokens": 14,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 0},
+                },
+            }
+        )
+
+        summary = build_turn_summary(
+            response,
+            response.model,
+            "/v1/responses",
+            vector_store_ids=["vs-1"],
+            rag_id_mapping={"vs-1": "guides"},
+            filter_server_tools=filter_server_tools,
+        )
+
+        assert summary.id == "resp-1"
+        assert summary.llm_response == "Answer"
+        assert [
+            (doc.doc_title, doc.source) for doc in summary.referenced_documents
+        ] == [("Guide", "guides")]
+        assert [(chunk.content, chunk.source) for chunk in summary.rag_chunks] == [
+            ("Relevant passage", "guides")
+        ]
+        assert [call.id for call in summary.tool_calls] == (
+            ["search-call"] if filter_server_tools else ["client-call", "search-call"]
+        )
+        assert [(result.id, result.status) for result in summary.tool_results] == [
+            ("search-call", "completed")
+        ]
+        assert summary.token_usage.input_tokens == 10
+        assert summary.token_usage.output_tokens == 4
+        assert summary.token_usage.llm_calls == 1
+
+    def test_empty_response_has_no_rag_chunks(self) -> None:
+        """Return no chunks when a completed response has no output items."""
+        response = OpenAIResponseObject(
+            id="resp-1",
+            created_at=0,
+            model="provider/model",
+            status="completed",
+            store=False,
+            output=[],
+        )
+
+        assert not parse_rag_chunks(response)
+
+
+class TestCreateNewConversation:
+    """Tests for creating a conversation through OGX."""
+
+    @pytest.mark.asyncio
+    async def test_returns_created_conversation_id(self, mocker: MockerFixture) -> None:
+        """Return the backend ID and send an empty metadata map."""
+        client = mock_async_ogx_client(mocker)
+        client.conversations.create.return_value = mocker.Mock(id="conv-1")
+
+        assert await create_new_conversation(client) == "conv-1"
+        client.conversations.create.assert_awaited_once_with(metadata={})
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("backend_status", "http_status"), [(None, 503), (400, 500)]
+    )
+    async def test_translates_creation_errors(
+        self, backend_status: int | None, http_status: int, mocker: MockerFixture
+    ) -> None:
+        """Distinguish an unavailable backend from a conversation API error."""
+        client = mock_async_ogx_client(mocker)
+        client.conversations.create.side_effect = ApiException(status=backend_status)
+
+        with pytest.raises(HTTPException) as exc_info:
+            await create_new_conversation(client)
+
+        assert exc_info.value.status_code == http_status
+
+
+class TestExtractAttachmentsText:
+    """Tests for collecting inline file data from response input."""
+
+    def test_plain_text_has_no_attachments(self) -> None:
+        """Return an empty string for plain text input."""
+        assert extract_attachments_text("plain text") == ""
+
+    def test_collects_inline_file_data_in_order(self) -> None:
+        """Collect inline data and skip file references, text, and tool calls."""
+        assert (
+            extract_attachments_text(
+                [
+                    FunctionCall(call_id="call-1", name="lookup", arguments="{}"),
+                    OpenAIResponseMessage(role="user", content="plain text"),
+                    OpenAIResponseMessage(
+                        role="user",
+                        content=[
+                            InputTextPart(text="Read these files"),
+                            InputFilePart(file_data="first"),
+                            InputFilePart(file_id="file-1"),
+                        ],
+                    ),
+                    OpenAIResponseMessage(
+                        role="user", content=[InputFilePart(file_data="second")]
+                    ),
+                ]
+            )
+            == "first\n\nsecond"
+        )
+
+
+def test_get_zero_usage_includes_token_details() -> None:
+    """Return a complete usage object with zero-valued counts."""
+    assert get_zero_usage().model_dump() == {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "input_tokens_details": {"cached_tokens": 0},
+        "output_tokens_details": {"reasoning_tokens": 0},
+    }
 
 
 class TestParseReferencedDocuments:
@@ -4108,6 +4455,41 @@ class TestResolveToolChoiceMerge:
     """Tests for resolve_client_tool_choice with server-tool merging."""
 
     @pytest.mark.asyncio
+    async def test_none_mode_skips_server_tools(self, mocker: MockerFixture) -> None:
+        """Honor mode none before loading server tools."""
+        prepare = mocker.patch("utils.responses.prepare_tools")
+
+        assert await resolve_client_tool_choice(None, ToolChoiceMode.none, "tok") == (
+            None,
+            None,
+        )
+        prepare.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("allowlisted_type", ["file_search", "web_search"])
+    async def test_allowlist_filters_merged_tools(
+        self, allowlisted_type: str, mocker: MockerFixture
+    ) -> None:
+        """Apply the requested mode after merging, clearing it if no tools match."""
+        mock_config = mocker.Mock(mcp_servers=[])
+        mock_config.configuration.rag.byok.stores = []
+        mocker.patch("utils.responses.configuration", mock_config)
+        server_tool = InputToolFileSearch(vector_store_ids=["vs-1"])
+        mocker.patch("utils.responses.prepare_tools", return_value=[server_tool])
+        client_tool = InputToolFunction(name="lookup", parameters={"type": "object"})
+        choice = OpenAIResponseInputToolChoiceAllowedTools(
+            mode="required", tools=[{"type": allowlisted_type}]
+        )
+
+        result = await resolve_client_tool_choice([client_tool], choice, "tok")
+
+        assert result == (
+            ([server_tool], ToolChoiceMode.required)
+            if allowlisted_type == "file_search"
+            else (None, None)
+        )
+
+    @pytest.mark.asyncio
     async def test_client_tools_without_merge_header(
         self, mocker: MockerFixture
     ) -> None:
@@ -4191,14 +4573,20 @@ class TestResolveToolChoiceMerge:
         mock_prepare = mocker.AsyncMock(return_value=[server_tool])
         mocker.patch("utils.responses.prepare_tools", new=mock_prepare)
 
-        tools, _ = await resolve_tool_choice(
+        tools, tool_choice = await resolve_client_tool_choice(
             tools=None,
             tool_choice=None,
             token="tok",
         )
-        assert tools is not None
-        assert len(tools) == 1
-        mock_prepare.assert_called_once()
+        assert tools == [server_tool]
+        assert tool_choice == ToolChoiceMode.auto
+        mock_prepare.assert_awaited_once_with(
+            vector_store_ids=None,
+            no_tools=False,
+            token="tok",
+            mcp_headers=None,
+            request_headers=None,
+        )
 
     @pytest.mark.asyncio
     async def test_merge_header_no_server_tools_returns_client_only(
