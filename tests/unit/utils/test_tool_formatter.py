@@ -1,8 +1,165 @@
 """Unit tests for tool_formatter utilities."""
 
-from typing import Any
+from typing import Any, SupportsIndex
 
-from utils.tool_formatter import translate_vector_store_ids_to_user_facing
+import pytest
+
+from models.common.tools import CatalogToolParameter, ListedMcpTool
+from utils.tool_formatter import (
+    build_catalog_tool,
+    extract_clean_description,
+    input_schema_to_parameters,
+    translate_vector_store_ids_to_user_facing,
+)
+
+
+class TestInputSchemaToParameters:
+    """Tests for converting tool input schemas into catalog parameters."""
+
+    @pytest.mark.parametrize(
+        "schema", [None, {}, {"type": "object"}, {"properties": {}}]
+    )
+    def test_schema_without_properties_has_no_parameters(
+        self, schema: dict[str, Any] | None
+    ) -> None:
+        """Return an empty parameter list when there are no properties."""
+        assert not input_schema_to_parameters(schema)
+
+    def test_preserves_order_types_and_defaults(self) -> None:
+        """Read required names and preserve explicit false-valued defaults."""
+        schema = {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Search phrase"},
+                "include_archived": {"type": "boolean", "default": False},
+                "scope": {},
+            },
+            "required": ["query"],
+        }
+
+        assert input_schema_to_parameters(schema) == [
+            CatalogToolParameter(
+                name="query",
+                description="Search phrase",
+                parameter_type="string",
+                required=True,
+            ),
+            CatalogToolParameter(
+                name="include_archived",
+                description="",
+                parameter_type="boolean",
+                default=False,
+            ),
+            CatalogToolParameter(name="scope", description="", parameter_type="string"),
+        ]
+
+
+class TestExtractCleanDescription:
+    """Tests for extracting user-facing descriptions from metadata."""
+
+    def test_prefers_first_substantive_paragraph(self) -> None:
+        """Skip metadata, whitespace, and short text before the first description."""
+        description = (
+            "  TOOL_NAME=lookup\n\n"
+            "USECASE=Find a record by its identifier.\n\n"
+            "INSTRUCTIONS=Method details that should not appear in the catalog.\n\n"
+            "   \n\n"
+            "Quick lookup\n\n"
+            "  Retrieve the current record for a project.  \n\n"
+            "The second paragraph gives more detail."
+        )
+
+        assert extract_clean_description(description) == (
+            "Retrieve the current record for a project."
+        )
+
+    def test_uses_usecase_without_substantive_description(self) -> None:
+        """Read the use case from a line within a metadata paragraph."""
+        description = (
+            "TOOL_NAME=lookup\nUSECASE=  Find a record by its identifier.  \n\nLookup"
+        )
+
+        assert (
+            extract_clean_description(description) == "Find a record by its identifier."
+        )
+
+    @pytest.mark.parametrize(("length", "suffix"), [(200, ""), (201, "...")])
+    def test_fallback_truncates_only_above_limit(
+        self, length: int, suffix: str
+    ) -> None:
+        """Keep fallback metadata at 200 characters and mark truncation above it."""
+        description = "TOOL_NAME=".ljust(length, "x")
+
+        assert extract_clean_description(description) == description[:200] + suffix
+
+    @pytest.mark.parametrize(("length", "suffix"), [(20, ""), (201, "...")])
+    def test_falls_back_if_parsing_raises(
+        self, length: int, suffix: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Log a parsing failure and return the available text within the limit."""
+
+        class FailingSplit(str):
+            """Text whose split operation raises to exercise recovery."""
+
+            def split(
+                self, sep: str | None = None, maxsplit: SupportsIndex = -1, /
+            ) -> list[str]:
+                """Raise a parsing error while preserving access to the text."""
+                raise ValueError("split failed")
+
+        description = FailingSplit("x" * length)
+
+        assert extract_clean_description(description) == description[:200] + suffix
+        assert "Failed to extract clean description: split failed" in caplog.text
+
+
+class TestBuildCatalogTool:
+    """Tests for constructing tools for the catalog response."""
+
+    def test_projects_metadata_and_input_schema(self) -> None:
+        """Use the cleaned description and preserve the tool's source metadata."""
+        tool = ListedMcpTool(
+            name="lookup",
+            description="TOOL_NAME=lookup\n\nRetrieve the current record for a project.",
+            input_schema={"properties": {"limit": {"type": "integer", "default": 10}}},
+        )
+
+        catalog_tool = build_catalog_tool(tool, "mcp", "project-tools", "projects")
+
+        assert catalog_tool.model_dump() == {
+            "identifier": "lookup",
+            "description": "Retrieve the current record for a project.",
+            "parameters": [
+                {
+                    "name": "limit",
+                    "description": "",
+                    "parameter_type": "integer",
+                    "required": False,
+                    "default": 10,
+                }
+            ],
+            "provider_id": "mcp",
+            "toolgroup_id": "project-tools",
+            "server_source": "projects",
+            "type": "tool",
+        }
+
+    @pytest.mark.parametrize(
+        ("description", "expected"),
+        [
+            (None, ""),
+            ("  Lookup by identifier.  ", "  Lookup by identifier.  "),
+            ("DISPLAY_NAME=Lookup\nUSECASE=Find records.", "Find records."),
+        ],
+    )
+    def test_description_variants(self, description: str | None, expected: str) -> None:
+        """Default missing descriptions and clean descriptions with metadata markers."""
+        tool = ListedMcpTool(name="lookup", description=description)
+
+        catalog_tool = build_catalog_tool(tool, "mcp", "project-tools", "projects")
+
+        assert catalog_tool.description == expected
+        assert not catalog_tool.parameters
 
 
 class TestTranslateVectorStoreIdsToUserFacing:
